@@ -1,0 +1,33 @@
+{
+  "name": "ponica",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.31.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --filter @ponica/worker --filter @ponica/web dev",
+    "dev:web": "pnpm --filter @ponica/web dev",
+    "dev:worker": "pnpm --filter @ponica/worker dev",
+    "build": "pnpm --filter @ponica/web build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "db:migrate:local": "pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --local",
+    "db:seed:local": "pnpm --filter @ponica/worker exec wrangler d1 execute DB --local --file=src/db/seed.sql",
+    "icons": "node scripts/generate-icons.mjs",
+    "preview": "pnpm build && pnpm --filter @ponica/worker exec wrangler dev --local --port 8787",
+    "deploy": "pnpm build && pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote && pnpm --filter @ponica/worker exec wrangler deploy",
+    "deploy:dry": "pnpm build && pnpm --filter @ponica/worker exec wrangler deploy --dry-run --outdir ../worker-dist",
+    "qa": "node scripts/qa/audit.mjs",
+    "qa:e2e": "node scripts/qa/e2e.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "puppeteer-core": "^26.0.0",
+    "sharp": "^0.35.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}

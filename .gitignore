@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+*.local
+.dev.vars
+.wrangler/
+.DS_Store
+coverage/
+scripts/design/artifacts/
+*.tsbuildinfo
+.env
+.env.*
+!.dev.vars.example
