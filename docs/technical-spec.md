@@ -1,8 +1,11 @@
 # Ponica — v1 Technical Specification
 
 **Version:** 1.0.0  
-**Status:** Draft (Aligned with Confirmed Statement of Intent)  
-**Target Stack:** Monorepo (Vite + React + TanStack | Hono + Cloudflare Workers + D1 + R2 + KV + Better Auth + Workers AI)  
+**Status:** Implemented in v1.0.0. This document remains the product/stack intent; the code-level decisions,
+deviations and their rationale are recorded in [`implementation-notes.md`](implementation-notes.md), the runtime
+API shape in [`api-contract.md`](api-contract.md), and the verification evidence in [`qa-report.md`](qa-report.md).  
+**Target Stack (as built):** Monorepo (Vite + React + TanStack | Hono + Cloudflare Workers + D1 + R2 + KV + Workers AI),
+with session auth implemented in the Worker instead of Better Auth (see implementation notes D1).  
 **Deployment Model:** Open-source, self-hosted only via one-click **"Deploy to Cloudflare"** (single Worker)
 
 ---

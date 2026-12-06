@@ -1,8 +1,9 @@
 # Ponica design system
 
-**Status: proposed v1 — design contract for implementation, not as-built.** Written 6 December 2026 against
-[`docs/technical-spec.md`](technical-spec.md). When the app exists, this document describes it; when code and
-this document disagree, fix the document.
+**Status: implemented in v1.0.0 — as-built contract.** Written 6 December 2026 against
+[`docs/technical-spec.md`](technical-spec.md); the shipped app now follows this document. Known intentional
+deviations are listed in §13 and in [`implementation-notes.md`](implementation-notes.md). When code and this
+document disagree, fix the document. Runtime evidence: [`qa-report.md`](qa-report.md).
 
 Related: [`docs/technical-spec.md`](technical-spec.md) (product and stack), and the Finora
 [`design-system.md`](../../finora/docs/design-system.md) whose structure and quality bar this contract
@@ -436,23 +437,27 @@ not a screenshot.
 
 ---
 
-## 13. Known limits and open questions
+## 13. Known limits and open questions (status at v1.0.0)
 
-1. **No real-device test yet.** Safe areas, `100dvh`, keyboard insets, date pickers and rubber-band scroll
-   must be verified on an iPhone and a mid-range Android before v1.
-2. **Brand mark is a concept.** The slot-and-sprout SVG, favicon and PWA icons do not exist yet; do not ship
-   a placeholder glyph.
-3. **Font licensing/asset.** Manrope must be self-hosted (SIL OFL) and subset; if the license review fails,
-   fall back to the system stack rather than a CDN.
-4. **Default language** is assumed BM; confirm before the first build (the spec says bilingual, not which
-   leads).
-5. **Tab IA** (`Hari Ini`, `Sistem`, `+ Rekod`, `Tanam`, `Tetapan`) is a proposal; test the labels with two
-   beginner growers before locking them.
-6. **AI confidence** is not part of the v1 spec; do not invent a percentage. Show health, issues and action.
-7. **Push permission timing** is a product decision: after the first batch is created, not on first load.
-8. **Dark theme** follows the OS by default; the explicit override is recommended (Finora pattern) but not
-   required by the spec.
-9. **No yield/EC/pH claims.** Those are explicitly out of scope for v1; the design must not imply them.
+1. **No physical-device test yet.** Safe areas, `100dvh`, keyboard insets, date pickers and rubber-band scroll
+   must still be verified on an iPhone and a mid-range Android. The automated harness covers emulated Chrome
+   (320–1440 px, light/dark) and is the shipped evidence; see [`qa-report.md`](qa-report.md).
+2. **Brand mark is implemented.** The slot-and-sprout SVG exists (`apps/web/public/icons/brand-mark.svg`) and
+   the favicon/PWA icons are generated from it by `scripts/generate-icons.mjs`; there is no placeholder glyph.
+3. **Font licensing/asset is resolved.** Manrope is self-hosted from the SIL OFL `@fontsource-variable/manrope`
+   package (no CDN, works offline); the system stack remains the fallback.
+4. **Default language is confirmed BM**, with EN a complete mirror; the choice is per user, persisted
+   server-side (`user_settings.language`) and locally (`ponica.lang`), and `<html lang>` follows it.
+5. **Tab IA is implemented as contracted** (`Hari Ini`, `Sistem`, `+ Rekod`, `Tanam`, `Tetapan`); it is still
+   worth testing the labels with two beginner growers in a real-device round.
+6. **AI confidence is not shown.** Only health status, detected issues, recommended action, estimated stage and
+   the "Cadangan AI, bukan diagnosis" footnote are rendered.
+7. **Push permission timing is implemented**: the `PushPrompt` appears on Hari Ini only after the first batch
+   exists, never on first load, and is dismissible.
+8. **Dark theme follows the OS by default**, with the explicit System/Light/Dark override in Tetapan.
+9. **No yield/EC/pH claims.** Out of scope for v1 and absent from the implemented UI and copy.
+10. **One intentional layout addition:** pages with a sticky action footer (Batch detail) clear the raised
+    `+ Rekod` FAB so the two controls never overlap (`.sticky-foot` mobile padding).
 
 ---
 

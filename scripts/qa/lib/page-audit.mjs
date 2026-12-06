@@ -77,7 +77,7 @@ export async function gotoAndSettle(page, url, { waitFor = null, timeoutMs = 20_
   let readyError = null;
   if (!navigationError) {
     try {
-      await page.waitForNetworkIdle({ idleTime: 350, timeout: 8_000 });
+      await page.waitForNetworkIdle({ idleTime: 250, timeout: 2_500 });
     } catch {
       /* busy pages keep polling; marker wait below is authoritative */
     }
@@ -404,6 +404,14 @@ export async function collectPageAudit(page, { viewport, theme }) {
           ? { visible: isVisible(sidebar), width: Math.round(rectOf(sidebar).width) }
           : null,
         mainPaddingBottom: mainStyle ? mainStyle.paddingBottom : null,
+        pagePaddingBottom: document.querySelector(".page") ? styleOf(document.querySelector(".page")).paddingBottom : null,
+        stickyFoot: document.querySelector(".sticky-foot")
+          ? {
+              selector: describe(document.querySelector(".sticky-foot")),
+              rect: rectOf(document.querySelector(".sticky-foot")),
+              position: styleOf(document.querySelector(".sticky-foot")).position,
+            }
+          : null,
         lastContentBottom: lastContent ? Math.round(rectOf(lastContent).bottom) : null,
         controls: { touchAction: controlTouchAction, userSelect: controlUserSelect },
         textFields,
@@ -628,13 +636,18 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
       );
     } else {
       const tabbarBottomDelta = tabbar?.visible ? Math.abs(tabbar.rect.bottom - raw.mobileNative.innerHeight) : null;
-      const padding = parseFloat(raw.mobileNative.mainPaddingBottom || "0");
-      const tabbarHeight = tabbar?.rect.height || 0;
+      const pagePadding = parseFloat(raw.mobileNative.pagePaddingBottom || "0");
+      const sticky = raw.mobileNative.stickyFoot;
+      const stickyFlush =
+        sticky && tabbar?.visible ? Math.abs(sticky.rect.bottom - tabbar.rect.top) <= 3 : false;
+      // The shell keeps the tab-bar clearance on .page (not .page-wrap): a sticky action
+      // footer must end flush above the bar; every other page needs real bottom padding.
+      const clearanceOk = sticky ? stickyFlush : pagePadding >= 8;
       add(
-        "Tab bar pinned to bottom + content padding",
-        tabbar?.visible && tabbarBottomDelta !== null && tabbarBottomDelta <= 2 && padding + 1 >= tabbarHeight ? "PASS" : "FAIL",
-        `tabbar=${tabbar?.selector || "missing"} bottomΔ=${tabbarBottomDelta} height=${Math.round(tabbarHeight)}px main padding-bottom=${raw.mobileNative.mainPaddingBottom}`,
-        tabbar,
+        "Tab bar pinned to bottom + content clearance",
+        tabbar?.visible && tabbarBottomDelta !== null && tabbarBottomDelta <= 2 && clearanceOk ? "PASS" : "FAIL",
+        `tabbar bottomΔ=${tabbarBottomDelta} height=${Math.round(tabbar?.rect.height || 0)}px; .page padding-bottom=${raw.mobileNative.pagePaddingBottom}; sticky footer=${sticky ? `${sticky.selector} bottom=${Math.round(sticky.rect.bottom)} tabbarTop=${Math.round(tabbar?.rect.top)} flush=${stickyFlush}` : "none"}`,
+        { tabbar, pagePaddingBottom: raw.mobileNative.pagePaddingBottom, stickyFoot: sticky },
       );
     }
 

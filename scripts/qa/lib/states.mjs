@@ -13,22 +13,29 @@ async function clickByText(page, patterns, { selectors = "button, [role=button],
   const flags = patterns.filter((pattern) => pattern instanceof RegExp).map((pattern) => pattern.flags.replace(/[gy]/g, "")).join("") || "i";
   const result = await page.evaluate(
     ({ selectors: selector, list: patternsList, flags: flagsString }) => {
-      const regexes = patternsList.map((source) => new RegExp(source, flagsString));
+      const patterns = patternsList.map((source) => new RegExp(source, flagsString));
       const isVisible = (el) => {
         const rect = el.getBoundingClientRect();
         const style = getComputedStyle(el);
-        return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden";
+        if (rect.width <= 0 || rect.height <= 0 || style.display === "none" || style.visibility === "hidden") return false;
+        return !el.closest('[aria-hidden="true"]');
       };
+      const candidates = [];
       for (const el of document.querySelectorAll(selector)) {
         if (!isVisible(el)) continue;
-        const text = (el.innerText || el.getAttribute("aria-label") || "").trim();
+        const text = (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
         if (!text) continue;
-        if (regexes.some((regex) => regex.test(text))) {
-          el.click();
-          return text.slice(0, 80);
+        for (const pattern of patterns) {
+          if (!pattern.test(text)) continue;
+          const exact = text.toLowerCase() === pattern.source.toLowerCase();
+          candidates.push({ el, text, score: exact ? 3 : text.toLowerCase().startsWith(pattern.source.toLowerCase()) ? 2 : 1 });
+          break;
         }
       }
-      return null;
+      if (!candidates.length) return null;
+      candidates.sort((a, b) => b.score - a.score);
+      candidates[0].el.click();
+      return candidates[0].text.slice(0, 80);
     },
     { selectors, list, flags },
   );
@@ -36,7 +43,7 @@ async function clickByText(page, patterns, { selectors = "button, [role=button],
     const error = await page.evaluate(() => document.body?.innerText?.replace(/\s+/g, " ").slice(0, 400) || "");
     throw new Error(`Could not find clickable element matching ${patterns.map(String).join(" | ")} (page text: ${error})`);
   }
-  await page.waitForNetworkIdle({ idleTime: 300, timeout: timeoutMs }).catch(() => {});
+  await page.waitForNetworkIdle({ idleTime: 200, timeout: Math.min(timeoutMs, 1_500) }).catch(() => {});
   return result;
 }
 

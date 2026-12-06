@@ -11,3 +11,4 @@ scripts/design/artifacts/
 .env
 .env.*
 !.dev.vars.example
+worker-dist/

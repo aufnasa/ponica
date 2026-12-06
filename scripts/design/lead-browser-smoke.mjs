@@ -201,6 +201,54 @@ if (batchHref) {
   check("batch overlap timeline present", batchMetrics.timeline, "");
   check("batch logs present", batchMetrics.logs > 0, String(batchMetrics.logs));
   check("batch no horizontal overflow", batchMetrics.scrollWidth <= batchMetrics.innerWidth + 1, `${batchMetrics.scrollWidth}/${batchMetrics.innerWidth}`);
+  const footTop = await evaluateRetry(() => {
+    const foot = document.querySelector(".wb-batch-foot").getBoundingClientRect();
+    const bar = document.querySelector('[data-testid="tabbar"]').getBoundingClientRect();
+    return { footBottom: Math.round(foot.bottom), barTop: Math.round(bar.top) };
+  });
+  check("sticky footer sits flush above the tabbar (top)", Math.abs(footTop.footBottom - footTop.barTop) <= 1, JSON.stringify(footTop));
+  await page.evaluate(() => {
+    const wrap = document.querySelector(".page-wrap");
+    wrap.scrollTo(0, wrap.scrollHeight);
+  });
+  await delay(400);
+  const footBottom = await evaluateRetry(() => {
+    const foot = document.querySelector(".wb-batch-foot").getBoundingClientRect();
+    const bar = document.querySelector('[data-testid="tabbar"]').getBoundingClientRect();
+    return { footBottom: Math.round(foot.bottom), barTop: Math.round(bar.top) };
+  });
+  check("sticky footer sits flush above the tabbar (max scroll)", Math.abs(footBottom.footBottom - footBottom.barTop) <= 1, JSON.stringify(footBottom));
+  const fabOverlap = await evaluateRetry(() => {
+    const fab = document.querySelector('[data-testid="quick-add"] .tab-fab').getBoundingClientRect();
+    const buttons = [...document.querySelectorAll(".wb-batch-foot button")].map((b) => b.getBoundingClientRect());
+    const intersects = (a, b) =>
+      !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    return {
+      fab: { top: Math.round(fab.top), bottom: Math.round(fab.bottom) },
+      buttons: buttons.map((b) => ({ top: Math.round(b.top), bottom: Math.round(b.bottom) })),
+      overlaps: buttons.map((b) => intersects(fab, b)),
+      clearance: Math.round(fab.top - Math.max(...buttons.map((b) => b.bottom))),
+    };
+  });
+  check("raised +Rekod FAB never overlaps sticky footer buttons", fabOverlap.overlaps.every((o) => !o), JSON.stringify(fabOverlap));
+  await page.evaluate(() => {
+    const wrap = document.querySelector(".page-wrap");
+    wrap.scrollTo(0, wrap.scrollHeight);
+  });
+  await delay(400);
+  const fabOverlapMax = await evaluateRetry(() => {
+    const fab = document.querySelector('[data-testid="quick-add"] .tab-fab').getBoundingClientRect();
+    const buttons = [...document.querySelectorAll(".wb-batch-foot button")].map((b) => b.getBoundingClientRect());
+    const intersects = (a, b) =>
+      !(a.right <= b.left || a.left >= b.right || a.bottom <= b.top || a.top >= b.bottom);
+    return buttons.map((b) => intersects(fab, b));
+  });
+  check("raised +Rekod FAB never overlaps footer buttons at max scroll", fabOverlapMax.every((o) => !o), JSON.stringify(fabOverlapMax));
+  await page.screenshot({ path: `${OUT}/batch-detail-mobile-bottom.png` });
+  await page.evaluate(() => {
+    const wrap = document.querySelector(".page-wrap");
+    wrap.scrollTo(0, 0);
+  });
   await page.screenshot({ path: `${OUT}/batch-detail-mobile.png` });
 } else {
   check("batch link found on dashboard", false, "no /batch/ link");

@@ -567,7 +567,7 @@ async function main() {
                       reachError = error.message;
                     }
                   }
-                  await page.waitForNetworkIdle({ idleTime: 300, timeout: 5_000 }).catch(() => {});
+                  await page.waitForNetworkIdle({ idleTime: 200, timeout: 1_200 }).catch(() => {});
 
                   results.add({
                     section: "runtime",

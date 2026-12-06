@@ -244,26 +244,37 @@ async function clickByText(page, patterns, { root = null, selectors = "button, a
         ({ root: rootSelector, selectors: selectorList, sources: patternsList, flags: flagsString }) => {
           const rootEl = rootSelector ? document.querySelector(rootSelector) : document;
           if (!rootEl) return null;
-          const regexes = patternsList.map((source) => new RegExp(source, flagsString));
+          const patterns = patternsList.map((source) => new RegExp(source, flagsString));
+          const candidates = [];
           for (const el of rootEl.querySelectorAll(selectorList)) {
             const rect = el.getBoundingClientRect();
             const style = getComputedStyle(el);
             if (rect.width <= 0 || rect.height <= 0 || style.display === "none" || style.visibility === "hidden") continue;
             if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") continue;
+            if (el.closest("[aria-hidden=\"true\"]")) continue;
             const text = (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
             if (!text) continue;
-            if (regexes.some((regex) => regex.test(text))) {
-              el.click();
-              return text.slice(0, 100);
+            for (const pattern of patterns) {
+              if (!pattern.test(text)) continue;
+              // Exact match wins over "starts with" over "contains": prevents clicking a
+              // hidden-behind-sheet empty-state CTA whose label merely contains the target.
+              const exact = text.toLowerCase() === pattern.source.toLowerCase();
+              const score = exact ? 3 : text.toLowerCase().startsWith(pattern.source.toLowerCase()) ? 2 : 1;
+              candidates.push({ el, text, score });
+              break;
             }
           }
-          return null;
+          if (!candidates.length) return null;
+          candidates.sort((a, b) => b.score - a.score);
+          const best = candidates[0];
+          best.el.click();
+          return best.text.slice(0, 100);
         },
         { root: root, selectors, sources, flags },
       ),
     { timeoutMs, label: `clickable text ${patterns.map(String).join(" | ")}` },
   );
-  await page.waitForNetworkIdle({ idleTime: 250, timeout: 6_000 }).catch(() => {});
+  await page.waitForNetworkIdle({ idleTime: 200, timeout: 2_000 }).catch(() => {});
   return clicked;
 }
 
@@ -311,7 +322,7 @@ async function goto(page, routePath, waitForTestId = null) {
   if (waitForTestId) {
     await page.waitForSelector(`[data-testid="${waitForTestId}"]`, { visible: true, timeout: 25_000 });
   }
-  await page.waitForNetworkIdle({ idleTime: 350, timeout: 8_000 }).catch(() => {});
+  await page.waitForNetworkIdle({ idleTime: 250, timeout: 2_500 }).catch(() => {});
   return page.url();
 }
 
@@ -476,7 +487,12 @@ async function main() {
         await setInputValue(page, "#system-name", systemName);
         // Default method Kratky, 4+ slots, 7-day AB interval are contract defaults; leave them.
         const submitText = t("systems", "form.createSubmit");
-        await clickByText(page, [submitText], { selectors: "button[type=submit], button" });
+        const submitSelector = 'button[type="submit"][form="system-create-form"]';
+        if (await page.$(submitSelector)) {
+          await page.click(submitSelector);
+        } else {
+          await clickByText(page, [submitText], { selectors: "button" });
+        }
         await waitFor(
           async () => {
             const text = await bodyText(page);
@@ -514,7 +530,6 @@ async function main() {
           const root = document.querySelector('[data-testid="add-plant"]');
           return root ? [...root.querySelectorAll("button")].map((el) => el.innerText.replace(/\s+/g, " ").trim()) : [];
         });
-        const kangkung = t("common", "crops.kangkung");
         const clickedCrop = await clickByText(page, [/Kangkung/i], { root: '[data-testid="add-plant"]', selectors: "button" });
         assert(clickedCrop, `Kangkung crop tile not clickable; tiles=${cropTiles.join(", ")}`);
         const nextCropSelect = await page.$("#add-next-crop");
@@ -615,7 +630,7 @@ async function main() {
       const waitDashboard = async () => {
         await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 25_000 });
         await page.waitForSelector('[data-testid="zero-gap-card"]', { visible: true, timeout: 15_000 });
-        await page.waitForNetworkIdle({ idleTime: 300, timeout: 6_000 }).catch(() => {});
+        await page.waitForNetworkIdle({ idleTime: 200, timeout: 2_000 }).catch(() => {});
       };
 
       // Mobile 390×844 — light.
@@ -939,7 +954,10 @@ async function main() {
           confirmText.includes(t("systems", "detail.delete.cancel")),
         "delete confirmation copy not shown",
       );
-      await clickByText(page, [t("systems", "detail.delete.cancel")], { selectors: "button" });
+      await clickByText(page, [t("systems", "detail.delete.cancel")], {
+        root: ".delete-confirm",
+        selectors: "button",
+      });
       await waitFor(
         async () => ((await hasTestId(page, "system-delete-confirm")) ? null : true),
         { label: "delete confirmation to close", timeoutMs: 10_000 },

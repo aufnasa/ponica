@@ -1,1 +1,0 @@
-This folder contains the built output assets for the worker "ponica" generated at 2026-12-06T02:52:00.556Z.
