@@ -140,6 +140,9 @@
   --tracking-display: -0.03em;
   --tracking-title: -0.02em;
   --tracking-tight: -0.01em;
+  --tracking-body: 0em;
+  /* Small text wants slightly positive tracking for legibility (optical sizing rule). */
+  --tracking-caption: 0.01em;
 
   /* ---------- Space (4 px grid) ---------- */
   --space-1: 0.25rem;

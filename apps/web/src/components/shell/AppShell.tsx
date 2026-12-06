@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
+import { IconChevronLeft } from "@/components/ui/icons";
 import { useTranslation, applyLocale, getLocale } from "@/lib/i18n";
 import { useDashboard, useSession, queryClient } from "@/lib/hooks";
 import { flushQueue, initOfflineSync } from "@/lib/offline";
@@ -11,6 +12,8 @@ import { Sidebar } from "./Sidebar";
 import { Tabbar } from "./Tabbar";
 import { Topbar } from "./Topbar";
 import { UpdateBanner } from "./UpdateBanner";
+import { useEdgeSwipeBack } from "./useEdgeSwipeBack";
+import "./nav-motion.css";
 
 interface RouteStaticData {
   titleKey?: string;
@@ -24,6 +27,19 @@ function backTargetFor(pathname: string): { to: string; labelKey: string } | nul
   if (/^\/sistem\/[^/]+$/.test(pathname)) return { to: "/sistem", labelKey: "nav.sistem" };
   if (pathname === "/tanam/baharu") return { to: "/tanam", labelKey: "nav.tanam" };
   return null;
+}
+
+/**
+ * Stack depth for the directional navigation transition: tab roots are the bottom of
+ * the stack, details are one level in, the AI scan is two. The depth is compared with
+ * the previously committed screen to choose push / pop / tab (cross-fade).
+ */
+function routeDepth(pathname: string): number {
+  if (/^\/batch\/[^/]+\/scan$/.test(pathname)) return 2;
+  if (/^\/batch\/[^/]+$/.test(pathname)) return 1;
+  if (/^\/sistem\/[^/]+$/.test(pathname)) return 1;
+  if (pathname === "/tanam/baharu") return 1;
+  return 0;
 }
 
 function usePageTitleKey(): string {
@@ -72,18 +88,55 @@ function AuthenticatedShell() {
   const { preference, setPreference } = useTheme();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const mainRef = useRef<HTMLElement | null>(null);
+  const routeRef = useRef<HTMLDivElement | null>(null);
+  const dimRef = useRef<HTMLDivElement | null>(null);
+  const revealRef = useRef<HTMLDivElement | null>(null);
+  const previousDepthRef = useRef<number | null>(null);
+  const skipEnterRef = useRef(false);
   const [elevated, setElevated] = useState(false);
   // Warm the dashboard in the shell so the Hari Ini screen paints from cache.
   useDashboard();
+
+  const back = backTargetFor(pathname);
+  const depth = routeDepth(pathname);
+  const previousDepth = previousDepthRef.current;
+  const direction: "push" | "pop" | "tab" =
+    previousDepth === null || depth === previousDepth
+      ? "tab"
+      : depth > previousDepth
+        ? "push"
+        : "pop";
+  const routeEnterClass = ["route-enter", `is-${direction}`, back ? "is-edge-back" : "", skipEnterRef.current ? "no-enter" : ""]
+    .filter(Boolean)
+    .join(" ");
+  const swipeEnabled = Boolean(back) && depth > 0;
+
+  // Interactive edge-swipe back shares the top-bar back target (mobile only).
+  useEdgeSwipeBack({
+    enabled: swipeEnabled,
+    routeKey: pathname,
+    targetRef: routeRef,
+    scrollerRef: mainRef,
+    dimRef,
+    revealRef,
+    onBack: () => {
+      if (!back) return;
+      // The swipe already animated this navigation; skip the enter transition.
+      skipEnterRef.current = true;
+      void navigate({ to: back.to as never });
+    },
+  });
 
   // Native stack behaviour: a newly pushed screen opens at the top, not at the previous
   // screen's scroll offset (only the presentation changes; the scroll container is reused).
   useLayoutEffect(() => {
     const main = mainRef.current;
+    previousDepthRef.current = depth;
+    skipEnterRef.current = false;
     if (!main) return;
     main.scrollTop = 0;
     setElevated(false);
-  }, [pathname]);
+  }, [pathname, depth]);
 
   // Scroll edge effect: the top bar only gains elevation once content sits beneath it.
   useEffect(() => {
@@ -141,8 +194,6 @@ function AuthenticatedShell() {
     };
   }, [i18n]);
 
-  const back = backTargetFor(pathname);
-
   return (
     <ToastProvider>
       <div className="app" data-testid="app-shell">
@@ -157,6 +208,14 @@ function AuthenticatedShell() {
             backLabel={back ? t(back.labelKey) : undefined}
             onBack={back ? () => void navigate({ to: back.to as never }) : undefined}
           />
+          {back ? (
+            <div className="edge-back" ref={revealRef} aria-hidden="true">
+              <span className="edge-back-glyph">
+                <IconChevronLeft aria-hidden="true" />
+              </span>
+              <span className="edge-back-label">{t(back.labelKey)}</span>
+            </div>
+          ) : null}
           <main
             id="main"
             ref={mainRef}
@@ -168,8 +227,9 @@ function AuthenticatedShell() {
               <UpdateBanner />
               <OfflineBanner />
             </div>
-            {/* Keyed so each navigation mounts with the short native enter transition. */}
-            <div className="route-enter" key={pathname}>
+            {/* Keyed so each navigation mounts with its direction-aware enter transition. */}
+            <div ref={routeRef} className={routeEnterClass} key={pathname}>
+              <div className="edge-swipe-dim" ref={dimRef} aria-hidden="true" />
               <Outlet />
             </div>
           </main>

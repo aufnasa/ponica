@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, type MouseEvent } from "react";
 import type { AiScanResult, Stage } from "@ponica/shared";
 import { nextStage } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
+import type { PhotoViewerOriginRect } from "@/components/ui/PhotoViewer";
 import { Badge, Button, Card, CardBody, Note, PhotoViewer } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { stageLabelKey } from "./labels";
@@ -35,8 +36,16 @@ export function ScanResultCard({
   const { t: tc } = useTranslation("common");
   const estimatedStage = tc(stageLabelKey(result.estimated_stage));
   const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoOrigin, setPhotoOrigin] = useState<PhotoViewerOriginRect | null>(null);
   const canApply = suggestedStage !== null && nextStage(currentStage) === suggestedStage;
   const showStageDiff = suggestedStage !== null && suggestedStage !== currentStage;
+
+  // Capture the thumbnail's viewport rect so the viewer can materialise from it.
+  const openPhoto = (event: MouseEvent<HTMLButtonElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    setPhotoOrigin({ left: rect.left, top: rect.top, width: rect.width, height: rect.height });
+    setPhotoOpen(true);
+  };
 
   return (
     <Card className="wb-scan-result" data-testid="scan-result">
@@ -47,7 +56,7 @@ export function ScanResultCard({
               <button
                 type="button"
                 className="wb-scan-photo-btn"
-                onClick={() => setPhotoOpen(true)}
+                onClick={openPhoto}
                 aria-label={t("result.photoAlt")}
               >
                 <img
@@ -62,6 +71,7 @@ export function ScanResultCard({
                 open={photoOpen}
                 src={photoUrl}
                 label={t("result.photoAlt")}
+                originRect={photoOrigin}
                 onClose={() => setPhotoOpen(false)}
               />
             </>

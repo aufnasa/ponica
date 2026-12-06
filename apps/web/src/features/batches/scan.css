@@ -304,6 +304,38 @@
   flex: 1 1 0;
 }
 
+/* Capture flash: causal feedback on the same frame as the shutter press. */
+.wb-scan-flash {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  background: var(--surface);
+  animation: wb-scan-flash 200ms var(--ease-out) forwards;
+}
+
+@keyframes wb-scan-flash {
+  from {
+    opacity: 0.9;
+  }
+
+  to {
+    opacity: 0;
+  }
+}
+
+/* The analysis completing is a commit: the instrument card materialises in. */
+.page-scan .card.wb-scan-result {
+  animation: wb-scan-result-in 280ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+@keyframes wb-scan-result-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
 /* ---------- Motion / accessibility ---------- */
 
 @media (prefers-reduced-motion: reduce) {

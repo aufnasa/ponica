@@ -48,6 +48,9 @@ export function Topbar({ titleKey, elevated = false, backLabel, onBack }: Topbar
           {t(titleKey)}
         </span>
       </div>
+      {/* Decorative scroll edge: an opaque canvas→transparent gradient below the bar,
+          never a translucent material (Safari 26 status tint stays on the canvas). */}
+      <span className="topbar-scroll-edge" aria-hidden="true" />
     </header>
   );
 }

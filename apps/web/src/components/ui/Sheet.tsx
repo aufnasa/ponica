@@ -1,12 +1,25 @@
 import {
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { hapticImpact } from "@/lib/haptics";
 import { useTranslation } from "@/lib/i18n";
+import {
+  clamp,
+  prefersReducedMotion,
+  projectMomentum,
+  pushSample,
+  spring,
+  SPRING,
+  velocityOver,
+  type MotionSample,
+  type SpringHandle,
+} from "@/lib/motion";
 import { IconButton } from "./IconButton";
 import { cx } from "./cx";
 import { IconClose } from "./icons";
@@ -17,18 +30,21 @@ const FOCUSABLE =
 
 /** Same breakpoint as the CSS shell: < 56rem = mobile bottom sheet (+ drag). */
 const MOBILE_MEDIA = "(max-width: 55.99rem)";
-const REDUCED_MOTION_MEDIA = "(prefers-reduced-motion: reduce)";
 
+/** A drag farther than this fraction of the panel height dismisses. */
 const DISMISS_FRACTION = 0.3;
-/** px per ms: a flick faster than this dismisses even below the distance threshold. */
-const DISMISS_VELOCITY = 0.5;
+/** ...or when momentum projection says the fling would come to rest past this point. */
+const PROJECTED_DISMISS_FRACTION = 0.5;
+/** px/s: a flick faster than this dismisses even below the distance threshold. */
+const DISMISS_VELOCITY = 500;
 const RUBBER_BAND = 0.2;
-const SNAP_BACK_MS = 260;
-const DISMISS_MS = 200;
-const SHEET_EASE = "cubic-bezier(0.32, 0.72, 0, 1)";
 const VELOCITY_WINDOW_MS = 100;
+/** A short, fast gesture can coalesce into one pointermove — treat it as a flick. */
+const SHORT_FLICK_MS = 140;
+const SHORT_FLICK_PX = 24;
 const KB_MIN_OVERLAP_PX = 30;
 const KB_UPDATE_THRESHOLD_PX = 30;
+const DIALOG_SCALE_FROM = 0.98;
 
 const INTERACTIVE_SELECTOR =
   "button, a, input, textarea, select, [role='button'], [role='link'], [data-no-drag]";
@@ -39,11 +55,6 @@ function monotonicNow(): number {
     : Date.now();
 }
 
-interface DragSample {
-  time: number;
-  y: number;
-}
-
 interface DragState {
   active: boolean;
   pointerId: number;
@@ -52,9 +63,13 @@ interface DragState {
   startTranslate: number;
   currentY: number;
   height: number;
-  samples: DragSample[];
+  /** Pointer positions over the last ~100ms, in px/s at release. */
+  samples: MotionSample[];
   raf: number;
+  /** An exit spring is running; a regrab cancels it before it completes. */
   dismissing: boolean;
+  /** One haptic per drag, the first time the gesture reads as a dismissal. */
+  thresholdHaptic: boolean;
 }
 
 function createDragState(): DragState {
@@ -69,7 +84,21 @@ function createDragState(): DragState {
     samples: [],
     raf: 0,
     dismissing: false,
+    thresholdHaptic: false,
   };
+}
+
+/** Everything the springs are driving; read at gesture start for a clean interruption. */
+interface Presentation {
+  y: number;
+  height: number;
+  scale: number;
+  opacity: number;
+  dialog: boolean;
+}
+
+function createPresentation(): Presentation {
+  return { y: 0, height: 1, scale: 1, opacity: 1, dialog: false };
 }
 
 function matchesMedia(query: string): boolean {
@@ -81,19 +110,19 @@ function isMobileSheet(): boolean {
   return matchesMedia(MOBILE_MEDIA);
 }
 
-function prefersReducedMotion(): boolean {
-  return matchesMedia(REDUCED_MOTION_MEDIA);
-}
-
-/** Live presentation transform (matrix), so a gesture can interrupt an animation. */
-function readTranslateY(element: HTMLElement): number {
-  const computed = window.getComputedStyle(element).transform;
-  if (!computed || computed === "none") return 0;
-  try {
-    return new DOMMatrixReadOnly(computed).m42;
-  } catch {
-    return 0;
-  }
+/**
+ * Live presentation translateY, so a gesture can interrupt an animation exactly where
+ * the eye sees it. Falls back to the last painted value (also the jsdom path, where
+ * getComputedStyle returns the raw function string rather than a matrix).
+ */
+function readTranslateY(element: HTMLElement, fallback: number): number {
+  const transform = window.getComputedStyle(element).transform;
+  if (!transform || transform === "none") return fallback;
+  const match = /^(matrix|matrix3d)\(([^)]+)\)$/.exec(transform);
+  if (!match?.[2]) return fallback;
+  const values = match[2].split(",").map(Number);
+  const value = values[match[1] === "matrix3d" ? 13 : 5] ?? Number.NaN;
+  return Number.isFinite(value) ? value : fallback;
 }
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
@@ -115,11 +144,16 @@ export interface SheetProps {
 /**
  * Mobile bottom sheet / desktop centred dialog.
  *
- * Native interaction layer: the panel slides up from the bottom on mobile, can be
- * dragged down from the grabber/head (Pointer Events, 1:1 rAF writes, rubber-banded
- * upwards), dismisses past 30% of its height or on a fast downward flick, and snaps
- * back otherwise. Focus trap, Escape, backdrop click, focus restore, scroll lock,
- * keyboard inset and the public API are unchanged.
+ * The interaction layer is spring-driven and interruptible: the panel enters from
+ * translateY(100%) (or scale 0.98 → 1 as a centred dialog), can be dragged down from
+ * the grabber/head (Pointer Events, 1:1 rAF writes, rubber-banded upwards), and on
+ * release either snaps back or throws out. The dismiss decision projects momentum, so
+ * a fast flick dismisses before it travels the distance threshold. Grabbing the sheet
+ * while it is closing cancels the exit spring at its live value and hands control back
+ * to the finger — `onClose` only fires when the exit actually completes.
+ *
+ * Focus trap, Escape, backdrop press, focus restore, scroll lock, keyboard inset and
+ * the public API are unchanged.
  */
 export function Sheet({
   open,
@@ -143,8 +177,13 @@ export function Sheet({
   onCloseRef.current = onClose;
 
   const dragRef = useRef<DragState>(createDragState());
-  const animationTimerRef = useRef(0);
-  const transitionHandlerRef = useRef<((event: TransitionEvent) => void) | null>(null);
+  const presentationRef = useRef<Presentation>(createPresentation());
+  const panelSpringRef = useRef<SpringHandle | null>(null);
+
+  const stopMotion = () => {
+    panelSpringRef.current?.stop();
+    panelSpringRef.current = null;
+  };
 
   /* ---- focus trap, Escape, body scroll lock, focus restore (unchanged API) ---- */
   useEffect(() => {
@@ -238,25 +277,99 @@ export function Sheet({
     };
   }, [open]);
 
-  /* ---- reset stale gesture state on every open (instance survives close) ---- */
-  useEffect(() => {
+  /* ---- presentation paint helpers (only native transform/opacity are written) ---- */
+
+  const paintMobile = (y: number) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const presentation = presentationRef.current;
+    presentation.y = y;
+    panel.style.transform = `translate3d(0, ${y}px, 0)`;
+    // The scrim is linked to the panel's spring progress, so the two can never drift:
+    // one source of truth for enter, drag, snap-back and exit.
+    const scrim = scrimRef.current;
+    if (scrim) {
+      scrim.style.opacity = String(clamp(1 - y / presentation.height, 0, 1));
+    }
+  };
+
+  const paintDialog = (progress: number) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const presentation = presentationRef.current;
+    presentation.scale = DIALOG_SCALE_FROM + (1 - DIALOG_SCALE_FROM) * progress;
+    presentation.opacity = progress;
+    panel.style.transform = `scale(${presentation.scale})`;
+    panel.style.opacity = String(progress);
+  };
+
+  const resetPresentation = () => {
+    const panel = panelRef.current;
+    if (panel) {
+      panel.style.transform = "";
+      panel.style.opacity = "";
+      panel.classList.remove("is-dragging");
+    }
+    const scrim = scrimRef.current;
+    if (scrim) {
+      scrim.style.transform = "";
+      scrim.style.opacity = "";
+    }
+    const dialog = presentationRef.current.dialog;
+    presentationRef.current = createPresentation();
+    presentationRef.current.dialog = dialog;
+  };
+
+  /* ---- entrance: spring in from the live edge (CSS handles reduced motion) ---- */
+  useLayoutEffect(() => {
     if (!open) return;
+    // A fresh open always starts from rest (the instance survives close).
     dragRef.current = createDragState();
-    animationTimerRef.current = 0;
-    transitionHandlerRef.current = null;
+    stopMotion();
+    presentationRef.current = createPresentation();
+    if (prefersReducedMotion()) return;
+
+    const panel = panelRef.current;
+    if (!panel) return;
+    const height = panel.offsetHeight;
+    // No layout yet (SSR/jsdom): nothing to animate, appear at rest.
+    if (height <= 0) return;
+    presentationRef.current.height = height;
+    presentationRef.current.dialog = !isMobileSheet();
+
+    if (presentationRef.current.dialog) {
+      paintDialog(0);
+      panelSpringRef.current = spring({
+        from: 0,
+        to: 1,
+        config: SPRING.sheet,
+        onUpdate: paintDialog,
+        onComplete: () => {
+          panelSpringRef.current = null;
+          resetPresentation();
+        },
+      });
+      return stopMotion;
+    }
+
+    paintMobile(height);
+    panelSpringRef.current = spring({
+      from: height,
+      to: 0,
+      config: SPRING.sheet,
+      onUpdate: paintMobile,
+      onComplete: () => {
+        panelSpringRef.current = null;
+        resetPresentation();
+      },
+    });
+    return stopMotion;
   }, [open]);
 
-  /* ---- animation/gesture cleanup on unmount ---- */
+  /* ---- gesture + spring cleanup on unmount ---- */
   useEffect(
     () => () => {
-      if (animationTimerRef.current) {
-        window.clearTimeout(animationTimerRef.current);
-        animationTimerRef.current = 0;
-      }
-      const panel = panelRef.current;
-      const handler = transitionHandlerRef.current;
-      if (panel && handler) panel.removeEventListener("transitionend", handler);
-      transitionHandlerRef.current = null;
+      stopMotion();
       const drag = dragRef.current;
       if (drag.raf) window.cancelAnimationFrame(drag.raf);
       drag.active = false;
@@ -265,113 +378,63 @@ export function Sheet({
     [],
   );
 
-  const cancelPendingAnimation = () => {
-    if (animationTimerRef.current) {
-      window.clearTimeout(animationTimerRef.current);
-      animationTimerRef.current = 0;
-    }
-    const panel = panelRef.current;
-    const handler = transitionHandlerRef.current;
-    if (panel && handler) panel.removeEventListener("transitionend", handler);
-    transitionHandlerRef.current = null;
-  };
-
-  const resetPresentation = () => {
-    const panel = panelRef.current;
-    const scrim = scrimRef.current;
-    if (panel) {
-      panel.style.transition = "";
-      panel.style.transform = "";
-      // Keep the entrance animation disabled: clearing it to "" would re-attach the
-      // stylesheet animation and visibly replay the slide-up after every drag.
-      panel.style.animation = "none";
-      panel.classList.remove("is-dragging");
-    }
-    if (scrim) {
-      scrim.style.transition = "";
-      scrim.style.opacity = "";
-      scrim.style.animation = "none";
-    }
-  };
-
   const paintDragFrame = () => {
     const drag = dragRef.current;
     drag.raf = 0;
     if (!drag.active) return;
-    const panel = panelRef.current;
-    if (!panel) return;
-    panel.style.transform = `translate3d(0, ${drag.currentY}px, 0)`;
-    // Only the scrim fades — the panel is a sibling, never a child of the fading layer.
-    const scrim = scrimRef.current;
-    if (scrim) {
-      const progress =
-        drag.height > 0 ? Math.max(0, Math.min(1, drag.currentY / drag.height)) : 0;
-      scrim.style.opacity = String(1 - progress * 0.85);
-    }
+    presentationRef.current.y = drag.currentY;
+    presentationRef.current.height = drag.height;
+    paintMobile(drag.currentY);
   };
 
-  const snapBack = () => {
+  /** Settle back to the resting position from the live value + release velocity. */
+  const snapBack = (velocity: number) => {
     const drag = dragRef.current;
     const panel = panelRef.current;
-    const scrim = scrimRef.current;
     if (!panel) return;
     panel.classList.remove("is-dragging");
-    panel.style.transition = `transform ${SNAP_BACK_MS}ms ${SHEET_EASE}`;
-    panel.style.transform = "translate3d(0, 0, 0)";
-    if (scrim) {
-      scrim.style.transition = `opacity ${SNAP_BACK_MS}ms ${SHEET_EASE}`;
-      scrim.style.opacity = "1";
-    }
-    drag.currentY = 0;
-
-    const finalize = () => {
-      cancelPendingAnimation();
-      resetPresentation();
-    };
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target !== panel || event.propertyName !== "transform") return;
-      finalize();
-    };
-    cancelPendingAnimation();
-    transitionHandlerRef.current = onTransitionEnd;
-    panel.addEventListener("transitionend", onTransitionEnd);
-    animationTimerRef.current = window.setTimeout(finalize, SNAP_BACK_MS + 80);
+    presentationRef.current.height = drag.height;
+    panelSpringRef.current = spring({
+      from: drag.currentY,
+      to: 0,
+      velocity,
+      config: SPRING.sheet,
+      onUpdate: paintMobile,
+      onComplete: () => {
+        panelSpringRef.current = null;
+        presentationRef.current.y = 0;
+        resetPresentation();
+      },
+    });
   };
 
-  const dismissByDrag = () => {
+  /**
+   * Throw the sheet out, from the live value and at the finger's velocity. `onClose` is
+   * only called when the exit spring completes; a regrab stops it first and keeps the
+   * sheet open.
+   */
+  const dismissByDrag = (velocity: number) => {
     const drag = dragRef.current;
     if (drag.dismissing) return;
     drag.dismissing = true;
     const panel = panelRef.current;
-    const scrim = scrimRef.current;
-    panel?.classList.remove("is-dragging");
-
-    let finished = false;
-    const finish = () => {
-      if (finished) return;
-      finished = true;
-      cancelPendingAnimation();
-      onCloseRef.current();
-    };
-
     if (!panel) {
-      finish();
+      onCloseRef.current();
       return;
     }
-    panel.style.transition = `transform ${DISMISS_MS}ms ${SHEET_EASE}`;
-    panel.style.transform = `translate3d(0, ${drag.height}px, 0)`;
-    if (scrim) {
-      scrim.style.transition = `opacity ${DISMISS_MS}ms ${SHEET_EASE}`;
-      scrim.style.opacity = "0";
-    }
-    const onTransitionEnd = (event: TransitionEvent) => {
-      if (event.target !== panel || event.propertyName !== "transform") return;
-      finish();
-    };
-    cancelPendingAnimation();
-    transitionHandlerRef.current = onTransitionEnd;
-    panel.addEventListener("transitionend", onTransitionEnd);
-    animationTimerRef.current = window.setTimeout(finish, DISMISS_MS + 80);
+    panel.classList.remove("is-dragging");
+    presentationRef.current.height = drag.height;
+    panelSpringRef.current = spring({
+      from: drag.currentY,
+      to: drag.height,
+      velocity,
+      config: SPRING.sheet,
+      onUpdate: paintMobile,
+      onComplete: () => {
+        panelSpringRef.current = null;
+        onCloseRef.current();
+      },
+    });
   };
 
   const handleDragStart = (event: ReactPointerEvent<HTMLElement>) => {
@@ -379,40 +442,30 @@ export function Sheet({
     if (!isMobileSheet() || prefersReducedMotion()) return;
     if (isInteractiveTarget(event.target)) return;
     const panel = panelRef.current;
-    if (!panel || dragRef.current.dismissing) return;
+    if (!panel) return;
 
-    // Interruptible: read the current presentation transform before cancelling any
-    // entrance/snap-back animation so the drag starts exactly where the eye sees it.
-    const liveTranslate = readTranslateY(panel);
-    const scrim = scrimRef.current;
-    const liveScrimOpacity = scrim
-      ? Number.parseFloat(window.getComputedStyle(scrim).opacity)
-      : Number.NaN;
-
-    cancelPendingAnimation();
-    panel.style.animation = "none";
-    panel.style.transition = "none";
-    panel.style.transform = `translate3d(0, ${liveTranslate}px, 0)`;
-    if (scrim) {
-      scrim.style.animation = "none";
-      scrim.style.transition = "none";
-      if (Number.isFinite(liveScrimOpacity)) {
-        scrim.style.opacity = String(liveScrimOpacity);
-      }
-    }
+    // Interruptible: cancel any entrance / snap-back / exit spring from its live value,
+    // then let the finger take over. A closing sheet can be caught and dragged again.
+    stopMotion();
+    const liveY = readTranslateY(panel, presentationRef.current.y);
+    const height = panel.offsetHeight || presentationRef.current.height || 1;
+    presentationRef.current.y = liveY;
+    presentationRef.current.height = height;
     panel.classList.add("is-dragging");
+    paintMobile(liveY);
 
     dragRef.current = {
       active: true,
       pointerId: event.pointerId,
       startedAt: monotonicNow(),
       startClientY: event.clientY,
-      startTranslate: liveTranslate,
-      currentY: liveTranslate,
-      height: panel.offsetHeight || 1,
-      samples: [{ time: monotonicNow(), y: event.clientY }],
+      startTranslate: liveY,
+      currentY: liveY,
+      height,
+      samples: [{ time: monotonicNow(), value: event.clientY }],
       raf: 0,
       dismissing: false,
+      thresholdHaptic: false,
     };
     try {
       panel.setPointerCapture(event.pointerId);
@@ -424,14 +477,18 @@ export function Sheet({
 
   const handleDragMove = (event: ReactPointerEvent<HTMLElement>) => {
     const drag = dragRef.current;
-    if (!drag.active || drag.dismissing || event.pointerId !== drag.pointerId) return;
+    if (!drag.active || event.pointerId !== drag.pointerId) return;
     event.preventDefault();
     const delta = event.clientY - drag.startClientY;
     let next = drag.startTranslate + delta;
     if (next < 0) next *= RUBBER_BAND;
     drag.currentY = next;
-    drag.samples.push({ time: monotonicNow(), y: event.clientY });
-    if (drag.samples.length > 8) drag.samples.shift();
+    pushSample(drag.samples, { time: monotonicNow(), value: event.clientY });
+    // Haptic causality: one tick the first moment the gesture reads as a dismissal.
+    if (!drag.thresholdHaptic && next > drag.height * DISMISS_FRACTION) {
+      drag.thresholdHaptic = true;
+      hapticImpact();
+    }
     if (!drag.raf) drag.raf = window.requestAnimationFrame(paintDragFrame);
   };
 
@@ -450,34 +507,29 @@ export function Sheet({
       /* capture may already be gone */
     }
 
-    // Velocity over the last ~100 ms of the gesture (including the release sample, so
+    // Release velocity in px/s over the last ~100ms (the release sample included so
     // coalesced pointermoves still produce a meaningful dt).
     const releasedAt = monotonicNow();
-    drag.samples.push({ time: releasedAt, y: event.clientY });
-    const cutoff = releasedAt - VELOCITY_WINDOW_MS;
-    const recent = drag.samples.filter((sample) => sample.time >= cutoff);
-    let velocity = 0;
-    if (recent.length >= 2) {
-      const first = recent[0];
-      const last = recent[recent.length - 1];
-      if (first && last) {
-        const dt = last.time - first.time;
-        if (dt > 0) velocity = (last.y - first.y) / dt;
-      }
-    }
-    // Short downward gesture: treat as a flick even if the browser coalesced the moves
-    // into a single pointermove (velocity window then has no usable dt).
-    const gestureMs = releasedAt - drag.startedAt;
+    pushSample(drag.samples, { time: releasedAt, value: event.clientY });
+    const velocity = velocityOver(drag.samples, VELOCITY_WINDOW_MS);
     const travel = event.clientY - drag.startClientY;
-    const shortFlick = gestureMs <= 140 && travel > 24;
+    const shortFlick = releasedAt - drag.startedAt <= SHORT_FLICK_MS && travel > SHORT_FLICK_PX;
+    const projected = drag.currentY + projectMomentum(velocity);
 
-    const pastDistance = drag.currentY > drag.height * DISMISS_FRACTION;
-    const pastVelocity = velocity > DISMISS_VELOCITY || shortFlick;
-    if (pastDistance || pastVelocity) {
-      dismissByDrag();
+    const dismiss =
+      drag.currentY > drag.height * DISMISS_FRACTION ||
+      projected > drag.height * PROJECTED_DISMISS_FRACTION ||
+      velocity > DISMISS_VELOCITY ||
+      shortFlick;
+    if (dismiss) {
+      if (!drag.thresholdHaptic) {
+        drag.thresholdHaptic = true;
+        hapticImpact();
+      }
+      dismissByDrag(velocity);
       return;
     }
-    snapBack();
+    snapBack(velocity);
   };
 
   const handleDragCancel = (event: ReactPointerEvent<HTMLElement>) => {
@@ -488,7 +540,7 @@ export function Sheet({
       window.cancelAnimationFrame(drag.raf);
       drag.raf = 0;
     }
-    snapBack();
+    snapBack(0);
   };
 
   if (!open) return null;

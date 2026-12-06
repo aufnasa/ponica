@@ -37,6 +37,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 | D12 | Photos are private: `GET /api/photos/:key{.+}` requires a session and a key prefixed `photos/{userId}/`. R2 has no public URL. | Spec §9. |
 | D13 | The web app reads `APP_VERSION` and upstream release info from `GET /api/version`; the update banner is in-flow and never auto-reloads mid-form. | Spec §8.3 + design-system §8.9. |
 | D14 | The dashboard's "start nursery" action is a dedicated `POST /api/batches/:id/start-nursery` endpoint in addition to the spec's route list. | Encapsulates the linked-child batch + planned crop in one atomic call, keeps the UI to one tap. |
+| D16 | **Interactive motion is a spring system, not fixed-duration CSS.** `lib/motion.ts` implements Apple's `{damping, response}` springs (sheet `0.8/0.3`, controls `0.92/0.28`, default `1/0.35`), momentum projection and rubber-banding; every gesture starts from the live presentation value, hands release velocity into the settle, and can be re-grabbed mid-animation. Sheet, photo viewer, edge-swipe back, toast and the three controls use it; directional push/pop route transitions and the translucent sheet material complete the pass. No animation dependency was added. | Apple's fluid-interface standard: springs are interruptible and velocity-aware where CSS transitions are not; the alternatives (Motion/Framer) would add JS weight against the bundle budget and a second motion contract. Reduced motion/transparency keep their contract. |
 | D15 | **The UI uses one shared design-system contract.** `tokens.css` is the single token file (deep-navy + jade, neutral OKLCH dark, Plus Jakarta Sans), `base.css` is the shared base + a Ponica-native element layer, and `system.css` is the shared stylesheet followed by one clearly-marked shell-scroll adaptation block. Screens follow the pattern mapped in design-system §8; product content, copy and flows stay Ponica's. During the staged adoption a temporary legacy-token alias block in `tokens.css` kept not-yet-migrated CSS compiling; it was removed when the adoption completed. | One visual language and one component contract remove per-screen design drift and make the QA checks (tokens, classes, AA bar) reusable, while Ponica keeps its own product and data. |
 
 ## 3. Commands
@@ -119,15 +120,21 @@ must boot without optional vars: defaults are documented in the file.
 The first build already carried the mobile-native baseline (viewport/theme-color, safe areas, 16 px inputs,
 `touch-action`, gated hover, `100dvh`, overscroll). A native UI/UX pass added the interaction layer on top:
 
-- **Bottom sheet** (`components/ui/Sheet.tsx`): slides up with the iOS sheet curve, drag-to-dismiss from the
-  grabber/head with 1:1 pointer tracking, velocity + distance dismissal, rubber-banded upward drag, quick
-  snap-back, backdrop opacity derived from drag progress, background scroll locked while open, and
-  `visualViewport` keyboard inset so inputs stay above the iOS keyboard. Public API and focus/Escape/aria
-  behaviour unchanged. Hand-rolled (no Vaul dependency) because Ponica uses a single-detent sheet and a
-  composer-friendly bundle; the drag zones are limited to the handle/header so content scrolling can never
-  dismiss a sheet.
-- **Route transitions & scroll behaviour**: new screens start at the top, and content enters with a 180 ms
-  fade + 4 px rise. Re-tapping the active tab scrolls that screen back to the top (platform gesture).
+- **Bottom sheet** (`components/ui/Sheet.tsx`): spring entrance/snap-back/exit from the live presentation
+  value (`damping 0.8 / response 0.3`), drag-to-dismiss from the grabber/head with 1:1 pointer tracking,
+  release velocity handed into the settling spring, dismiss decided by distance or momentum projection,
+  rubber-banded upward drag, a single threshold haptic, backdrop opacity linked to the panel's spring,
+  background scroll locked while open, and `visualViewport` keyboard inset so inputs stay above the iOS
+  keyboard. A closing sheet can be grabbed again mid-exit (the exit spring is stopped from its live value;
+  `onClose` only fires when the exit actually completes). Mobile is a translucent material with opaque
+  reduced-transparency/contrast fallbacks. Public API, focus/Escape/aria behaviour unchanged. Hand-rolled
+  (no Vaul dependency); only the handle/header are drag zones so content scrolling can never dismiss it.
+- **Route transitions & scroll behaviour**: new screens start at the top; route depth picks a directional
+  enter (push from +18 px, pop from −14 px, tab switch cross-fade) owned by `components/shell/nav-motion.css`.
+  Pushed screens add an interactive edge-swipe back (`components/shell/useEdgeSwipeBack.ts`): 24 px edge
+  zone, 10 px direction lock, 1:1 tracking with rubber-band and destination reveal, projected commit, spring
+  settle, click-guard and full cleanup — the same back target as the top-bar control. Re-tapping the active
+  tab scrolls that screen back to the top (platform gesture).
 - **Top-bar scroll edge effect**: elevation appears only when content is scrolled beneath it; pushed
   screens (system detail, batch detail, scan, add batch) show the shared back control in the top bar instead
   of the brand, with the inline title fading in once the page title scrolls away.
@@ -135,8 +142,11 @@ The first build already carried the mobile-native baseline (viewport/theme-color
   `.shell-notices` (text-link action + icon-button dismiss, never blocking the page); the `+ Rekod` sheet
   is a shared `.row` list of quick actions (*Batch baharu*, *Top-up AB*, *Imbas AI*, *Nota*) followed by
   the same `.field`/`.input` contract for the inline amount/note forms.
-- **Photo viewing**: R2 photos open in an in-app ink lightbox (Escape, backdrop tap, focus restore,
-  pinch-zoom allowed) instead of a new browser tab.
+- **Photo viewing**: R2 photos open in an in-app media viewer instead of a new browser tab: the photo
+  materialises from the tapped thumbnail's rect (four springs), can be dragged down 1:1 with a
+  momentum/projection decision and a threshold haptic, and reverses to the thumbnail before closing.
+  Escape, backdrop tap, close button, focus restore, scroll lock and platform pinch are preserved; reduced
+  motion becomes an opacity-only fade with drag disabled.
 - **Keyboard hints**: `enterKeyHint` on auth fields, `inputMode`/`autocomplete` already on numeric and
   identity fields; no `maximum-scale`.
 - **PWA chrome**: `theme-color` for both metas is synced from an explicit `THEME_COLORS` map in
@@ -158,17 +168,22 @@ The first build already carried the mobile-native baseline (viewport/theme-color
 - **Sign-out is a full navigation**: after clearing the session the shell replaces to `/masuk` with a full
   page load, so no still-mounted query can refetch with the dead cookie (console-clean boot, in-memory data
   dropped). Account deletion re-applies the accurate anonymous session before the route guard runs.
-- **Haptics**: Android `navigator.vibrate` ticks on toast success/error only, fired on the same tick as the
-  visual toast; a no-op everywhere else. (iOS Safari does not expose the Vibration API.)
-- **Reduced motion (decided during the native pass)**: under `prefers-reduced-motion: reduce` all spatial
-  motion is removed (no sheet slide, page rise or press scale) but a short opacity cross-fade (≤200 ms) is
-  kept so a state change is still perceivable. This intentionally refines the original "everything collapses"
-  line: the design-system §5/§10 and frontend-contract §3 now state the opacity-only exception and the QA
-  harness asserts it (no transform animation, animation ≤200 ms, transitions ≤20 ms under reduce).
+- **Haptics**: Android `navigator.vibrate` ticks where they earn their place and on the causal frame —
+  `hapticSuccess`/`hapticError` on commit/failure, `hapticSelection` on tab/segment/switch changes,
+  `hapticImpact` when a sheet/photo dismiss threshold is crossed and on camera capture. A no-op everywhere
+  else. (iOS Safari does not expose the Vibration API.)
+- **Reduced motion (decided during the native pass, extended by the motion pass)**: under
+  `prefers-reduced-motion: reduce` all spatial motion is removed — springs jump to their target, sheet and
+  photo drags are disabled, route pushes/pops collapse to an opacity-only fade (≤200 ms), press scale is
+  dropped — but a short cross-fade is kept so a state change is still perceivable. `prefers-reduced-transparency`
+  makes materials opaque, `prefers-contrast: more` strengthens borders/text. The design-system §5/§16 and
+  frontend-contract §3 state this contract and the QA harness asserts it.
 
-Verification: web unit tests + build + a headless-Chrome interaction script (drag thresholds, Escape,
-backdrop, focus restore, scroll reset, lightbox, top-bar elevation, dark status-bar meta), then the full QA
-matrix/e2e regression. Hardware-pending items are unchanged and listed in §8.
+Verification: web unit tests + build + `scripts/design/apple-motion-check.mjs` (real touch input through CDP:
+sheet 1:1/snap-back/momentum dismiss/re-grab, edge-swipe back commit+cancel, push/pop/tab transitions, toast
+swipe, segmented thumb, switch transform, photo viewer materialise+dismiss, capture flash, top-bar scroll
+edge, reduced motion/transparency, 320 px + console hygiene — 24/24) and the full QA matrix/e2e regression.
+Hardware-pending items are listed in §8.
 
 ## 6c. Household accounts and data scoping
 
@@ -251,6 +266,33 @@ green palette, previous typeface and older component contract are retired. The a
   through the one adapter).
 - **Evidence:** the final `pnpm qa` / `pnpm qa:e2e` runs regenerate [`qa-report.md`](qa-report.md) and the
   install screenshots against the current tree; no measurement numbers are hand-written.
+
+## 6e. Apple motion pass (6 December 2026)
+
+A later pass reworked the interaction layer against Apple's fluid-interface standard (WWDC 2018 "Designing
+Fluid Interfaces"), keeping the visual system identical. Decision record: D16.
+
+- **Foundation:** `apps/web/src/lib/motion.ts` — semi-implicit, substepped spring integrator in `{damping,
+  response}` terms; `projectMomentum` (Apple's `0.998` exponential form), `rubberband`,
+  `velocityOver`/`pushSample`, `prefersReducedMotion`, `clamp`, `isHorizontal`. One engine is shared by the
+  sheet, photo viewer, edge-swipe back, toast and the segmented/switch/disclosure controls; the API takes
+  `from`/`to`/`velocity` so interruption is the normal path, not a special case.
+- **Sheet + Quick Add:** spring gesture life-cycle with re-grab during exit; dismiss via distance, projected
+  position or flick velocity; scrim linked to panel progress; one threshold haptic; translucent material
+  (90% surface + 24 px blur + brighter hairline) with opaque reduced-transparency/contrast fallbacks.
+- **Photo viewer:** materialises from the thumbnail rect (four coordinated springs), drag-to-dismiss with
+  velocity handoff, reverse-to-origin close before unmount, platform pinch retained, reduced-motion fade.
+- **Navigation:** depth-aware push/pop/tab enter animations in `nav-motion.css`; interactive edge-swipe back
+  on pushed routes (edge zone, direction lock, 1:1 + rubber-band, destination reveal, projection commit,
+  click guard, haptics, full cleanup). Top-bar scroll-edge gradient added without changing the opaque bar's
+  Safari status-tint behaviour.
+- **Controls + feedback:** segmented sliding thumb (measured, ResizeObserver), switch thumb transform,
+  spring disclosure height, toast enter/exit + swipe dismissal + timer pause; `hapticSelection` /
+  `hapticImpact` added; caption tracking + optical sizing + `text-wrap: pretty`; camera capture flash.
+- **Verification:** `scripts/design/apple-motion-check.mjs` (24/24, real CDP touch) plus the QA audit/e2e
+  suite; bundle unchanged (no dependency; deploy dry-run gzip unchanged). **Hardware-pending:** iOS Safari
+  browser tabs may preempt an edge-swipe with their own back gesture (standalone PWA should own it); real
+  spring feel/haptics need a physical-device pass.
 
 ## 7. Testing strategy
 

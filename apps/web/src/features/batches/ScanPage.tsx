@@ -26,6 +26,7 @@ import {
 } from "./ui";
 import { ScanResultCard } from "./ScanResultCard";
 import { useLocale } from "./labels";
+import { hapticImpact, hapticSelection } from "@/lib/haptics";
 import { CameraIcon, ImageIcon, RefreshIcon } from "./icons";
 import "./scan.css";
 
@@ -107,6 +108,8 @@ export default function ScanPage() {
   const [preparing, setPreparing] = useState(false);
   const [captureError, setCaptureError] = useState<string | null>(null);
   const [stageUpdated, setStageUpdated] = useState(false);
+  // Increments per accepted frame so the capture flash remounts and plays once.
+  const [flashKey, setFlashKey] = useState(0);
 
   useEffect(
     () => () => {
@@ -163,6 +166,7 @@ export default function ScanPage() {
         height: compressed.height,
       });
       setPhase("preview");
+      setFlashKey((current) => current + 1);
     } catch {
       setCaptureError(t("capture.processFailed"));
     } finally {
@@ -261,6 +265,9 @@ export default function ScanPage() {
 
       {phase !== "result" ? (
         <section className="wb-scan-stage" aria-label={t("capture.title")}>
+          {flashKey > 0 ? (
+            <span key={flashKey} className="wb-scan-flash" aria-hidden="true" />
+          ) : null}
           {stageTag !== null ? <span className="wb-scan-stage-tag">{stageTag}</span> : null}
 
           {phase === "idle" ? (
@@ -377,7 +384,10 @@ export default function ScanPage() {
             block
             icon={<ImageIcon />}
             disabled={preparing}
-            onClick={() => galleryInputRef.current?.click()}
+            onClick={() => {
+              hapticSelection();
+              galleryInputRef.current?.click();
+            }}
           >
             {t("capture.upload")}
           </Button>
@@ -386,7 +396,10 @@ export default function ScanPage() {
             block
             icon={<CameraIcon />}
             disabled={preparing}
-            onClick={() => cameraInputRef.current?.click()}
+            onClick={() => {
+              hapticImpact();
+              cameraInputRef.current?.click();
+            }}
             data-testid="scan-camera"
           >
             {t("capture.camera")}

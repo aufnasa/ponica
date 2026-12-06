@@ -1,4 +1,5 @@
 import type { MouseEvent } from "react";
+import { hapticSelection } from "@/lib/haptics";
 import { useTranslation } from "@/lib/i18n";
 import { AppLink } from "../ui/TextLink";
 import { IconHome, IconPlant, IconPlus, IconSettings, IconSystems } from "../ui/icons";
@@ -40,6 +41,13 @@ export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
   const first = TABS.slice(0, 2);
   const rest = TABS.slice(2);
 
+  const selectTab = (event: MouseEvent<HTMLAnchorElement>) => {
+    // Selection tick only when the destination actually changes; the platform
+    // "re-tap to scroll to the top" path stays silent.
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return;
+    hapticSelection();
+  };
+
   const renderTab = (tab: (typeof TABS)[number]) => {
     const active = isActive(tab.to);
     return (
@@ -49,7 +57,7 @@ export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
         className={`tab${active ? " is-active" : ""}`}
         data-testid={tab.testId}
         aria-current={active ? "page" : undefined}
-        onClick={active ? scrollActiveTabToTop : undefined}
+        onClick={active ? scrollActiveTabToTop : selectTab}
       >
         <tab.icon aria-hidden="true" />
         <span className="tab-label">{t(tab.labelKey)}</span>

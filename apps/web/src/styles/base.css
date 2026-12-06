@@ -48,6 +48,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
   font-variant-numeric: tabular-nums;
+  font-optical-sizing: auto;
   overflow-x: clip;
 }
 
@@ -85,6 +86,10 @@ h5 {
   line-height: 1.2;
   letter-spacing: var(--tracking-title);
   text-wrap: balance;
+}
+
+p {
+  text-wrap: pretty;
 }
 
 h1,

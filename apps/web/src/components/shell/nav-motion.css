@@ -1,0 +1,232 @@
+/* ==========================================================================
+   Navigation motion — Apple-style stack navigation.
+   Owned by the shell (AppShell / Topbar / Tabbar); imported from AppShell.tsx.
+
+   Directional route transitions live here because the legacy `.route-enter`
+   animation is owned by the shared stylesheet: this file neutralises it and
+   replaces it with depth-aware push / pop / tab enters. Tokens only, no elevation shadow, no raw colours.
+   ========================================================================== */
+
+/* ---- directional route enters -------------------------------------------------
+   The wrapper is keyed by pathname in AppShell, so every navigation mounts a new
+   element and the class decides the direction:
+     .is-push — deeper screen (tab → detail → scan): enters from the right
+     .is-pop  — back to a shallower screen: enters from the left
+     .is-tab  — lateral tab switch or same depth: opacity cross-fade only
+     .no-enter — the interactive edge-swipe already animated this navigation. */
+
+.page-wrap > .route-enter {
+  /* Neutralise the shared stylesheet's legacy rise animation. */
+  animation: none;
+}
+
+@keyframes shell-push-in {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes shell-pop-in {
+  from {
+    opacity: 0;
+    transform: translate3d(-14px, 0, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes shell-tab-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes shell-nav-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.page-wrap > .route-enter.is-push {
+  animation: shell-push-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.page-wrap > .route-enter.is-pop {
+  animation: shell-pop-in var(--dur-slow) var(--ease-out) backwards;
+}
+
+.page-wrap > .route-enter.is-tab {
+  animation: shell-tab-in var(--dur) var(--ease-out) backwards;
+}
+
+.page-wrap > .route-enter.no-enter {
+  animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  /* Reduced motion: opacity-only cross-fade, never a translate. The explicit
+     !important is the sanctioned exception inside a reduced-motion block. */
+  .page-wrap > .route-enter,
+  .page-wrap > .route-enter.is-push,
+  .page-wrap > .route-enter.is-pop,
+  .page-wrap > .route-enter.is-tab {
+    transform: none !important;
+    animation: shell-nav-fade-in 160ms ease-out backwards !important;
+  }
+
+  .page-wrap > .route-enter.no-enter {
+    animation: none !important;
+  }
+}
+
+/* ---- interactive edge-swipe back (< 56rem) -------------------------------- */
+
+@media (max-width: 55.99rem) {
+  /* The dim layer is absolutely positioned inside the route wrapper. */
+  .page-wrap > .route-enter {
+    position: relative;
+  }
+
+  /* Only pushed screens take part; the property has to pre-exist so the browser
+     hands horizontal moves to the pointer handlers while vertical panning stays
+     native. */
+  .page-wrap > .route-enter.is-edge-back {
+    touch-action: pan-y pinch-zoom;
+  }
+
+  /* Left-edge reveal layer: the parent "screen" comes in from the left as the
+     pushed screen tracks the finger 1:1. */
+  .edge-back {
+    position: fixed;
+    top: calc(var(--safe-top) + var(--topbar-h));
+    right: 0;
+    bottom: calc(var(--tabbar-h) + var(--safe-bottom));
+    left: 0;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: var(--space-3);
+    padding-inline: calc(var(--space-6) + var(--safe-left)) var(--space-6);
+    background: var(--canvas);
+    color: var(--text-2);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .edge-back-glyph {
+    display: grid;
+    place-items: center;
+    width: var(--tap);
+    height: var(--tap);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    color: var(--jade);
+  }
+
+  .edge-back-glyph svg {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+
+  .edge-back-label {
+    font-size: var(--text-sm);
+    font-weight: var(--weight-semibold);
+    color: var(--text-2);
+  }
+
+  /* While the gesture owns the screen, the scroller and route wrapper are lifted
+     above the reveal layer so the sliding page covers it; the inline transform is
+     written directly by the hook. */
+  .edge-swipe-dim {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    background: var(--scrim);
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+@media (min-width: 56rem) {
+  .edge-back,
+  .edge-swipe-dim {
+    display: none;
+  }
+}
+
+/* ---- top-bar scroll edge -------------------------------------------------- */
+
+.topbar-scroll-edge {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  left: 0;
+  height: 10px;
+  background: linear-gradient(to bottom, var(--canvas), transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.topbar.is-elevated .topbar-scroll-edge {
+  opacity: 1;
+}
+
+/* Top-bar back control: 44 px target and an instant press scale (no hover, no
+   animation — the finger's contact IS the feedback). */
+.topbar .topbar-back {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  transition: none;
+}
+
+.topbar .topbar-back:active {
+  transform: scale(0.96);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .topbar .topbar-back {
+    transition: none !important;
+  }
+
+  .topbar .topbar-back:active {
+    transform: none !important;
+  }
+}
+
+/* ---- tab bar: active icon weight + selection feel ------------------------- */
+
+.tab svg {
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.tab.is-active svg {
+  transform: scale(1.06);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tab svg {
+    transition: none !important;
+  }
+
+  .tab.is-active svg {
+    transform: none !important;
+  }
+}

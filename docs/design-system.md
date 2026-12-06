@@ -241,11 +241,20 @@ Rules:
 | Spacing | 4 px grid: 4 / 8 / 12 / 16 / 20 / 24 / 28 / 32 / 40 / 48 / 64 (`--space-1…--space-16`), plus `--gutter` (16 / 24 / 32 px at 56 / 75 rem) and `--section-gap` |
 | Radii | `--r-xs` 8 · `--r-sm` 10 (controls) · `--r-md` 12 (inputs, tiles) · `--r-lg` 16 (notes, empty) · `--r-xl` 20 (cards) · `--r-2xl` 24 (hero, sheet top) · `--r-pill` |
 | Elevation | **Flat: no `box-shadow` anywhere.** Structure is a 1 px hairline (`--line` / `--line-strong`) plus the surface steps (`--canvas` → `--surface` → `--surface-2` → `--surface-3`) and the navy ink surface. Sheets/dialogs sit on the scrim; cards on the canvas. Every component border is exactly 1 px (0 = none); outline rings are reserved for focus |
-| Motion | `--ease-out` cubic-bezier(.22,1,.36,1) and `--ease-in-out`; `--dur-fast` 140 / `--dur` 200 / `--dur-slow` 320 ms. Hover only inside `(hover: hover) and (pointer: fine)`. Press feedback is `:active` (`scale(.985)` on buttons, surface shift on rows) — never hover on touch. Page enter = 180 ms fade + 4 px rise. Sheets slide up on mobile and fade to a centred dialog on desktop. Everything collapses under `prefers-reduced-motion: reduce` to opacity-only cross-fades ≤200 ms |
+| Motion | Two layers. **Interactive motion is spring-driven** (`apps/web/src/lib/motion.ts`, ~1.5 kB, no dependency): `damping` (1 = no overshoot) and `response` (seconds to target, not a duration) — sheets/photo viewer `0.8 / 0.3`, controls `0.92 / 0.28`, default `1 / 0.35`. Springs read the live presentation value on interrupt, inherit release velocity, use Apple momentum projection for flick targets (`velocity/1000 · d/(1−d)`, `d = 0.998`) and rubber-band at boundaries; they write only `transform`/`opacity`. **Navigation is directional**: push enters from +18 px / 320 ms, pop from −14 px / 320 ms, tab switch cross-fades 200 ms; pushed screens add an interactive edge-swipe back. **Discrete state** keeps the CSS tokens: `--ease-out` cubic-bezier(.22,1,.36,1), `--dur-fast` 140 / `--dur` 200 / `--dur-slow` 320 ms; hover only inside `(hover: hover) and (pointer: fine)`; press feedback is `:active` — never hover on touch. Under `prefers-reduced-motion: reduce` all spatial motion is removed (springs jump, drags disabled) leaving opacity-only cross-fades ≤200 ms |
 | Layout | Mobile `<56rem`: sticky 56 px (3.5 rem) top bar + 62 px (3.875 rem) bottom bar (5 slots: Hari Ini, Sistem, centred raised `+ Rekod`, Tanam, Tetapan). Desktop `≥56rem`: 264 px (16.5 rem) navy sidebar, no top/bottom bar. Page max 76 rem; narrow column 44 rem; dashboard 2-column at `≥75rem`. `--tap` 44 px, safe areas, breakpoints 22 / 22.5 / 30 / 56 / 75 rem |
 
 Motion is functional: it shows where a sheet came from, that a stage moved, or that a timeline is being
 drawn. It never celebrates a harvest with confetti and never bounces a button.
+
+**The motion contract.** Every surface a finger can touch is interruptible. On grab, a running spring is
+stopped and the next one starts from the element's live on-screen value (never the logical target); on
+release the pointer's velocity is handed into the settling spring, so there is no seam between dragging and
+animating. Dismiss decisions use the projected resting position (`current + projectMomentum(v)`), not just the
+release point. Controls that a finger can cross (segmented thumb, switch, toast, disclosure) animate their
+measured box with springs; discrete state (press, colour, border) keeps the CSS transition tokens. No motion
+library is bundled: the engine is a rAF integrator shared by sheet, photo viewer, edge-swipe, toast and
+controls, and its numbers are browser-verified (`scripts/design/apple-motion-check.mjs`).
 
 ---
 
@@ -337,7 +346,7 @@ restyle a shared primitive from a view.
 | Identity | `CropIcon`/`MethodIcon` in `.icon-tile.tone-{family}` (7 identity families, §3.3); identity is never state |
 | Buttons | `.btn` + `.btn--primary/.btn--secondary/.btn--ghost/.btn--danger/.btn--danger-solid`, `--sm/--lg/--block`; `.icon-btn`(+`--bordered`) 44 px; `.text-link` inline actions; `.section-action` "Semua →" |
 | Forms | `.field > .field-label/.field-hint/.field-error`, `.input`, `.textarea`, `.select-wrap > .select`, `.input-group`/`.input-affix`, `.segmented > .segment(.is-active)`, `.search`, `.filters > .filter(.is-active)`, `.switch` > `.switch-text` + `.switch-control > .switch-input + .switch-track`, `.stepper`, `.check-row` |
-| Sheets | `.sheet` (backdrop + grabber) → `.sheet-head`, `.sheet-body` (the only permitted nested scroller), `.sheet-foot` (sticky primary). Mobile bottom sheet, `≥56rem` centred dialog ≤40 rem. Focus trap, Escape, focus restore, scroll lock, reduced motion → no slide. Ponica keeps its pointer-drag/velocity dismissal and keyboard-inset handling in `components/ui/sheet.css`, using the shared chrome |
+| Sheets | `.sheet` (backdrop + grabber) → `.sheet-head`, `.sheet-body` (the only permitted nested scroller), `.sheet-foot` (sticky primary). Mobile bottom sheet, `≥56rem` centred dialog ≤40 rem. Translucent material (`--surface` at 90% + `backdrop-filter: blur(24px) saturate(180%)`, brighter 1 px top edge) with opaque reduced-transparency/contrast fallbacks; flat, no shadow. Focus trap, Escape, focus restore, scroll lock, reduced motion → no slide. Ponica keeps its spring-driven pointer dismissal (1:1, momentum-projected, re-grabbable mid-exit), scrim linked to the panel and keyboard-inset handling in `components/ui/sheet.css` |
 | Feedback | `.note` + `--warn/--danger/--info/--jade/--inset` > `.note-icon + .note-body` (`.note-title`/`.note-text`/`.note-action`); `.toast-region > .toast`; `.empty > .empty-icon/.empty-title/.empty-text/.empty-action`; `.disclosure`; `.stat`/`.stat-grid`; `.chip`(+`--mono/--jade/--plain`), `.avatar`; `.table-wrap > .table` (desktop only) |
 | Instruments (screen-scoped) | Hari Ini cockpit: `.dash-hero` (ink `.card--ink`, `.hero-glow`, `.hero-label`, `.hero-tag`, `.hero-value`, `.hero-caption`, `.hero-foot`), `.gauge` (`.gauge-track`/`.gauge-fill`/`.gauge-text`), `.hero-stats` (`.stat.on-ink`); product: `OverlapTimeline` (`.tl-chart`), `SlotGrid` (`.slot--occupied`/`.slot--empty`), `StageStepper` (`.stage-step`/`.is-current`/`.is-complete`) — real data only |
 | Progress | `.progress`(`--lg/--sm`) > `.progress-fill.is-ok/.is-near/.is-full/.is-over` with `--value`; `.progress-caption` carries the percent text; the printed percentage may exceed 100 |
@@ -681,11 +690,13 @@ harness is the only source of the numbers.
     share the household's garden data. Invitations are conveyed out-of-band (no e-mail delivery). The
     `identify` step necessarily reveals whether an e-mail is provisioned on this self-hosted instance; that
     is an accepted trade-off, rate-limited (10/5 min per IP+e-mail).
-12. **Native interaction layer is implemented:** pointer-tracked bottom sheet (1:1 drag, velocity dismissal,
-    rubber-banded overshoot, keyboard-inset aware, background scroll locked), in-app photo lightbox instead
-    of a new browser tab, route enter transition, scroll-to-top on tab re-tap, top-bar scroll edge effect,
-    iOS standalone status-bar meta sync, and best-effort haptics. Hardware-only items (safe areas, keyboard,
-    rubber-banding, installed status bar) still need an iPhone/Android pass.
+12. **Native interaction layer is implemented:** spring-driven bottom sheet (1:1 drag, momentum dismissal,
+    rubber-banded overshoot, re-grabbable mid-exit, keyboard-inset aware, background scroll locked),
+    in-app photo viewer that materialises from the tapped thumbnail and dismisses with a momentum drag,
+    directional push/pop navigation with an interactive edge-swipe back, scroll-to-top on tab re-tap,
+    top-bar scroll edge effect, iOS standalone status-bar meta sync, and best-effort haptics. Hardware-only
+    items (safe areas, keyboard, rubber-banding, installed status bar, iOS browser-tab edge gesture) still
+    need an iPhone/Android pass.
 13. **Design-system contract complete:** the visual system (tokens, base, system/component contract and
     shell) is one shared contract and each screen follows its mapped pattern (§8). `tokens.css` is the
     single token source (the temporary legacy-name aliases were removed), and legacy-name grep over the
@@ -1082,3 +1093,43 @@ The UI now follows one shared design-system contract, replacing Ponica's previou
 - **Evidence:** the final `pnpm qa` / `pnpm qa:e2e` runs regenerate [`qa-report.md`](qa-report.md) and the
   install screenshots against the current tree. No measurement in this document is hand-written; the machine
   report is the evidence.
+
+---
+
+## 16. Apple motion pass (6 December 2026)
+
+The interaction layer was reworked against Apple's fluid-interface standard ("Designing Fluid Interfaces",
+WWDC 2018) on top of the existing design contract. This section is the as-built record; the visual language
+above is unchanged.
+
+- **Foundation:** `apps/web/src/lib/motion.ts` — one rAF spring integrator (semi-implicit, substepped) with
+  Apple's `{damping, response}` parameters, plus `projectMomentum`, `rubberband`, `velocityOver`,
+  `pushSample`, `prefersReducedMotion`, `clamp`, `isHorizontal`. API is interruptible by construction:
+  callers pass `from`, `to`, `velocity` and `onUpdate`. Haptics gained `hapticSelection` / `hapticImpact`
+  (Android only; iOS exposes no Vibration API).
+- **Sheet + Quick Add:** spring entrance/snap-back/exit; dismiss decided by distance, projected flick or
+  velocity; release velocity handed into the exit spring; exit interruptible (grab a closing sheet and it
+  follows the finger; `onClose` only fires when the exit really completes); a single `hapticImpact` when the
+  dismiss threshold is crossed; translucent material with reduced-transparency/contrast fallbacks.
+- **Photo viewer:** no longer a plain fade. Opens from the tapped thumbnail's rect (uniform cover
+  translate+scale, four springs), image scale/translate springs settle together, backdrop springs in;
+  interactive drag dismissal (1:1 vertical, damped horizontal, rubber-banded upward pull, projection-driven
+  decision, velocity handoff, one-shot threshold haptic); reverse-to-origin close before `onClose`; pinch
+  remains the platform gesture; reduced motion is an opacity-only fade with drag disabled.
+- **Navigation:** route depth (`roots 0 / details 1 / scan 2`) selects push/pop/tab enter animations
+  (`nav-motion.css`); pushed screens get an edge-swipe back on phones — 24 px edge zone, 10 px direction
+  lock, 1:1 tracking with 60% rubber start, dim + destination reveal, projected commit, spring settle,
+  one-shot click guard, full listener cleanup, and the same back target as the top-bar control.
+- **Controls:** segmented control gets one measured sliding thumb (spring, resize-aware, selection haptic);
+  switch thumb animates `transform` (no layout `left`) with press-stretch; disclosure animates its body
+  height with a spring while keeping native `<details>` semantics and arrow-key behaviour; toast springs in
+  and out, is swipe-up dismissible, and pauses its timer while hovered, focused or dragged.
+- **Materials + typography:** the top bar keeps its opaque `--canvas` background (Safari 26 status-tint
+  constraint) but gains a decorative scroll-edge gradient that fades in with `is-elevated`; tab bar keeps its
+  blur material with reduced-transparency fallback; `--tracking-caption` is applied to small chrome and tab
+  labels (optical-size tracking), and `font-optical-sizing` + `text-wrap: pretty` are set on the document.
+- **Evidence:** `node scripts/design/apple-motion-check.mjs` (24 checks, real touch input: drag maths,
+  interruption, edge-swipe, photo viewer, controls, materials, reduced motion/transparency, 320 px, console
+  hygiene) plus the QA matrix/e2e in [`qa-report.md`](qa-report.md). No bundle dependency was added.
+- **Hardware-pending:** iOS Safari may preempt our edge-swipe in a browser tab (standalone PWA should own
+  it); spring feel, pointer capture and real haptics still need a physical-device pass, as listed in §13.

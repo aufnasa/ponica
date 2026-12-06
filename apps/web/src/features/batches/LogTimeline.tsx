@@ -1,7 +1,8 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type MouseEvent } from "react";
 import type { LogType, LogView } from "@ponica/shared";
 import { startOfMytDay } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
+import type { PhotoViewerOriginRect } from "@/components/ui/PhotoViewer";
 import { Button, Card, EmptyState, PhotoViewer, Section } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { formatDateTime, formatRelativeDay, formatWeekdayDate } from "./shell";
@@ -46,8 +47,13 @@ interface LogTimelineProps {
 export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
-  const [photo, setPhoto] = useState<{ src: string; label: string } | null>(null);
-  const openPhoto = (src: string, label: string) => setPhoto({ src, label });
+  const [photo, setPhoto] = useState<{
+    src: string;
+    label: string;
+    origin: PhotoViewerOriginRect | null;
+  } | null>(null);
+  const openPhoto = (src: string, label: string, origin: PhotoViewerOriginRect | null) =>
+    setPhoto({ src, label, origin });
 
   const sorted = useMemo(() => [...logs].sort((a, b) => b.createdAt - a.createdAt), [logs]);
   const groups = useMemo(() => {
@@ -105,13 +111,14 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
         open={photo !== null}
         src={photo?.src ?? null}
         label={photo?.label ?? t("log.photoAlt")}
+        originRect={photo?.origin ?? null}
         onClose={() => setPhoto(null)}
       />
     </div>
   );
 }
 
-type OpenPhoto = (src: string, label: string) => void;
+type OpenPhoto = (src: string, label: string, origin: PhotoViewerOriginRect | null) => void;
 
 function LogList({ logs, onOpenPhoto }: { logs: LogView[]; onOpenPhoto: OpenPhoto }) {
   return (
@@ -146,8 +153,15 @@ function LogEntry({ log, onOpenPhoto }: { log: LogView; onOpenPhoto: OpenPhoto }
           <button
             type="button"
             className="wb-log-photo"
-            onClick={() => {
-              if (log.photoUrl) onOpenPhoto(log.photoUrl, t("log.photoAlt"));
+            onClick={(event: MouseEvent<HTMLButtonElement>) => {
+              if (!log.photoUrl) return;
+              const rect = event.currentTarget.getBoundingClientRect();
+              onOpenPhoto(log.photoUrl, t("log.photoAlt"), {
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                height: rect.height,
+              });
             }}
             aria-label={t("log.viewPhoto")}
           >

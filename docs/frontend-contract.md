@@ -139,8 +139,33 @@ explicit `THEME_COLORS` map (light `#f4f6f8`, dark `#0a0a0a`), sets `<html data-
 `--safe-*` tokens.
 
 Reduced motion is not the same as no feedback: under `reduce` the shell removes every transform animation
-(sheet slide, page rise, raised-add/press scale) and keeps at most a 200 ms opacity cross-fade; transitions
-collapse to ~0 ms. `styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`,
+(springs jump to their target, sheet/photo drag gestures are disabled, route pushes/pops become opacity-only
+fades, raised-add/press scale is dropped) and keeps at most a 200 ms opacity cross-fade; transitions collapse
+to ~0 ms. Materials additionally respect `prefers-reduced-transparency: reduce` (opaque, no blur) and
+`prefers-contrast: more`.
+
+### 3.1 Motion foundation (web-shell)
+
+`apps/web/src/lib/motion.ts` is the only animation engine (no Motion/Framer dependency; ~1.5 kB):
+`spring({from,to,velocity,config,onUpdate,onComplete})`, `SPRING.sheet` (`0.8 / 0.3`),
+`SPRING.control` (`0.92 / 0.28`), `SPRING.default` (`1 / 0.35`), `projectMomentum`,
+`rubberband`, `velocityOver`, `pushSample`, `prefersReducedMotion`, `clamp`, `isHorizontal`.
+
+Hard rules for interactive motion:
+- Animate only `transform` and `opacity`. Since springs write every frame, never put a CSS `transition`
+  on the same property.
+- On interrupt, read the live presentation value (computed matrix) and start from it; pass the release
+  velocity into the settle. Never animate from the logical target.
+- Pick flick outcomes with `projectMomentum` on top of the release position; rubber-band against bounds.
+- Reduced motion: skip the spring and return instantly or opacity-fade ≤200 ms; gesture drags are disabled.
+- Haptics: `hapticSelection` on selection change, `hapticImpact` on a threshold crossing/commit
+  (`lib/haptics.ts`); success/error keep their own patterns. Android-only, no-op elsewhere.
+- `apps/web/src/components/shell/nav-motion.css` owns the directional `.route-enter.is-push/is-pop/is-tab`
+  animations and the edge-swipe layers; `useEdgeSwipeBack.ts` owns the gesture state machine (philosophy:
+  enhancement over the top-bar back control; never runs while a sheet/viewer/dialog is open).
+- `PhotoViewer` takes an optional `originRect?: { left; top; width; height } | null` so the image can
+  materialise from the tapped thumbnail; callers pass the thumbnail's `getBoundingClientRect()`.
+ `styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`,
 `.badge`, `.btn`, `.field`, `.input`, `.sheet`, `.note`, `.empty`, `.stat`, `.chip`, `.list--divided`,
 `.page-head`, `.page`, `.topbar`, `.tabbar`, `.site-nav`, `.toast`, `.segmented`, `.filters`, `.switch`,
 `.search`, `.progress`, `.icon-tile`, `.tone-*`, …); `ui.css`/`sheet.css` add the primitives the shared
@@ -319,7 +344,7 @@ Chip: { selected?: boolean; tone?: "leaf"|"water"|"sun"|"clay"|"sky"|"plum"|"sla
 Disclosure: { summary: ReactNode; children: ReactNode; defaultOpen?: boolean }
 Progress: { value: number; max: number; label: string }   // role="progressbar" + `.progress`/`.progress-caption`
 Spinner: { label?: string }
-PhotoViewer: { open: boolean; src: string; label: string; onClose(): void }
+PhotoViewer: { open: boolean; src: string | null; label: string; originRect?: { left; top; width; height } | null; onClose(): void }
 ```
 
 **Legacy tone names are mapped internally, not exposed visually.** The retired Ponica tone names

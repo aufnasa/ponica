@@ -6,6 +6,16 @@
    overlay into a transparent `.sheet-backdrop` + a separate fading `.sheet-scrim`
    sibling so dragging can never fade the panel itself.
 
+   Motion is spring-driven in `Sheet.tsx` (entrance, 1:1 drag, snap-back, fling):
+   no CSS entrance keyframes or transform transitions, because a keyframe cannot
+   be caught mid-flight and a transition would smooth the spring's own frames.
+   The only CSS motion left is the reduced-motion opacity cross-fade.
+
+   Material: the panel is a translucent surface (color-mix of `--surface` + a
+   backdrop blur and a 1 px light-catching top edge), so the scrim and page read
+   through it like a physical layer. `prefers-reduced-transparency` and
+   `prefers-contrast` make it fully opaque in place.
+
    Class contract (the shared sheet contract §1): `.sheet` > `.sheet-grab` chrome
    equivalent `.sheet-grabber`, `.sheet-head` > `.sheet-head-text` +
    `.sheet-title` / `.sheet-desc` / `.sheet-close`, the only scroller
@@ -32,7 +42,6 @@
   z-index: 0;
   background: var(--scrim);
   pointer-events: none;
-  animation: sheet-native-fade-in var(--dur) var(--ease-out) backwards;
 }
 
 .sheet {
@@ -48,26 +57,23 @@
     92dvh,
     calc(100dvh - var(--safe-top) - var(--space-3) - var(--sheet-kb, 0px))
   );
-  background: var(--surface);
+  /* Translucent material: hierarchy without a second opaque slab. The alpha leaves
+     enough of the scrim showing that the blur reads as depth, not decoration. */
+  background: color-mix(in oklch, var(--surface) 90%, transparent);
   color: var(--text);
+  border-top: 1px solid color-mix(in oklch, var(--text-on-ink) 22%, transparent);
   border-radius: var(--r-2xl) var(--r-2xl) 0 0;
   overflow: hidden;
   outline: none;
-  will-change: transform;
-  animation: sheet-native-up 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  /* Only transform/opacity are animated; hint the compositor for the drag. */
+  will-change: transform, opacity;
 }
 
 .sheet:focus,
 .sheet:focus-visible {
   outline: none;
-}
-
-.sheet:not(.is-dragging) {
-  transition: transform var(--dur) var(--ease-out);
-}
-
-.sheet.is-dragging {
-  transition: none;
 }
 
 /* Drag affordance: the only pointer-drag handle on phones. */
@@ -98,7 +104,8 @@
   background: var(--text-3);
 }
 
-/* Header: title + close. The body below is the only scroller. */
+/* Header: title + close. The body below is the only scroller. The sheet itself is
+   the material, so the chrome paints no second background over it. */
 .sheet-head {
   display: flex;
   align-items: flex-start;
@@ -107,7 +114,6 @@
   padding: var(--space-3) calc(var(--sheet-pad) + var(--safe-right)) var(--space-4)
     calc(var(--sheet-pad) + var(--safe-left));
   border-bottom: 1px solid var(--line);
-  background: var(--surface);
 }
 
 .sheet-head-text {
@@ -177,7 +183,6 @@
   padding: var(--space-3) calc(var(--sheet-pad) + var(--safe-right))
     calc(var(--space-3) + var(--safe-bottom)) calc(var(--sheet-pad) + var(--safe-left));
   border-top: 1px solid var(--line);
-  background: var(--surface);
 }
 
 .sheet-foot .btn--primary {
@@ -196,16 +201,9 @@ body:has(.sheet-backdrop) .page-wrap {
   overflow: hidden;
 }
 
-@keyframes sheet-native-up {
-  from {
-    transform: translateY(100%);
-  }
-
-  to {
-    transform: translateY(0);
-  }
-}
-
+/* Reduced motion: no slide, a 160 ms opacity cross-fade for the panel and the
+   scrim (the only sanctioned `!important` in the app). The spring entrance is
+   skipped in JS, so this is the only entrance these elements get. */
 @keyframes sheet-native-fade-in {
   from {
     opacity: 0;
@@ -213,18 +211,6 @@ body:has(.sheet-backdrop) .page-wrap {
 
   to {
     opacity: 1;
-  }
-}
-
-@keyframes dialog-in {
-  from {
-    opacity: 0;
-    transform: scale(0.98);
-  }
-
-  to {
-    opacity: 1;
-    transform: scale(1);
   }
 }
 
@@ -240,7 +226,6 @@ body:has(.sheet-backdrop) .page-wrap {
     width: min(40rem, calc(100vw - 4rem));
     max-height: min(85dvh, 52rem);
     border-radius: var(--r-2xl);
-    animation: dialog-in var(--dur) var(--ease-out) backwards;
   }
 
   .sheet--lg {
@@ -288,11 +273,31 @@ body:has(.sheet-backdrop) .page-wrap {
   }
 }
 
-/* Reduced motion: no slide, a 160 ms opacity cross-fade for the panel and the
-   scrim (the only sanctioned `!important` in the app). */
+/* Reduced motion: opacity-only cross-fade, no spatial motion at all. */
 @media (prefers-reduced-motion: reduce) {
   .sheet,
   .sheet-scrim {
     animation: sheet-native-fade-in 160ms ease-out backwards !important;
+  }
+}
+
+/* Reduced transparency: the material becomes a solid surface — no blur, no alpha. */
+@media (prefers-reduced-transparency: reduce) {
+  .sheet {
+    background: var(--surface);
+    border-top-color: var(--line);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Increased contrast: same fallback, plus a defined border that separates the
+   panel from the dimmed page. */
+@media (prefers-contrast: more) {
+  .sheet {
+    background: var(--surface);
+    border-top-color: var(--line-strong);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
