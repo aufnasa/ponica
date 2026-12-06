@@ -306,7 +306,7 @@ the security headers and D1-backed rate limits documented in `api-contract.md`.
 ### 8.1 `wrangler.jsonc` (Single Worker)
 ```jsonc
 {
-  "name": "ponica",
+  "name": "ponica-cf",
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
