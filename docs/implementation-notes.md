@@ -131,6 +131,9 @@ The first build already carried the mobile-native baseline (viewport/theme-color
   three first-run steps). Once accounts exist it is an identify flow: e-mail → password, or
   create-password for an owner-provisioned member; there is no registration affordance. Tokens and
   identity stay Ponica's rather than copying Finora's palette.
+- **Sign-out is a full navigation**: after clearing the session the shell replaces to `/masuk` with a full
+  page load, so no still-mounted query can refetch with the dead cookie (console-clean boot, in-memory data
+  dropped). Account deletion re-applies the accurate anonymous session before the route guard runs.
 - **Haptics**: Android `navigator.vibrate` ticks on toast success/error only, fired on the same tick as the
   visual toast; a no-op everywhere else. (iOS Safari does not expose the Vibration API.)
 - **Reduced motion (decided during the native pass)**: under `prefers-reduced-motion: reduce` all spatial
