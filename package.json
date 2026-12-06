@@ -14,7 +14,7 @@
     "build": "pnpm --filter @ponica/web build",
     "typecheck": "pnpm -r typecheck",
     "test": "pnpm -r test",
-    "db:migrate:local": "pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --local",
+    "db:migrate:local": "pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --local --force",
     "db:seed:local": "pnpm --filter @ponica/worker exec wrangler d1 execute DB --local --file=src/db/seed.sql",
     "icons": "node scripts/generate-icons.mjs",
     "preview": "pnpm build && pnpm --filter @ponica/worker exec wrangler dev --local --port 8787",
