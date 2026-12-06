@@ -9,7 +9,10 @@ interface HealthBadgeProps {
   className?: string;
 }
 
-/** AI health result only: text + icon + colour, never colour alone. */
+/**
+ * AI health result only: Finora `.badge` tone + icon + text, never colour alone.
+ * Tones map to the shared status roles: healthy = jade, needs attention = amber, critical = red.
+ */
 export function HealthBadge({ status, className }: HealthBadgeProps) {
   const { t } = useTranslation("common");
   const toneClass =
@@ -18,8 +21,8 @@ export function HealthBadge({ status, className }: HealthBadgeProps) {
     status === "healthy" ? CheckCircleIcon : status === "needs_attention" ? AlertCircleIcon : AlertTriangleIcon;
 
   return (
-    <span className={["health-badge", toneClass, className].filter(Boolean).join(" ")}>
-      <Icon size={14} />
+    <span className={["badge", toneClass, "health-badge", className].filter(Boolean).join(" ")}>
+      <Icon size={13} />
       <span>{t(HEALTH_LABEL_KEYS[status])}</span>
     </span>
   );

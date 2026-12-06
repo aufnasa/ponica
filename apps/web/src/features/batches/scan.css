@@ -1,20 +1,249 @@
-/* Ponica — Imbas AI (.page-scan). Tokens only, no raw colour, no gradients. */
+/* ==========================================================================
+   Ponica — Imbas AI (.page-scan)
+   Finora scanner language: an ink camera stage (full-bleed on mobile), a status
+   tag on the stage, an instrument result card, and a safe-area thumb-zone sticky
+   action bar. Token-only; scoped to the view root.
+   ========================================================================== */
 
 .page-scan {
+  min-width: 0;
+  /* Fill the scroll region down to the sticky footer's parking line (the top of
+     the fixed tab bar). `.route-enter` wraps the page so a percentage height
+     cannot resolve; this explicit dvh calculation keeps the footer pinned to the
+     bottom edge on short pages instead of floating under the content. */
+  min-height: calc(
+    100dvh - var(--topbar-h) - var(--tabbar-h) - var(--space-5) - var(--safe-top) -
+      var(--safe-bottom) - 0.0625rem + var(--space-2)
+  );
+}
+
+@media (min-width: 56rem) {
+  .page-scan {
+    min-height: calc(100dvh - var(--space-8));
+  }
+}
+
+/* ---------- Ink camera stage ---------- */
+
+.wb-scan-stage {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  min-height: clamp(13rem, 42dvh, 26rem);
+  padding: var(--space-5) calc(var(--space-4) + var(--safe-right)) var(--space-5)
+    calc(var(--space-4) + var(--safe-left));
+  overflow: hidden;
+  background: var(--hero-surface);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--r-xl);
+  /* The viewfinder owns the surface; a swipe still scrolls the page, but
+     double-tap zoom / text selection never fight the capture flow. */
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Mobile: edge-to-edge native capture surface. */
+.page-scan > .wb-scan-stage {
+  margin-left: calc(-1 * (var(--gutter) + var(--safe-left)));
+  margin-right: calc(-1 * (var(--gutter) + var(--safe-right)));
+  border-radius: 0;
+  border-inline: 0;
+}
+
+@media (min-width: 56rem) {
+  .page-scan > .wb-scan-stage {
+    margin-inline: calc(-1 * var(--gutter));
+    border-radius: var(--r-2xl);
+    border: 1px solid var(--ink-line);
+  }
+}
+
+.wb-scan-stage-tag {
+  position: absolute;
+  top: calc(var(--space-3) + var(--safe-top));
+  left: calc(var(--space-4) + var(--safe-left));
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border: 1px solid var(--ink-line-strong);
+  border-radius: var(--r-pill);
+  color: var(--text-on-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+/* Idle viewfinder: centred framing marks on the ink surface. */
+.wb-scan-viewfinder {
+  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--section-gap);
+  align-items: center;
+  gap: var(--space-2);
+  width: min(100%, 24rem);
+  max-width: 100%;
+  padding: var(--space-6) var(--space-5);
+  border: 1px solid var(--ink-line);
+  border-radius: var(--r-lg);
+  text-align: center;
 }
 
-/* The page-level flex gap replaces the shared section/page-head margins. */
-.page-scan > .page-head,
-.page-scan .section {
-  margin-bottom: 0;
+/* Two jade corner accents, drawn with borders (no extra elements, no blur). */
+.wb-scan-viewfinder::before,
+.wb-scan-viewfinder::after {
+  content: "";
+  position: absolute;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: 1px solid var(--jade-bright);
+  pointer-events: none;
 }
 
-.wb-scan-capture,
-.wb-scan-preview,
-.wb-scan-failure {
+.wb-scan-viewfinder::before {
+  top: -1px;
+  left: -1px;
+  border-right: 0;
+  border-bottom: 0;
+  border-top-left-radius: var(--r-xs);
+}
+
+.wb-scan-viewfinder::after {
+  right: -1px;
+  bottom: -1px;
+  border-top: 0;
+  border-left: 0;
+  border-bottom-right-radius: var(--r-xs);
+}
+
+.wb-scan-viewfinder-icon {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border: 1px solid var(--ink-line-strong);
+  border-radius: var(--r-lg);
+  background: var(--ink-surface-2);
+  color: var(--jade-bright);
+}
+
+.wb-scan-viewfinder-title {
+  margin: 0;
+  color: var(--text-on-ink);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.wb-scan-viewfinder-text {
+  margin: 0;
+  max-width: 34ch;
+  color: var(--text-on-ink-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.wb-scan-stage-photo {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(52dvh, 30rem);
+  object-fit: contain;
+  border-radius: var(--r-md);
+  background: var(--ink-surface-2);
+}
+
+.wb-scan-stage-photo--dim {
+  opacity: 0.5;
+}
+
+.wb-scan-stage-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--ink-surface);
+  opacity: 0.35;
+  pointer-events: none;
+}
+
+/* ---------- Analysing overlay ---------- */
+
+.wb-scan-analysing {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 100%;
+}
+
+.wb-scan-analysing-card {
+  position: absolute;
+  right: calc(var(--space-3) + var(--safe-right));
+  bottom: var(--space-3);
+  left: calc(var(--space-3) + var(--safe-left));
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+  text-align: center;
+}
+
+.wb-scan-analysing-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
+}
+
+.wb-scan-analysing-hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-xs);
+}
+
+.wb-scan-progress {
+  display: block;
+  width: min(18rem, 100%);
+  height: 3px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+}
+
+.wb-scan-progress > span {
+  display: block;
+  width: 38%;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--jade);
+  animation: wb-scan-indeterminate 1.2s var(--ease-in-out) infinite;
+}
+
+@keyframes wb-scan-indeterminate {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+
+/* ---------- Hint / meta cards ---------- */
+
+.wb-scan-hints .card-body {
+  padding: var(--space-4);
+}
+
+.wb-scan-hint-stack {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -24,14 +253,9 @@
 .wb-scan-lead {
   margin: 0;
   color: var(--text-2);
-  font-size: var(--text-body);
+  font-size: var(--text-sm);
+  line-height: 1.5;
   overflow-wrap: anywhere;
-}
-
-.wb-scan-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .wb-scan-hint {
@@ -48,105 +272,45 @@
   overflow-wrap: anywhere;
 }
 
+.wb-scan-dimensions {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+
 .wb-scan-preparing {
   display: flex;
   align-items: center;
+  gap: var(--space-2);
   color: var(--text-2);
+  font-size: var(--text-sm);
 }
 
-/* Hidden native file inputs; the labelled, 44 px buttons drive them (keyboard + pointer). */
+/* Hidden native file inputs, driven by the labelled 44 px buttons. */
 .wb-scan-file {
   display: none;
 }
 
-.wb-scan-preview-img {
-  display: block;
-  width: 100%;
-  max-height: 420px;
-  object-fit: contain;
-  border-radius: var(--r-lg);
-  background: var(--surface-2);
+/* ---------- Sticky thumb-zone action bar ---------- */
+
+.page-scan > .wb-scan-foot {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
 }
 
-.wb-scan-preview-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0;
+.wb-scan-foot .btn {
+  flex: 1 1 0;
 }
 
-.wb-scan-dimensions {
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
+/* ---------- Motion / accessibility ---------- */
 
-.wb-scan-analysing {
-  display: flex;
-  flex-direction: column;
-}
-
-.wb-scan-analysing-body {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-3);
-  text-align: center;
-}
-
-.wb-scan-analysing-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-h3);
-  font-weight: 650;
-}
-
-.wb-scan-analysing-thumb,
-.wb-scan-failure-thumb {
-  display: block;
-  width: 96px;
-  height: 96px;
-  object-fit: cover;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-}
-
-.wb-scan-result-actions {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-@media (min-width: 30rem) {
-  .wb-scan-actions,
-  .wb-scan-result-actions {
-    flex-direction: row;
-    flex-wrap: wrap;
-    justify-content: flex-end;
+@media (prefers-reduced-motion: reduce) {
+  .wb-scan-progress > span {
+    width: 100%;
+    opacity: 0.55;
+    animation: none;
+    transform: none;
   }
-
-  .wb-scan-result-actions {
-    justify-content: flex-end;
-  }
-
-  .wb-scan-capture > .wb-scan-actions {
-    justify-content: flex-start;
-  }
-}
-
-/* Photo thumbnail that opens the in-app lightbox (native photo-viewer pattern). */
-.wb-scan-photo-btn {
-  display: block;
-  width: 100%;
-  padding: 0;
-  border: 0;
-  border-radius: var(--r-md);
-  background: none;
-  transition: transform var(--dur-fast) var(--ease-out);
-}
-
-.wb-scan-photo-btn:active {
-  transform: scale(0.985);
 }

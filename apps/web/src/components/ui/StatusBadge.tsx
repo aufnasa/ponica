@@ -11,13 +11,14 @@ export type StatusState =
   | "needs_action"
   | "critical";
 
+/** Finora badge tones: jade = positive, amber = near/due, red = over/critical. */
 const STATE_CLASS: Record<StatusState, string> = {
   ok: "is-ok",
   due: "is-warn",
   overdue: "is-danger",
   done: "is-ok",
-  active: "is-active",
-  draft: "is-draft",
+  active: "is-jade",
+  draft: "is-neutral",
   needs_action: "is-warn",
   critical: "is-danger",
 };
@@ -38,7 +39,7 @@ export interface StatusBadgeProps extends TestIdProps {
   className?: string;
 }
 
-/** Canonical state text + colour. Never colour alone. */
+/** Canonical state text + colour. The label is always printed — never colour alone. */
 export function StatusBadge({ state, className, ...rest }: StatusBadgeProps) {
   const { t } = useTranslation();
   return (

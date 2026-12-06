@@ -1,5 +1,16 @@
-/** Tetapan — language, display, reminders, systems, users, data, about. Design-system §8.7. */
-import { useEffect, useMemo, useState } from "react";
+/**
+ * Tetapan — Finora settings card stack (design-system §8.5).
+ *
+ * Composition mirrors `/Users/ahmadauf/Documents/GitHub/finora/src/views/Settings.tsx`:
+ * PageHead → section stack (`.section` + `.section-head` + `.card`/`.list--divided`/
+ * `.row`/`.pair`) → a standalone destructive Log keluar row at the very bottom.
+ * Feature content stays Ponica's: household accounts, theme, language, push
+ * reminders, systems, account deletion, self-hosted version, sign out.
+ *
+ * All data flow, mutations, validation, i18n keys, aria wiring and QA test ids are
+ * preserved from the previous screen; only the visual layer changed.
+ */
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type {
   Locale,
@@ -11,15 +22,25 @@ import type {
 } from "@ponica/shared";
 import { createUserSchema } from "@ponica/shared";
 import { ApiError } from "@/lib/api";
-import { IconTrash, IconUserPlus } from "@/components/ui/icons";
 import {
+  IconChevronRight,
+  IconInfo,
+  IconLogout,
+  IconMonitor,
+  IconMoon,
+  IconSun,
+  IconSystems,
+  IconTrash,
+  IconUserPlus,
+} from "@/components/ui/icons";
+import {
+  AppLink,
   Badge,
   Button,
-  Card,
-  CardBody,
   EmptyState,
   ErrorState,
   Field,
+  IconButton,
   Input,
   Note,
   PageHead,
@@ -49,13 +70,30 @@ import { navigateTo } from "@/router";
 import "./tetapan.css";
 
 const THEME_OPTIONS: ThemePreference[] = ["system", "light", "dark"];
+
+/**
+ * Native-appearance theme control: the three choices are icon-only on screen
+ * (device / sun / moon — the platform convention), with the localized wording
+ * kept as the accessible name and in the caption below the control.
+ */
+const THEME_ICONS: Record<ThemePreference, ReactNode> = {
+  system: <IconMonitor aria-hidden="true" />,
+  light: <IconSun aria-hidden="true" />,
+  dark: <IconMoon aria-hidden="true" />,
+};
 type PushTone = "ok" | "warn" | "danger" | "neutral";
+
+/** Finora avatars carry one bold monogram; derive it without inventing a new name. */
+function initialsFor(member: User): string {
+  const source = (member.name?.trim() || member.email).trim();
+  return source.length > 0 ? source.charAt(0).toUpperCase() : "?";
+}
 
 export default function SettingsPage() {
   const { t } = useTranslation("settings");
   const { t: tCommon } = useTranslation("common");
   const locale = useLocale();
-  const { preference, resolved, setPreference } = useTheme();
+  const { preference, setPreference } = useTheme();
   const push = usePushState();
 
   const sessionQuery = useSession();
@@ -268,84 +306,128 @@ export default function SettingsPage() {
     return t("account.users.removeFailed");
   }
 
+  /** Perihal card — version pairs, update status and the manual update check. */
   function renderVersion() {
-    if (versionQuery.isPending) return <Skeleton lines={2} />;
+    if (versionQuery.isPending) {
+      return (
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={3} />
+          </div>
+        </div>
+      );
+    }
     if (versionQuery.isError) {
       return (
-        <ErrorState
-          error={versionQuery.error}
-          onRetry={() => void versionQuery.refetch()}
-          title={t("version.error")}
-        />
+        <div className="card">
+          <div className="card-body">
+            <ErrorState
+              error={versionQuery.error}
+              onRetry={() => void versionQuery.refetch()}
+              title={t("version.error")}
+            />
+          </div>
+        </div>
       );
     }
     const version = versionQuery.data;
-    if (!version) return <Skeleton lines={2} />;
+    if (!version) {
+      return (
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={3} />
+          </div>
+        </div>
+      );
+    }
     return (
-      <>
-        <dl className="page-tetapan__pairs">
-          <div className="page-tetapan__pair">
-            <dt>{t("version.current")}</dt>
-            <dd className="page-tetapan__mono">{version.current}</dd>
+      <div className="card settings-data-card">
+        <div className="card-body page-tetapan__stack">
+          <p className="page-tetapan__body">{t("version.body")}</p>
+
+          {version.updateAvailable && version.latest !== null ? (
+            <Note tone="info" title={t("version.updateAvailable", { version: version.latest })}>
+              {t("version.updateHint")}
+              {version.releaseUrl ? (
+                <div className="page-tetapan__inline-action">
+                  <TextLink href={version.releaseUrl}>{t("version.releaseLink")}</TextLink>
+                </div>
+              ) : null}
+            </Note>
+          ) : version.latest === null ? (
+            <Note tone="inset">
+              {t("version.unavailable")}
+            </Note>
+          ) : (
+            <p className="page-tetapan__meta">{t("version.upToDate")}</p>
+          )}
+
+          {version.checkedAt !== null ? (
+            <p className="page-tetapan__meta">
+              {t("version.checkedAt", { when: formatDateTime(version.checkedAt, locale) })}
+            </p>
+          ) : null}
+
+          <div className="page-tetapan__actions">
+            <Button
+              variant="secondary"
+              loading={versionQuery.isFetching}
+              onClick={() => void versionQuery.refetch()}
+            >
+              {t("version.check")}
+            </Button>
+          </div>
+        </div>
+
+        <div className="list list--divided">
+          <div className="pair">
+            <span className="pair-label">{t("version.current")}</span>
+            <span className="pair-value page-tetapan__mono">{version.current}</span>
           </div>
           {version.latest !== null ? (
-            <div className="page-tetapan__pair">
-              <dt>{t("version.latest")}</dt>
-              <dd className="page-tetapan__mono">{version.latest}</dd>
+            <div className="pair">
+              <span className="pair-label">{t("version.latest")}</span>
+              <span className="pair-value page-tetapan__mono">{version.latest}</span>
             </div>
           ) : null}
-        </dl>
-
-        {version.updateAvailable && version.latest !== null ? (
-          <Note tone="info" title={t("version.updateAvailable", { version: version.latest })}>
-            <p className="page-tetapan__body">{t("version.updateHint")}</p>
-            {version.releaseUrl ? (
-              <div className="page-tetapan__inline-action">
-                <TextLink href={version.releaseUrl}>{t("version.releaseLink")}</TextLink>
-              </div>
-            ) : null}
-          </Note>
-        ) : version.latest === null ? (
-          <Note tone="inset">{t("version.unavailable")}</Note>
-        ) : (
-          <p className="page-tetapan__meta">{t("version.upToDate")}</p>
-        )}
-
-        {version.checkedAt !== null ? (
-          <p className="page-tetapan__meta">
-            {t("version.checkedAt", { when: formatDateTime(version.checkedAt, locale) })}
-          </p>
-        ) : null}
-      </>
+        </div>
+      </div>
     );
   }
 
-
   if (sessionQuery.isPending) {
     return (
-      <div className="page page-tetapan" data-testid="page-tetapan">
+      <div className="page page--narrow page-tetapan" data-testid="page-tetapan">
         <PageHead title={t("title")} sub={t("sub")} />
-        <Skeleton lines={8} />
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={8} />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (sessionQuery.isError) {
     return (
-      <div className="page page-tetapan" data-testid="page-tetapan">
+      <div className="page page--narrow page-tetapan" data-testid="page-tetapan">
         <PageHead title={t("title")} sub={t("sub")} />
-        <ErrorState
-          error={sessionQuery.error}
-          onRetry={() => void sessionQuery.refetch()}
-          title={t("error")}
-        />
+        <div className="card">
+          <div className="card-body">
+            <ErrorState
+              error={sessionQuery.error}
+              onRetry={() => void sessionQuery.refetch()}
+              title={t("error")}
+            />
+          </div>
+        </div>
       </div>
     );
   }
 
   if (!sessionQuery.data?.authenticated) {
     return (
-      <div className="page page-tetapan" data-testid="page-tetapan">
+      <div className="page page--narrow page-tetapan" data-testid="page-tetapan">
         <PageHead title={t("title")} sub={t("sub")} />
         <EmptyState
           title={t("session.expiredTitle")}
@@ -362,21 +444,308 @@ export default function SettingsPage() {
 
   if (!settings) {
     return (
-      <div className="page page-tetapan" data-testid="page-tetapan">
+      <div className="page page--narrow page-tetapan" data-testid="page-tetapan">
         <PageHead title={t("title")} sub={t("sub")} />
-        <Skeleton lines={8} />
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={8} />
+          </div>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="page page-tetapan" data-testid="page-tetapan">
+    <div className="page page--narrow page-tetapan" data-testid="page-tetapan">
       <PageHead title={t("title")} sub={t("sub")} />
 
-      <div className="page-tetapan__sections">
-        <Card className="page-tetapan__card">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("language.title")}</h2>
+      {/* ----- Akaun — household members (owner) or own account (member) ----- */}
+      {isOwner ? (
+        <section
+          className="section"
+          aria-labelledby="settings-account-title"
+          data-testid="settings-users"
+        >
+          <div className="section-head">
+            <h2 className="section-title" id="settings-account-title">
+              {t("account.users.title")}
+            </h2>
+          </div>
+
+          <div className="card settings-card">
+            {usersQuery.isPending ? (
+              <div className="card-body">
+                <Skeleton lines={3} />
+              </div>
+            ) : usersQuery.isError ? (
+              <div className="card-body">
+                <ErrorState
+                  error={usersQuery.error}
+                  onRetry={() => void usersQuery.refetch()}
+                  title={t("account.users.title")}
+                />
+              </div>
+            ) : (
+              <ul className="list list--divided page-tetapan__users">
+                {householdUsers.map((member) => {
+                  const label = displayUserName(member);
+                  const removing = removingId === member.id;
+                  return (
+                    <li
+                      className="page-tetapan__user"
+                      data-testid="settings-user-row"
+                      key={member.id}
+                    >
+                      <div className="settings-account-row">
+                        <span
+                          className={`avatar ${member.isOwner ? "tone-jade" : "tone-slate"}`}
+                          aria-hidden="true"
+                        >
+                          {initialsFor(member)}
+                        </span>
+                        <span className="row-text">
+                          <span className="row-title">{label}</span>
+                          <span className="row-sub">{member.email}</span>
+                        </span>
+                        <span className="settings-account-trailing">
+                          <Badge tone={member.isOwner ? "leaf" : "neutral"}>
+                            {member.isOwner
+                              ? t("account.users.roleOwner")
+                              : t("account.users.roleMember")}
+                          </Badge>
+                          <Badge tone={member.status === "active" ? "ok" : "warn"} dot>
+                            {member.status === "active"
+                              ? t("account.users.statusActive")
+                              : t("account.users.statusInvited")}
+                          </Badge>
+                          {member.isOwner || removing ? null : (
+                            <IconButton
+                              label={`${t("account.users.remove")} ${label}`}
+                              icon={<IconTrash />}
+                              data-testid="settings-remove-user"
+                              onClick={() => {
+                                removeUser.reset();
+                                setRemovingId(member.id);
+                              }}
+                            />
+                          )}
+                        </span>
+                      </div>
+
+                      {member.isOwner || !removing ? null : (
+                        <div className="card-body settings-confirm">
+                          <p className="page-tetapan__body">
+                            {t("account.users.removeConfirm", { name: label })}
+                          </p>
+                          {removeUserError() ? (
+                            <p className="page-tetapan__error" role="alert">
+                              {removeUserError()}
+                            </p>
+                          ) : null}
+                          <div className="confirm-actions">
+                            <Button
+                              variant="danger"
+                              loading={removeUser.isPending}
+                              onClick={() => removeUser.mutate(member.id)}
+                            >
+                              {t("account.users.remove")}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              disabled={removeUser.isPending}
+                              onClick={() => {
+                                setRemovingId(null);
+                                removeUser.reset();
+                              }}
+                            >
+                              {tCommon("actions.cancel")}
+                            </Button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+
+            {addUserOpen ? (
+              <div className="card-body settings-confirm">
+                <h3 className="card-title">{t("account.users.addTitle")}</h3>
+                <Field
+                  label={t("account.users.email")}
+                  htmlFor="settings-add-user-email"
+                  error={addUserEmailError()}
+                >
+                  <Input
+                    id="settings-add-user-email"
+                    data-testid="settings-add-user-email"
+                    autoFocus
+                    type="email"
+                    inputMode="email"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={addEmail}
+                    onChange={(event) => {
+                      setAddEmail(event.target.value);
+                      setAddErrors((previous) => ({ ...previous, email: undefined }));
+                      addUser.reset();
+                    }}
+                    disabled={addUser.isPending}
+                  />
+                </Field>
+                <Field
+                  label={t("account.users.name")}
+                  htmlFor="settings-add-user-name"
+                  error={addErrors.name}
+                >
+                  <Input
+                    id="settings-add-user-name"
+                    data-testid="settings-add-user-name"
+                    value={addName}
+                    onChange={(event) => {
+                      setAddName(event.target.value);
+                      setAddErrors((previous) => ({ ...previous, name: undefined }));
+                    }}
+                    autoComplete="off"
+                    disabled={addUser.isPending}
+                  />
+                </Field>
+                {addUser.isError && !addUserEmailError() ? (
+                  <Note tone="danger">
+                    {t("account.users.addFailed")}
+                  </Note>
+                ) : null}
+                <div className="page-tetapan__actions">
+                  <Button
+                    variant="primary"
+                    loading={addUser.isPending}
+                    onClick={handleAddUser}
+                    data-testid="settings-add-user-submit"
+                  >
+                    {t("account.users.add")}
+                  </Button>
+                  <Button variant="secondary" onClick={closeAddUser} disabled={addUser.isPending}>
+                    {tCommon("actions.cancel")}
+                  </Button>
+                </div>
+              </div>
+            ) : (
+              <div className="page-tetapan__add-row">
+                <button
+                  type="button"
+                  className="row"
+                  data-testid="settings-add-user"
+                  onClick={openAddUser}
+                >
+                  <span className="icon-tile icon-tile--sm tone-jade" aria-hidden="true">
+                    <IconUserPlus />
+                  </span>
+                  <span className="row-text">
+                    <span className="row-title">{t("account.users.add")}</span>
+                    <span className="row-sub">{t("account.users.intro")}</span>
+                  </span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {addedUserEmail ? (
+            <Note tone="leaf">
+              {t("account.users.added", { email: addedUserEmail })}
+            </Note>
+          ) : null}
+
+          <p className="page-note">
+            <IconInfo aria-hidden="true" />
+            <span>{t("account.users.waiting")}</span>
+          </p>
+        </section>
+      ) : (
+        <section className="section" aria-labelledby="settings-account-title">
+          <div className="section-head">
+            <h2 className="section-title" id="settings-account-title">
+              {t("account.title")}
+            </h2>
+          </div>
+
+          <div className="card settings-card">
+            <div className="settings-account-row">
+              <span className="avatar tone-jade" aria-hidden="true">
+                {user ? initialsFor(user) : "?"}
+              </span>
+              <span className="row-text">
+                <span className="row-title">{user ? displayUserName(user) : "—"}</span>
+                <span className="row-sub">{user?.email}</span>
+              </span>
+              <Badge tone="ok" dot>
+                {t("account.users.statusActive")}
+              </Badge>
+            </div>
+
+            <div className="list list--divided">
+              <div className="pair">
+                <span className="pair-label">{t("account.email")}</span>
+                <span className="pair-value">{user?.email}</span>
+              </div>
+              <div className="pair">
+                <span className="pair-label">{t("account.roleLabel")}</span>
+                <span className="pair-value">{t("account.users.roleMember")}</span>
+              </div>
+            </div>
+          </div>
+
+          <Note tone="inset">
+            {t("account.users.lockedNote")}
+          </Note>
+        </section>
+      )}
+
+      {/* ----- Paparan — theme segmented control (persisted) ----- */}
+      <section className="section" aria-labelledby="settings-display-title">
+        <div className="section-head">
+          <h2 className="section-title" id="settings-display-title">
+            {t("theme.title")}
+          </h2>
+        </div>
+
+        <div className="card">
+          <div className="card-body settings-theme-card">
+            <Segmented<ThemePreference>
+              name="settings-theme"
+              label={t("theme.label")}
+              value={preference}
+              className="settings-theme"
+              options={THEME_OPTIONS.map((option) => ({
+                value: option,
+                label: (
+                  <>
+                    {THEME_ICONS[option]}
+                    <span className="sr-only">{t(`theme.${option}`)}</span>
+                  </>
+                ),
+              }))}
+              onChange={handleTheme}
+              data-testid="settings-theme"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ----- Bahasa — instant language switch (persisted) ----- */}
+      <section className="section" aria-labelledby="settings-language-title">
+        <div className="section-head">
+          <h2 className="section-title" id="settings-language-title">
+            {t("language.title")}
+          </h2>
+          <span className="section-meta" lang={locale}>
+            {t(`language.${locale}`)}
+          </span>
+        </div>
+
+        <div className="card">
+          <div className="card-body page-tetapan__stack">
             <p className="page-tetapan__body">{t("language.body")}</p>
             <Segmented<Locale>
               name="settings-language"
@@ -389,50 +758,43 @@ export default function SettingsPage() {
               onChange={handleLanguage}
               data-testid="settings-language"
             />
-          </CardBody>
-        </Card>
+          </div>
+        </div>
+      </section>
 
-        <Card className="page-tetapan__card">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("theme.title")}</h2>
-            <p className="page-tetapan__body">{t("theme.body")}</p>
-            <Segmented<ThemePreference>
-              name="settings-theme"
-              label={t("theme.label")}
-              value={preference}
-              options={THEME_OPTIONS.map((option) => ({
-                value: option,
-                label: t(`theme.${option}`),
-              }))}
-              onChange={handleTheme}
-              data-testid="settings-theme"
-            />
-            <p className="page-tetapan__meta">
-              {t("theme.resolved", {
-                theme: resolved === "dark" ? t("theme.dark") : t("theme.light"),
-              })}
-            </p>
-          </CardBody>
-        </Card>
+      {/* ----- Peringatan — push state, test notification, type switches ----- */}
+      <section className="section" aria-labelledby="settings-push-title" data-testid="settings-push">
+        <div className="section-head">
+          <h2 className="section-title" id="settings-push-title">
+            {t("push.title")}
+          </h2>
+        </div>
 
-        <Card className="page-tetapan__card" data-testid="settings-push">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("push.title")}</h2>
+        <div className="card">
+          <div className="card-body page-tetapan__stack">
             <p className="page-tetapan__body">{t("push.body")}</p>
 
-            <div className="page-tetapan__status">
+            <div className="settings-push-status">
               <Badge tone={pushStatus.tone} dot>
                 {pushStatus.label}
               </Badge>
+              <span className="page-tetapan__meta">{pushStatus.detail}</span>
             </div>
-            <p className="page-tetapan__meta">{pushStatus.detail}</p>
 
-            {push.error ? <Note tone="danger">{push.error}</Note> : null}
+            {push.error ? (
+              <Note tone="danger">
+                {push.error}
+              </Note>
+            ) : null}
             {typeof testFeedback === "number" && testFeedback > 0 ? (
-              <Note tone="leaf">{t("push.testSent", { total: testFeedback })}</Note>
+              <Note tone="leaf">
+                {t("push.testSent", { total: testFeedback })}
+              </Note>
             ) : null}
             {testFeedback === 0 && !push.error ? (
-              <Note tone="inset">{t("push.testNone")}</Note>
+              <Note tone="inset">
+                {t("push.testNone")}
+              </Note>
             ) : null}
 
             <div className="page-tetapan__actions">
@@ -470,363 +832,211 @@ export default function SettingsPage() {
                 </>
               ) : null}
             </div>
+          </div>
 
-            <h3 className="page-tetapan__subtitle">{t("push.typesTitle")}</h3>
-            <p className="page-tetapan__body">{t("push.typesHint")}</p>
-            <div className="page-tetapan__switch-list">
-              <Switch
-                id="push-germinate"
-                checked={settingValue("pushGerminate", true)}
-                onChange={(checked) => persistSettings({ pushGerminate: checked })}
-                label={t("push.germinate")}
-              />
-              <Switch
-                id="push-ab"
-                checked={settingValue("pushAb", true)}
-                onChange={(checked) => persistSettings({ pushAb: checked })}
-                label={t("push.ab")}
-              />
-              <Switch
-                id="push-harvest"
-                checked={settingValue("pushHarvest", true)}
-                onChange={(checked) => persistSettings({ pushHarvest: checked })}
-                label={t("push.harvest")}
-              />
+          <div className="card-head">
+            <div className="card-head-text">
+              <h3 className="card-title">{t("push.typesTitle")}</h3>
+              <p className="card-sub">{t("push.typesHint")}</p>
             </div>
-          </CardBody>
-        </Card>
+          </div>
 
-        <Card className="page-tetapan__card">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("systems.title")}</h2>
-            <p className="page-tetapan__body">{t("systems.body")}</p>
-            {systemsQuery.isPending ? (
+          <div className="list list--divided">
+            <Switch
+              id="push-germinate"
+              checked={settingValue("pushGerminate", true)}
+              onChange={(checked) => persistSettings({ pushGerminate: checked })}
+              label={t("push.germinate")}
+            />
+            <Switch
+              id="push-ab"
+              checked={settingValue("pushAb", true)}
+              onChange={(checked) => persistSettings({ pushAb: checked })}
+              label={t("push.ab")}
+            />
+            <Switch
+              id="push-harvest"
+              checked={settingValue("pushHarvest", true)}
+              onChange={(checked) => persistSettings({ pushHarvest: checked })}
+              label={t("push.harvest")}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* ----- Sistem — Ponica feature: count + manage link ----- */}
+      <section className="section" aria-labelledby="settings-systems-title">
+        <div className="section-head">
+          <h2 className="section-title" id="settings-systems-title">
+            {t("systems.title")}
+          </h2>
+        </div>
+
+        <div className="card">
+          {systemsQuery.isPending ? (
+            <div className="card-body">
               <Skeleton lines={1} />
-            ) : systemsQuery.isError ? (
-              <Note tone="warn">{t("systems.error")}</Note>
-            ) : systemsQuery.data ? (
-              <p className="page-tetapan__meta">
-                {t("systems.count", { total: systemsQuery.data.systems.length })}
-              </p>
-            ) : null}
-            <div className="page-tetapan__inline-action">
-              <TextLink to="/sistem">{t("systems.manage")}</TextLink>
             </div>
-          </CardBody>
-        </Card>
+          ) : systemsQuery.isError ? (
+            <div className="card-body">
+              <Note tone="warn">
+                {t("systems.error")}
+              </Note>
+            </div>
+          ) : (
+            <div className="list">
+              <AppLink to="/sistem" className="row">
+                <span className="icon-tile icon-tile--sm tone-cyan" aria-hidden="true">
+                  <IconSystems />
+                </span>
+                <span className="row-text">
+                  <span className="row-title">{t("systems.manage")}</span>
+                  <span className="row-sub">{t("systems.body")}</span>
+                </span>
+                <IconChevronRight className="row-chevron" aria-hidden="true" />
+              </AppLink>
+            </div>
+          )}
+        </div>
+      </section>
 
-        {isOwner ? (
-          <Card className="page-tetapan__card" data-testid="settings-users">
-            <CardBody className="page-tetapan__stack">
-              <h2 className="page-tetapan__title">{t("account.users.title")}</h2>
-              <p className="page-tetapan__body">{t("account.users.intro")}</p>
+      {/* ----- Data — destructive account deletion with inline confirm ----- */}
+      <section className="section" aria-labelledby="settings-data-title">
+        <div className="section-head">
+          <h2 className="section-title" id="settings-data-title">
+            {t("data.title")}
+          </h2>
+        </div>
 
-              <dl className="page-tetapan__pairs">
-                <div className="page-tetapan__pair">
-                  <dt>{t("account.email")}</dt>
-                  <dd>{user?.email}</dd>
-                </div>
-              </dl>
-
-              {usersQuery.isPending ? (
-                <Skeleton lines={3} />
-              ) : usersQuery.isError ? (
-                <ErrorState
-                  error={usersQuery.error}
-                  onRetry={() => void usersQuery.refetch()}
-                  title={t("account.users.title")}
+        <div className="card settings-data-card">
+          {!deleteOpen ? (
+            <div className="list">
+              <button
+                type="button"
+                className="row"
+                disabled={deleteAccount.isPending}
+                onClick={() => setDeleteOpen(true)}
+              >
+                <span
+                  className="icon-tile icon-tile--sm settings-danger-tile"
+                  aria-hidden="true"
+                >
+                  <IconTrash />
+                </span>
+                <span className="row-text">
+                  <span className="row-title settings-danger-title">{t("data.delete")}</span>
+                  <span className="row-sub">{t("data.body")}</span>
+                </span>
+              </button>
+            </div>
+          ) : (
+            <div className="card-body settings-confirm">
+              <Note tone="danger" title={t("data.confirmTitle")}>
+                {t("data.confirmBody")}
+              </Note>
+              <Field
+                label={t("data.confirmLabel")}
+                htmlFor="settings-delete-confirm"
+                error={deleteConfirmError ?? undefined}
+              >
+                <Input
+                  id="settings-delete-confirm"
+                  autoFocus
+                  value={deleteConfirm}
+                  onChange={(event) => {
+                    setDeleteConfirm(event.target.value);
+                    setDeleteConfirmError(null);
+                  }}
+                  placeholder={t("data.confirmPlaceholder")}
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  disabled={deleteAccount.isPending}
                 />
-              ) : (
-                <ul className="tetapan-users">
-                  {householdUsers.map((member) => {
-                    const label = displayUserName(member);
-                    const removing = removingId === member.id;
-                    return (
-                      <li className="tetapan-user" data-testid="settings-user-row" key={member.id}>
-                        <div className="tetapan-user__main">
-                          <span className="tetapan-user__name">{label}</span>
-                          {member.name?.trim() ? (
-                            <span className="tetapan-user__email">{member.email}</span>
-                          ) : null}
-                        </div>
-                        <div className="tetapan-user__meta">
-                          <Badge tone={member.isOwner ? "leaf" : "neutral"}>
-                            {member.isOwner
-                              ? t("account.users.roleOwner")
-                              : t("account.users.roleMember")}
-                          </Badge>
-                          <Badge tone={member.status === "active" ? "ok" : "warn"} dot>
-                            {member.status === "active"
-                              ? t("account.users.statusActive")
-                              : t("account.users.statusInvited")}
-                          </Badge>
-                          {member.isOwner || removing ? null : (
-                            <span className="tetapan-user__action">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                icon={<IconTrash size={16} />}
-                                aria-label={`${t("account.users.remove")} ${label}`}
-                                data-testid="settings-remove-user"
-                                onClick={() => {
-                                  removeUser.reset();
-                                  setRemovingId(member.id);
-                                }}
-                              >
-                                {t("account.users.remove")}
-                              </Button>
-                            </span>
-                          )}
-                        </div>
-                        {member.isOwner || !removing ? null : (
-                          <div className="tetapan-user__confirm">
-                            <p className="page-tetapan__body">
-                              {t("account.users.removeConfirm", { name: label })}
-                            </p>
-                            {removeUserError() ? (
-                              <p className="page-tetapan__error" role="alert">
-                                {removeUserError()}
-                              </p>
-                            ) : null}
-                            <div className="page-tetapan__actions">
-                              <Button
-                                variant="danger"
-                                loading={removeUser.isPending}
-                                onClick={() => removeUser.mutate(member.id)}
-                              >
-                                {t("account.users.remove")}
-                              </Button>
-                              <Button
-                                variant="secondary"
-                                disabled={removeUser.isPending}
-                                onClick={() => {
-                                  setRemovingId(null);
-                                  removeUser.reset();
-                                }}
-                              >
-                                {tCommon("actions.cancel")}
-                              </Button>
-                            </div>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-
-              <Note tone="inset">{t("account.users.waiting")}</Note>
-
-              {addedUserEmail ? (
-                <Note tone="leaf">{t("account.users.added", { email: addedUserEmail })}</Note>
+              </Field>
+              {deleteAccount.isError ? (
+                <p className="page-tetapan__error" role="alert">
+                  {accountDeleteError()}
+                </p>
               ) : null}
-
-              {!addUserOpen ? (
-                <div className="page-tetapan__actions">
-                  <Button
-                    variant="primary"
-                    icon={<IconUserPlus size={18} />}
-                    onClick={openAddUser}
-                    data-testid="settings-add-user"
-                  >
-                    {t("account.users.add")}
-                  </Button>
-                </div>
-              ) : (
-                <div className="tetapan-add-user">
-                  <h3 className="page-tetapan__subtitle">{t("account.users.addTitle")}</h3>
-                  <Field
-                    label={t("account.users.email")}
-                    htmlFor="settings-add-user-email"
-                    error={addUserEmailError()}
-                  >
-                    <Input
-                      id="settings-add-user-email"
-                      data-testid="settings-add-user-email"
-                      autoFocus
-                      type="email"
-                      inputMode="email"
-                      autoComplete="off"
-                      autoCapitalize="none"
-                      spellCheck={false}
-                      value={addEmail}
-                      onChange={(event) => {
-                        setAddEmail(event.target.value);
-                        setAddErrors((previous) => ({ ...previous, email: undefined }));
-                        addUser.reset();
-                      }}
-                      disabled={addUser.isPending}
-                    />
-                  </Field>
-                  <Field
-                    label={t("account.users.name")}
-                    htmlFor="settings-add-user-name"
-                    error={addErrors.name}
-                  >
-                    <Input
-                      id="settings-add-user-name"
-                      data-testid="settings-add-user-name"
-                      value={addName}
-                      onChange={(event) => {
-                        setAddName(event.target.value);
-                        setAddErrors((previous) => ({ ...previous, name: undefined }));
-                      }}
-                      autoComplete="off"
-                      disabled={addUser.isPending}
-                    />
-                  </Field>
-                  {addUser.isError && !addUserEmailError() ? (
-                    <Note tone="danger">{t("account.users.addFailed")}</Note>
-                  ) : null}
-                  <div className="page-tetapan__actions">
-                    <Button
-                      variant="primary"
-                      loading={addUser.isPending}
-                      onClick={handleAddUser}
-                      data-testid="settings-add-user-submit"
-                    >
-                      {t("account.users.add")}
-                    </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={closeAddUser}
-                      disabled={addUser.isPending}
-                    >
-                      {tCommon("actions.cancel")}
-                    </Button>
-                  </div>
-                </div>
-              )}
-            </CardBody>
-          </Card>
-        ) : (
-          <Card className="page-tetapan__card">
-            <CardBody className="page-tetapan__stack">
-              <h2 className="page-tetapan__title">{t("account.title")}</h2>
-              <dl className="page-tetapan__pairs">
-                {user?.name ? (
-                  <div className="page-tetapan__pair">
-                    <dt>{t("account.name")}</dt>
-                    <dd>{user.name}</dd>
-                  </div>
-                ) : null}
-                <div className="page-tetapan__pair">
-                  <dt>{t("account.email")}</dt>
-                  <dd>{user?.email}</dd>
-                </div>
-                <div className="page-tetapan__pair">
-                  <dt>{t("account.roleLabel")}</dt>
-                  <dd>{t("account.users.roleMember")}</dd>
-                </div>
-              </dl>
-              <div className="page-tetapan__status">
-                <Badge tone="ok" dot>
-                  {t("account.users.statusActive")}
-                </Badge>
-              </div>
-              <Note tone="inset">{t("account.users.lockedNote")}</Note>
-            </CardBody>
-          </Card>
-        )}
-
-        <Card className="page-tetapan__card">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("data.title")}</h2>
-            <p className="page-tetapan__body">{t("data.body")}</p>
-
-            {!deleteOpen ? (
-              <div className="page-tetapan__actions">
+              <div className="confirm-actions">
                 <Button
                   variant="danger"
-                  disabled={deleteAccount.isPending}
-                  onClick={() => setDeleteOpen(true)}
+                  loading={deleteAccount.isPending}
+                  onClick={handleDeleteAccount}
                 >
-                  {t("data.delete")}
+                  {t("data.submit")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={deleteAccount.isPending}
+                  onClick={() => {
+                    setDeleteOpen(false);
+                    setDeleteConfirm("");
+                    setDeleteConfirmError(null);
+                  }}
+                >
+                  {t("data.cancel")}
                 </Button>
               </div>
-            ) : (
-              <div className="page-tetapan__confirm">
-                <Note tone="danger" title={t("data.confirmTitle")}>
-                  <p className="page-tetapan__body">{t("data.confirmBody")}</p>
-                </Note>
-                <Field
-                  label={t("data.confirmLabel")}
-                  htmlFor="settings-delete-confirm"
-                  error={deleteConfirmError ?? undefined}
-                >
-                  <Input
-                    id="settings-delete-confirm"
-                    autoFocus
-                    value={deleteConfirm}
-                    onChange={(event) => {
-                      setDeleteConfirm(event.target.value);
-                      setDeleteConfirmError(null);
-                    }}
-                    placeholder={t("data.confirmPlaceholder")}
-                    autoComplete="off"
-                    autoCapitalize="none"
-                    spellCheck={false}
-                    disabled={deleteAccount.isPending}
-                  />
-                </Field>
-                {deleteAccount.isError ? (
-                  <p className="page-tetapan__error" role="alert">
-                    {accountDeleteError()}
-                  </p>
-                ) : null}
-                <div className="page-tetapan__actions">
-                  <Button
-                    variant="danger"
-                    loading={deleteAccount.isPending}
-                    onClick={handleDeleteAccount}
-                  >
-                    {t("data.submit")}
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    disabled={deleteAccount.isPending}
-                    onClick={() => {
-                      setDeleteOpen(false);
-                      setDeleteConfirm("");
-                      setDeleteConfirmError(null);
-                    }}
-                  >
-                    {t("data.cancel")}
-                  </Button>
-                </div>
-              </div>
-            )}
-          </CardBody>
-        </Card>
-
-        <Card className="page-tetapan__card" data-testid="settings-version">
-          <CardBody className="page-tetapan__stack">
-            <h2 className="page-tetapan__title">{t("version.title")}</h2>
-            <p className="page-tetapan__body">{t("version.body")}</p>
-            {renderVersion()}
-            <div className="page-tetapan__actions">
-              <Button
-                variant="secondary"
-                loading={versionQuery.isFetching}
-                onClick={() => void versionQuery.refetch()}
-              >
-                {t("version.check")}
-              </Button>
             </div>
-            <Note tone="inset" title={t("version.selfHostedTitle")}>
-              {t("version.selfHostedBody")}
-            </Note>
-          </CardBody>
-        </Card>
-      </div>
+          )}
+        </div>
+      </section>
 
-      <div className="page-tetapan__footer" data-testid="settings-signout">
-        {signOutOpen ? (
-            <Card className="page-tetapan__card">
-            <CardBody className="page-tetapan__stack">
-              <h2 className="page-tetapan__title">{t("signOut.title")}</h2>
-              <p className="page-tetapan__body">{t("signOut.body")}</p>
-              <div className="page-tetapan__actions">
+      {/* ----- Perihal — version, update status, self-hosted note ----- */}
+      <section
+        className="section"
+        aria-labelledby="settings-about-title"
+        data-testid="settings-version"
+      >
+        <div className="section-head">
+          <h2 className="section-title" id="settings-about-title">
+            {t("version.title")}
+          </h2>
+        </div>
+
+        {renderVersion()}
+
+        <Note tone="inset" title={t("version.selfHostedTitle")}>
+          {t("version.selfHostedBody")}
+        </Note>
+      </section>
+
+      {/* ----- Log keluar — standalone destructive row at the very bottom ----- */}
+      <section
+        className="section settings-signout-section"
+        aria-labelledby="settings-signout-title"
+        data-testid="settings-signout"
+      >
+        <h2 className="sr-only" id="settings-signout-title">
+          {t("signOut.label")}
+        </h2>
+
+        <div className="card settings-signout-card">
+          {!signOutOpen ? (
+            <button
+              type="button"
+              className="row settings-signout"
+              onClick={() => setSignOutOpen(true)}
+            >
+              <span
+                className="icon-tile icon-tile--sm settings-signout-tile"
+                aria-hidden="true"
+              >
+                <IconLogout />
+              </span>
+              <span className="row-text">
+                <span className="row-title settings-signout-title">{t("signOut.label")}</span>
+                <span className="row-sub">{t("signOut.body")}</span>
+              </span>
+            </button>
+          ) : (
+            <div className="card-body settings-confirm">
+              <Note tone="danger" title={t("signOut.title")}>
+                {t("signOut.body")}
+              </Note>
+              <div className="confirm-actions">
                 <Button
                   variant="danger"
                   autoFocus
@@ -843,14 +1053,10 @@ export default function SettingsPage() {
                   {t("signOut.cancel")}
                 </Button>
               </div>
-            </CardBody>
-          </Card>
-        ) : (
-          <Button variant="danger" block onClick={() => setSignOutOpen(true)}>
-              {t("signOut.label")}
-          </Button>
-        )}
-      </div>
+            </div>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

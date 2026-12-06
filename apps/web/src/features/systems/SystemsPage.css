@@ -1,76 +1,159 @@
-/* Sistem — list screen styles. Tokens only; shell owns styles/system.css. */
+/* ==========================================================================
+   Sistem — list screen. Ownership: systems-dev.
+   Scoped under .page-sistem; tokens only. Mirrors Finora's .view-folders
+   (search/filter-free): one divided instrument card on mobile, a two-column
+   card grid from 56rem, FolderRow-style metric rows with a cap track.
+   ========================================================================== */
 
 .page-sistem {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
 }
 
-.page-sistem .system-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.page-sistem .system-loading {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
 }
 
-@media (min-width: 48rem) {
-  .page-sistem .system-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+/* Rows and the desktop back link are anchors here; Finora's rows are buttons,
+   so keep the shell's fine-pointer link underline out of instrument UI. */
+.page-sistem .page-back,
+.page-sistem .system-row {
+  text-decoration: none;
 }
 
-@media (min-width: 75rem) {
-  .page-sistem .system-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+/* ==========================================================================
+   System list — divided instrument card (mobile) / card grid (desktop)
+   ========================================================================== */
+
+.page-sistem .system-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  overflow: clip;
 }
 
+.page-sistem .system-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.page-sistem .system-card + .system-card {
+  border-top: 1px solid var(--line);
+}
+
+/* The whole row is a single tappable link; hover is the shared .row-metric
+   background, press feedback is its :active surface. */
 .page-sistem .system-row {
   min-width: 0;
-  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
 }
 
-/* The Row link is the card head; this block carries the method chip + slot preview. */
-.page-sistem .system-row-detail {
+.page-sistem .system-row .badge {
+  margin-top: 3px;
+}
+
+.page-sistem .system-row:focus-visible {
+  outline-offset: -3px;
+  border-radius: var(--r-md);
+}
+
+/* Compact slot track, aligned below the text column (mirrors .folder-row-track). */
+.page-sistem .system-row-track {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: 0 var(--space-4) var(--space-4);
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-width: 0;
+  padding-left: calc(2.5rem + var(--space-3));
+}
+
+.page-sistem .system-row-track .progress {
+  flex: 1;
   min-width: 0;
 }
 
-/* —— Empty state method list (copy comes from METHOD_PRESETS, never invented) —— */
-.page-sistem .method-list {
+.page-sistem .system-row-pct {
+  min-width: 2.5rem;
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-2);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.page-sistem .system-row-meta {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Hole preview — the physical identity of the system (frontend-contract §12). */
+.page-sistem .system-row-detail {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  min-width: 0;
+  padding: 0 var(--space-4) var(--space-4);
+}
+
+@media (min-width: 56rem) {
+  .page-sistem .system-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+
+  .page-sistem .system-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--r-xl);
+    overflow: clip;
+    transition: border-color var(--dur-fast) var(--ease-out);
+  }
+
+  .page-sistem .system-card + .system-card {
+    border-top: 1px solid var(--line);
+  }
+
+  .page-sistem .system-card > .system-row {
+    flex: 1;
+  }
+}
+
+@media (min-width: 56rem) and (hover: hover) and (pointer: fine) {
+  .page-sistem .system-card:hover {
+    border-color: var(--line-strong);
+  }
+}
+
+/* ==========================================================================
+   Empty state — the four methods explained from METHOD_PRESETS copy
+   ========================================================================== */
+
+.page-sistem .system-methods {
   margin: 0;
-  padding: var(--space-4);
+  padding: 0;
   list-style: none;
   text-align: left;
 }
 
-.page-sistem .method-list-item {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-}
+/* ==========================================================================
+   Create/edit system sheet. The sheet portals outside the page root, so these
+   two classes are intentionally unscoped (they exist only for this form).
+   ========================================================================== */
 
-.page-sistem .method-list-name {
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 650;
-  line-height: 1.45;
-}
-
-.page-sistem .method-list-tagline {
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-
-/* —— Create system sheet (rendered in the shell sheet portal, so unscoped class) —— */
 .systems-form {
   display: flex;
   flex-direction: column;
@@ -83,3 +166,8 @@
   gap: var(--space-2);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .page-sistem .system-card {
+    transition: none;
+  }
+}

@@ -1,9 +1,10 @@
 import type { CropRef } from "@ponica/shared";
-import { cropTone } from "@ponica/shared";
 import { useTranslation } from "@/lib/i18n";
 import { cx, type TestIdProps } from "../ui/cx";
 import { IconPlus } from "../ui/icons";
 import { CropGlyph } from "./CropIcon";
+import { toneClass } from "./tone";
+import "./product.css";
 
 export interface SlotGridBatch {
   id: string;
@@ -22,8 +23,9 @@ export interface SlotGridProps extends TestIdProps {
 }
 
 /**
- * A system's net-pot holes. Occupied holes render the crop glyph on a leaf tint,
- * empty holes are dashed; interactive grids make empty holes 44 px buttons.
+ * A system's net-pot holes. Occupied holes are small identity tiles in the
+ * crop's tone family, empty holes are dashed; interactive grids make every
+ * empty hole a 44 px button (Finora --tap) with its own label.
  */
 export function SlotGrid({
   totalSlots,
@@ -59,7 +61,7 @@ export function SlotGrid({
               className={cx(
                 "slot",
                 "slot--occupied",
-                `tone-${cropTone(crop.tone, crop.isPreset)}`,
+                toneClass(crop.tone, crop.isPreset),
                 size === "sm" && "slot--sm",
               )}
               aria-hidden="true"

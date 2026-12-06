@@ -11,6 +11,7 @@ export { IconButton, type IconButtonProps } from "./IconButton";
 export { Input, type InputProps } from "./Input";
 export { Note, type NoteProps, type NoteTone } from "./Note";
 export { PageHead, type PageHeadProps } from "./PageHead";
+export { PhotoViewer, type PhotoViewerProps } from "./PhotoViewer";
 export { Progress, type ProgressProps } from "./Progress";
 export { Row, type RowProps } from "./Row";
 export { Section, type SectionProps } from "./Section";

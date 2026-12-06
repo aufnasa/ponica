@@ -7,6 +7,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement>, TestIdProps {
   children: ReactNode;
 }
 
+/** Finora card: white instrument surface (`.card`), or the navy `.card--ink`. */
 export function Card({ ink = false, flush = false, className, children, ...rest }: CardProps) {
   return (
     <div className={cx("card", ink && "card--ink", flush && "card--flush", className)} {...rest}>
@@ -21,7 +22,7 @@ export interface CardHeadProps extends HTMLAttributes<HTMLDivElement>, TestIdPro
 
 export function CardHead({ className, children, ...rest }: CardHeadProps) {
   return (
-    <div className={cx("card-head", className)} {...rest}>
+    <div className={cx("card-head", className)} data-testid={rest["data-testid"]}>
       {children}
     </div>
   );
@@ -29,7 +30,10 @@ export function CardHead({ className, children, ...rest }: CardHeadProps) {
 
 export function CardBody({ flush, className, children, ...rest }: CardProps) {
   return (
-    <div className={cx("card-body", flush && "card-body--flush", className)} {...rest}>
+    <div
+      className={cx("card-body", flush && "card-body--flush", className)}
+      data-testid={rest["data-testid"]}
+    >
       {children}
     </div>
   );
@@ -37,7 +41,7 @@ export function CardBody({ flush, className, children, ...rest }: CardProps) {
 
 export function CardFoot({ className, children, ...rest }: CardHeadProps) {
   return (
-    <div className={cx("card-foot", className)} {...rest}>
+    <div className={cx("card-foot", className)} data-testid={rest["data-testid"]}>
       {children}
     </div>
   );

@@ -35,7 +35,6 @@
     "title": "Tanaman",
     "meta": "{{presets}} preset · {{custom}} tersuai",
     "create": "Tambah tanaman",
-    "editHint": "Ketik tanaman tersuai untuk sunting atau padam.",
     "error": "Senarai tanaman tidak dapat dimuatkan.",
     "empty": {
       "title": "Tiada tanaman tersuai",

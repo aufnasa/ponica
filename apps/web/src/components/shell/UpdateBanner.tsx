@@ -2,9 +2,8 @@ import { useState } from "react";
 import { useTranslation } from "@/lib/i18n";
 import { useVersion } from "@/lib/hooks";
 import { applyUpdate, reloadPage, useUpdateState } from "@/pwa";
-import { Button } from "../ui/Button";
 import { IconButton } from "../ui/IconButton";
-import { IconClose } from "../ui/icons";
+import { IconInfo, IconClose } from "../ui/icons";
 
 const DISMISS_KEY = "ponica.updateDismissed";
 
@@ -17,8 +16,9 @@ function readDismissedKey(): string | null {
 }
 
 /**
- * In-flow update banner: the waiting service-worker update and/or a newer upstream
- * release from `/api/version`. One primary "Muat semula" + dismiss; never auto-reloads.
+ * In-flow update notice (Finora `.note` pattern): the waiting service-worker
+ * update and/or a newer upstream release from `/api/version`. One text action
+ * "Muat semula" + dismiss; never auto-reloads.
  */
 export function UpdateBanner() {
   const { t } = useTranslation();
@@ -48,22 +48,22 @@ export function UpdateBanner() {
   };
 
   return (
-    <div className="update-banner" role="status" data-testid="update-banner">
-      <div className="banner-body">
-        <p className="banner-title">{t("pwa.updateTitle")}</p>
-        <p className="banner-text">{t("pwa.updateBody")}</p>
-      </div>
-      <div className="banner-actions">
-        <Button
-          size="sm"
-          variant="primary"
-          onClick={reload}
-          data-testid="update-reload"
-          loading={update.applying}
-        >
-          {t("pwa.reload")}
-        </Button>
-        <IconButton label={t("actions.dismiss")} icon={<IconClose size={18} />} onClick={dismiss} />
+    <div className="note note--info" role="status" data-testid="update-banner">
+      <IconInfo className="note-icon" aria-hidden="true" />
+      <div className="note-body">
+        <p className="note-title">{t("pwa.updateTitle")}</p>
+        <p className="note-text">{t("pwa.updateBody")}</p>
+        <div className="cluster">
+          <button type="button" className="text-link note-action" onClick={reload} data-testid="update-reload">
+            {t("pwa.reload")}
+          </button>
+          <IconButton
+            label={t("actions.dismiss")}
+            icon={<IconClose size={16} />}
+            onClick={dismiss}
+            className="note-dismiss"
+          />
+        </div>
       </div>
     </div>
   );

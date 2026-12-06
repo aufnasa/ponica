@@ -35,9 +35,7 @@ function BatchSummary({ batch }: { batch: BatchView }) {
   const locale = useLocale();
   return (
     <div className="row">
-      <span className="row-tile">
-        <CropIcon crop={batch.crop} size={36} />
-      </span>
+      <CropIcon crop={batch.crop} size={36} />
       <span className="row-text">
         <span className="row-title">{cropName(batch.crop, locale)}</span>
         <span className="row-sub">{batch.system.name}</span>
@@ -165,19 +163,17 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
       );
     }
     return (
-      <div className="quick-batch-list">
+      <div className="quick-add-rows list--divided">
         {activeBatches.map((batch) => (
           <button
             key={batch.id}
             type="button"
-            className="row row--interactive"
+            className="row"
             onClick={() => {
               if (pendingAction) proceed(pendingAction, batch);
             }}
           >
-            <span className="row-tile">
-              <CropIcon crop={batch.crop} size={36} />
-            </span>
+            <CropIcon crop={batch.crop} size={36} />
             <span className="row-text">
               <span className="row-title">{cropName(batch.crop, locale)}</span>
               <span className="row-sub">
@@ -194,44 +190,44 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
   };
 
   const renderActions = () => (
-    <div className="quick-actions">
-      <button type="button" className="quick-action" onClick={openNewBatch}>
-        <span className="icon-tile tone-leaf" aria-hidden="true">
-          <IconPlant size={20} />
+    <div className="quick-add-rows list--divided">
+      <button type="button" className="row" onClick={openNewBatch}>
+        <span className="icon-tile tone-jade" aria-hidden="true">
+          <IconPlant />
         </span>
-        <span className="quick-action-text">
-          <span className="quick-action-title">{t("quickAdd.batch")}</span>
-          <span className="quick-action-sub">{t("quickAdd.batchSub")}</span>
+        <span className="row-text">
+          <span className="row-title">{t("quickAdd.batch")}</span>
+          <span className="row-sub">{t("quickAdd.batchSub")}</span>
         </span>
-        <span className="quick-action-chevron" aria-hidden="true">
+        <span className="row-chevron" aria-hidden="true">
           <IconChevronRight />
         </span>
       </button>
       {(
         [
-          { action: "topUp" as const, icon: <IconDroplet />, tile: "tone-water" },
-          { action: "scan" as const, icon: <IconScan />, tile: "tone-sky" },
+          { action: "topUp" as const, icon: <IconDroplet />, tile: "tone-blue" },
+          { action: "scan" as const, icon: <IconScan />, tile: "tone-cyan" },
           { action: "note" as const, icon: <IconNote />, tile: "tone-slate" },
         ] as const
       ).map((item) => (
         <button
           key={item.action}
           type="button"
-          className="quick-action"
+          className="row"
           onClick={() => startFlow(item.action)}
         >
           <span className={`icon-tile ${item.tile}`} aria-hidden="true">
             {item.icon}
           </span>
-          <span className="quick-action-text">
-            <span className="quick-action-title">
+          <span className="row-text">
+            <span className="row-title">
               {item.action === "topUp"
                 ? t("quickAdd.topUp")
                 : item.action === "scan"
                   ? t("quickAdd.scan")
                   : t("quickAdd.note")}
             </span>
-            <span className="quick-action-sub">
+            <span className="row-sub">
               {item.action === "topUp"
                 ? t("quickAdd.topUpSub")
                 : item.action === "scan"
@@ -239,7 +235,7 @@ export function QuickAddSheet({ open, onClose }: QuickAddSheetProps) {
                   : t("quickAdd.noteSub")}
             </span>
           </span>
-          <span className="quick-action-chevron" aria-hidden="true">
+          <span className="row-chevron" aria-hidden="true">
             <IconChevronRight />
           </span>
         </button>

@@ -13,7 +13,10 @@ interface ABDueRowProps {
   onTopUp(): void;
 }
 
-/** "Larutan AB" + last top-up + next due (relative + absolute) + one Top-up action. */
+/**
+ * "Larutan AB" instrument row: identity tile + last top-up + next due (relative + absolute)
+ * + the Top-up action. Finora `.row` contract; state is always text + colour via `.badge`.
+ */
 export function ABDueRow({ nextAbDueAt, lastTopUpAt, now, onTopUp }: ABDueRowProps) {
   const { t } = useTranslation("batch");
   const { t: tc } = useTranslation("common");
@@ -26,20 +29,20 @@ export function ABDueRow({ nextAbDueAt, lastTopUpAt, now, onTopUp }: ABDueRowPro
 
   return (
     <Card className="wb-ab-due">
-      <div className="ab-due-row">
-        <span className="icon-tile" aria-hidden="true">
+      <div className="row wb-ab-row">
+        <span className="icon-tile tone-cyan" aria-hidden="true">
           <DropIcon size={20} />
         </span>
-        <div className="ab-due-text">
-          <span className="wb-ab-due-title-row">
-            <span className="ab-due-title">{t("ab.title")}</span>
+        <span className="row-text">
+          <span className="row-title wb-ab-title">
+            <span>{t("ab.title")}</span>
             {state !== null ? (
               <Badge tone={tone} dot>
                 {stateLabel}
               </Badge>
             ) : null}
           </span>
-          <span className="ab-due-meta">
+          <span className="row-sub">
             {nextAbDueAt === null
               ? t("ab.notScheduled")
               : t("ab.nextDueLine", {
@@ -47,13 +50,13 @@ export function ABDueRow({ nextAbDueAt, lastTopUpAt, now, onTopUp }: ABDueRowPro
                   relative: formatRelativeDay(nextAbDueAt, locale, now),
                 })}
           </span>
-          <span className="ab-due-meta">
+          <span className="wb-ab-meta">
             {lastTopUpAt === null
               ? t("ab.never")
               : t("ab.lastTopUpLine", { date: formatDate(lastTopUpAt, locale) })}
           </span>
-        </div>
-        <Button variant="secondary" onClick={onTopUp}>
+        </span>
+        <Button variant="secondary" size="sm" onClick={onTopUp}>
           {t("ab.topUp")}
         </Button>
       </div>

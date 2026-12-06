@@ -5,10 +5,11 @@ import type { ReactNode } from "react";
 
 export type TaskKind = "germinate" | "ab_topup" | "harvest";
 
+/** Finora tone families: seed = jade, AB top-up = blue, harvest = amber. */
 const KIND_CLASS: Record<TaskKind, string> = {
-  germinate: "is-germinate",
-  ab_topup: "is-ab_topup",
-  harvest: "is-harvest",
+  germinate: "is-jade",
+  ab_topup: "is-info",
+  harvest: "is-warn",
 };
 
 const KIND_KEY: Record<TaskKind, string> = {
@@ -28,11 +29,12 @@ export interface TaskKindBadgeProps extends TestIdProps {
   className?: string;
 }
 
+/** Task kind identity chip built on the shared `.badge` anatomy (text + colour). */
 export function TaskKindBadge({ kind, className, ...rest }: TaskKindBadgeProps) {
   const { t } = useTranslation();
   return (
     <span
-      className={cx("task-kind-badge", KIND_CLASS[kind], className)}
+      className={cx("badge", "task-kind-badge", KIND_CLASS[kind], className)}
       data-testid={rest["data-testid"]}
       data-kind={kind}
     >

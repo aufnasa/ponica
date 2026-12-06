@@ -7,6 +7,11 @@ export interface SkeletonProps extends TestIdProps {
   className?: string;
 }
 
+/**
+ * Quiet loading placeholder in the Finora surface language. Keeps the shared
+ * `.skeleton` / `.skeleton-line` class names because the QA harness waits for
+ * those selectors to disappear before auditing a page.
+ */
 export function Skeleton({ lines = 3, height = "1rem", className, ...rest }: SkeletonProps) {
   const { t } = useTranslation();
   const widths = ["100%", "94%", "78%", "88%", "64%"];

@@ -24,8 +24,8 @@ export default defineConfig({
         scope: "/",
         display: "standalone",
         orientation: "any",
-        theme_color: "#0E1F14",
-        background_color: "#F4F6EF",
+        theme_color: "#1d5a43",
+        background_color: "#f7f4ea",
         categories: ["productivity", "utilities", "lifestyle"],
         icons: [
           { src: "/icons/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },

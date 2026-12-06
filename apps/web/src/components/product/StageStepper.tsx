@@ -4,6 +4,7 @@ import { useLocale, useTranslation } from "@/lib/i18n";
 import { formatDate } from "@/lib/format";
 import { cx, type TestIdProps } from "../ui/cx";
 import { IconCheck } from "../ui/icons";
+import "./product.css";
 
 export interface StageStepperProps extends TestIdProps {
   stage: Stage;
@@ -21,8 +22,9 @@ const STAGE_LABEL_KEYS: Record<Stage, string> = {
 };
 
 /**
- * Five labelled stage nodes: completed = checked, current = filled + date,
- * future = neutral. Names are always printed (never colour-only).
+ * Five labelled stage nodes on a compact progress rail: completed = checked,
+ * current = filled dot on the jade accent, future = neutral. Names are always
+ * printed (never colour-only); the current node carries `aria-current="step"`.
  */
 export function StageStepper({ stage, stageChangedAt, compact = false, className, ...rest }: StageStepperProps) {
   const { t } = useTranslation();
@@ -44,7 +46,7 @@ export function StageStepper({ stage, stageChangedAt, compact = false, className
             aria-current={isCurrent ? "step" : undefined}
           >
             <span className="stage-dot" aria-hidden="true">
-              {isComplete ? <IconCheck /> : null}
+              {isComplete ? <IconCheck size={10} /> : null}
             </span>
             <span className="stage-label">{t(STAGE_LABEL_KEYS[entry])}</span>
             {isCurrent && typeof stageChangedAt === "number" ? (

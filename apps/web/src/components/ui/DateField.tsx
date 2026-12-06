@@ -15,7 +15,10 @@ export interface DateFieldProps {
   "data-testid"?: string;
 }
 
-/** Native date input with a visible calendar affordance and 16 px touch text. */
+/**
+ * Native date input inside the Finora field anatomy, with a visible calendar
+ * affordance (`.date-field` in ui.css) and the platform picker on touch.
+ */
 export function DateField({
   id,
   value,

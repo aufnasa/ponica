@@ -1,78 +1,146 @@
-/* Ponica — Tambah batch wizard (.page-add-batch). Tokens only. */
+/* ==========================================================================
+   Ponica — Tambah batch wizard (.page-add-batch)
+   Finora form language in a three-step page: instrument step header, `.fields`
+   sections, sticky safe-area action bar. Token-only, scoped to the view root.
+   ========================================================================== */
 
 .page-add-batch {
-  display: flex;
-  flex-direction: column;
-  gap: var(--section-gap);
+  min-width: 0;
+  /* Fill the scroll region down to the sticky footer's parking line (the top of
+     the fixed tab bar). `.route-enter` wraps the page so a percentage height
+     cannot resolve; this explicit dvh calculation keeps the footer pinned to the
+     bottom edge on short pages instead of floating under the content. */
+  min-height: calc(
+    100dvh - var(--topbar-h) - var(--tabbar-h) - var(--space-5) - var(--safe-top) -
+      var(--safe-bottom) - 0.0625rem + var(--space-2)
+  );
 }
 
-/* The page-level flex gap replaces the shared section/page-head margins. */
-.page-add-batch > .page-head,
-.page-add-batch .section {
-  margin-bottom: 0;
+@media (min-width: 56rem) {
+  .page-add-batch {
+    min-height: calc(100dvh - var(--space-8));
+  }
 }
+
+/* ---------- Step header (progress + segmented step indicator) ---------- */
 
 .wb-add-progress {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
 }
 
 .wb-add-steps {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 2px;
   margin: 0;
-  padding: 0;
+  padding: 2px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
   list-style: none;
 }
 
 .wb-add-step {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 2.5rem;
+  padding: 2px var(--space-2);
   border-radius: var(--r-pill);
-  background: var(--surface-2);
   color: var(--text-2);
   font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  line-height: 1.2;
+  text-align: center;
+}
+
+.wb-add-step-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .wb-add-step-index {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
+  display: grid;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
   border-radius: var(--r-pill);
   background: var(--surface-3);
   color: var(--text-2);
   font-size: var(--text-2xs);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
   font-variant-numeric: tabular-nums;
 }
 
+.wb-add-step-index svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
 .wb-add-step.is-current {
-  background: var(--leaf-soft);
-  color: var(--leaf-strong);
-  font-weight: 650;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .wb-add-step.is-current .wb-add-step-index {
-  background: var(--leaf);
-  color: var(--surface);
+  background: var(--jade);
+  color: var(--on-jade);
 }
 
 .wb-add-step.is-done .wb-add-step-index {
-  background: var(--leaf-soft);
-  color: var(--leaf-strong);
+  background: var(--jade-soft);
+  color: var(--jade);
 }
+
+.wb-add-step.is-done .wb-add-step-label {
+  color: var(--text-2);
+}
+
+@media (min-width: 56rem) {
+  .wb-add-progress {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-5);
+  }
+
+  .wb-add-progress > .progress-wrap {
+    flex: 0 1 14rem;
+  }
+
+  .wb-add-steps {
+    flex: 1 1 auto;
+  }
+}
+
+/* ---------- Step panels & form fields ---------- */
 
 .wb-add-panel {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-3);
   min-width: 0;
+}
+
+.wb-add-panel:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 4px;
+  border-radius: var(--r-lg);
+}
+
+.wb-section-intro {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
 }
 
 .wb-add-form {
@@ -90,17 +158,16 @@
   min-width: 0;
 }
 
-.wb-add-system-free {
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+.wb-add-crop-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
 }
 
-.wb-add-crops {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: var(--space-3);
-  min-width: 0;
+
+.wb-add-crop-card .card-body {
+  padding: var(--space-4);
 }
 
 .wb-add-crop-details {
@@ -108,32 +175,17 @@
   flex-direction: column;
   gap: var(--space-2);
   min-width: 0;
-  padding: var(--space-3);
-  border-radius: var(--r-md);
-  background: var(--surface-2);
 }
 
 .wb-add-crop-name {
   margin: 0;
   color: var(--text);
   font-size: var(--text-h3);
-  font-weight: 650;
-}
-
-.wb-add-crop-facts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
 }
 
 .wb-add-crop-note {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  overflow-wrap: anywhere;
-}
-
-.wb-section-intro {
   margin: 0;
   color: var(--text-2);
   font-size: var(--text-sm);
@@ -146,57 +198,55 @@
   font-size: var(--text-xs);
 }
 
-.wb-add-review-summary {
+/* Static review pairs: one inset instrument block, divided rows. */
+.wb-add-pairs {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
+  overflow: clip;
+  border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface-2);
 }
 
-.wb-add-review-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
+.wb-add-pairs .pair {
+  min-height: 2.75rem;
+  padding: var(--space-3) var(--space-4);
 }
 
-.wb-add-review-row dt {
-  color: var(--text-2);
-  font-size: var(--text-sm);
+.wb-add-pairs .pair + .pair {
+  border-top: 1px solid var(--line);
 }
 
-.wb-add-review-row dd {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  text-align: right;
+.wb-add-pairs .pair-value {
   overflow-wrap: anywhere;
 }
 
+/* Computed schedule review: the zero-gap consequence is shown before saving. */
 .wb-add-review {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--line);
+  padding: var(--space-4);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
 }
 
 .wb-add-review-title {
   margin: 0;
   color: var(--text);
   font-size: var(--text-h3);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-tight);
 }
 
-.wb-add-review-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-3);
+.wb-add-review .stat-grid {
+  gap: var(--space-3) var(--space-4);
+}
+
+.wb-add-review .stat-value {
+  font-size: var(--text-h3);
+  overflow-wrap: anywhere;
 }
 
 .wb-add-review-hint {
@@ -206,20 +256,13 @@
   overflow-wrap: anywhere;
 }
 
-.wb-add-nav {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
+/* ---------- Sticky action bar (above the mobile tab bar, safe-area padded) ---------- */
+
+.page-add-batch > .wb-add-nav {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
 }
 
-@media (min-width: 30rem) {
-  .wb-add-review-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .wb-add-nav {
-    flex-direction: row;
-    justify-content: flex-end;
-  }
+.wb-add-nav .btn {
+  flex: 1 1 0;
 }

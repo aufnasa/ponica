@@ -1,94 +1,59 @@
-/* Tanam page — scoped by .page-tanam. Tokens only. */
+/* Tanam — batch ledger + crop library. Scoped by .page-tanam; tokens only. */
 
 .page-tanam {
-  display: grid;
-  gap: var(--space-5);
+  min-width: 0;
 }
 
-.page-tanam__views {
-  display: grid;
+/* Batch ledger rows are anchors; keep the shell's fine-pointer link underline
+   out of instrument rows (Finora's own rows are buttons). */
+.page-tanam .page-back,
+.page-tanam .row {
+  text-decoration: none;
+}
+
+/* Segmented screen switch — full-width native control, never wider than 24rem. */
+.page-tanam .tanam-view {
+  display: flex;
+  min-width: 0;
+}
+
+.page-tanam .tanam-view .segmented {
+  display: flex;
+  flex: 1;
   max-width: 24rem;
 }
 
-.page-tanam__panel {
-  min-width: 0;
+.page-tanam .tanam-view .segment {
+  flex: 1;
 }
 
-.page-tanam__panel-stack {
-  display: grid;
-  gap: var(--space-4);
-  min-width: 0;
-}
+/* ==========================================================================
+   Crops section head — title + count + create action; wraps instead of
+   overflowing on a 320 px screen.
+   ========================================================================== */
 
-.page-tanam__panel-head {
-  display: flex;
+.page-tanam .tanam-crops-head {
   flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
-.page-tanam__panel-title {
-  margin: 0;
-  font-size: var(--text-h2);
-  font-weight: 650;
-  line-height: 1.25;
-  color: var(--text);
+.page-tanam .tanam-crops-head .section-meta {
+  margin-left: auto;
 }
 
-.page-tanam__meta {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
+/* ==========================================================================
+   Custom crop sheet. The sheet portals outside the page root, so the form
+   classes are intentionally unscoped (they exist only for this form).
+   ========================================================================== */
 
-.page-tanam__hint {
-  margin: 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
-}
-
-.page-tanam__filter {
+.tanam-form {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-
-.page-tanam__panel-body {
-  display: grid;
-  gap: var(--space-3);
-}
-
-.page-tanam__batch-list {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.page-tanam__crop-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.page-tanam__crop-cell {
-  display: grid;
-  min-width: 0;
-}
-
-.page-tanam__crop-empty {
-  grid-column: 1 / -1;
-}
-
-.page-tanam__form {
-  display: grid;
+  flex-direction: column;
   gap: var(--space-5);
 }
 
-.page-tanam__fieldset {
-  display: grid;
+.tanam-fieldset {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-3);
   min-width: 0;
   margin: 0;
@@ -96,54 +61,53 @@
   border: 0;
 }
 
-.page-tanam__legend {
+.tanam-legend {
+  margin: 0 0 var(--space-1);
   padding: 0;
   font-size: var(--text-h3);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
   color: var(--text);
 }
 
-.page-tanam__day-grid {
+.tanam-day-grid {
   display: grid;
+  grid-template-columns: 1fr;
   gap: var(--space-3);
 }
 
 @media (min-width: 30rem) {
-  .page-tanam__day-grid {
+  .tanam-day-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
 
-.page-tanam__total {
+.tanam-total {
   margin: 0;
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-sm);
   color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 
-.page-tanam__total-error {
+.tanam-total-error {
   margin: 0;
   font-size: var(--text-sm);
-  color: var(--alert);
+  line-height: var(--leading-sm);
+  color: var(--red);
 }
 
-.page-tanam__sheet-actions {
-  display: grid;
-  gap: var(--space-2);
-}
-
-.page-tanam__danger-zone {
-  display: grid;
-  gap: var(--space-2);
+.tanam-danger-zone {
   padding-top: var(--space-4);
   border-top: 1px solid var(--line);
 }
 
-.page-tanam__danger-text {
+.tanam-danger-text {
   margin: 0 0 var(--space-2);
 }
 
-.page-tanam__delete-actions {
+.tanam-delete-actions {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);

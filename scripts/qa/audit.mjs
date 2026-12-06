@@ -92,7 +92,12 @@ const STATE_CONTRACT = {
     mustContain: [],
     optional: [],
   },
-  tanam: { required: ["page-tanam", "batch-filter", "crop-list"], mustContain: [], optional: ["crop-create"] },
+  tanam: { required: ["page-tanam", "batch-filter"], mustContain: [], optional: [] },
+  "tanam-crops": {
+    required: ["page-tanam", "crop-list"],
+    mustContain: [],
+    optional: ["crop-create"],
+  },
   tetapan: {
     required: [
       "page-tetapan",

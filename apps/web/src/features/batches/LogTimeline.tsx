@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import type { LogType, LogView } from "@ponica/shared";
 import { startOfMytDay } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
-import { Button, EmptyState, PhotoViewer, Section } from "./ui";
+import { Button, Card, EmptyState, PhotoViewer, Section } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { formatDateTime, formatRelativeDay, formatWeekdayDate } from "./shell";
 import { useLocale } from "./labels";
@@ -39,8 +39,9 @@ interface LogTimelineProps {
 }
 
 /**
- * Chronological batch log, newest first. Long lists (> 8 entries) are grouped by MYT day.
- * AI entries carry the stored health badge and a photo thumbnail link.
+ * Chronological batch ledger, newest first (Finora `.list--divided` + `.row` contract).
+ * Long lists (> 8 entries) are grouped by MYT day; AI entries carry the stored health badge
+ * and a photo thumbnail link.
  */
 export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
   const { t } = useTranslation("batch");
@@ -65,17 +66,21 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
     <div className="wb-log" data-testid="log-timeline">
       <Section title={t("log.title")} meta={sorted.length > 0 ? t("log.count", { n: sorted.length }) : undefined}>
         {sorted.length === 0 ? (
-          <EmptyState
-            title={t("log.emptyTitle")}
-            description={t("log.emptyBody")}
-            action={
-              <Button variant="primary" icon={<CameraIcon />} onClick={onScan}>
-                {t("log.emptyAction")}
-              </Button>
-            }
-          />
+          <Card>
+            <EmptyState
+              title={t("log.emptyTitle")}
+              description={t("log.emptyBody")}
+              action={
+                <Button variant="primary" icon={<CameraIcon />} onClick={onScan}>
+                  {t("log.emptyAction")}
+                </Button>
+              }
+            />
+          </Card>
         ) : groups === null ? (
-          <LogList logs={sorted} onOpenPhoto={openPhoto} />
+          <Card>
+            <LogList logs={sorted} onOpenPhoto={openPhoto} />
+          </Card>
         ) : (
           <div className="wb-log-groups">
             {groups.map((group) => (
@@ -88,7 +93,9 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
                   <span>{formatWeekdayDate(group.day, locale)}</span>
                   <span className="wb-log-day-rel">{formatRelativeDay(group.day, locale, now)}</span>
                 </h3>
-                <LogList logs={group.entries} onOpenPhoto={openPhoto} />
+                <Card>
+                  <LogList logs={group.entries} onOpenPhoto={openPhoto} />
+                </Card>
               </section>
             ))}
           </div>
@@ -108,7 +115,7 @@ type OpenPhoto = (src: string, label: string) => void;
 
 function LogList({ logs, onOpenPhoto }: { logs: LogView[]; onOpenPhoto: OpenPhoto }) {
   return (
-    <ol className="log-timeline">
+    <ol className="list list--divided wb-log-list">
       {logs.map((log) => (
         <LogEntry key={log.id} log={log} onOpenPhoto={onOpenPhoto} />
       ))}
@@ -119,36 +126,41 @@ function LogList({ logs, onOpenPhoto }: { logs: LogView[]; onOpenPhoto: OpenPhot
 function LogEntry({ log, onOpenPhoto }: { log: LogView; onOpenPhoto: OpenPhoto }) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
+  const isAi = log.logType === "ai_scan";
 
   return (
-    <li className="log-entry">
-      <span className="log-entry-icon" aria-hidden="true">
+    <li className="row wb-log-row">
+      <span className={isAi ? "icon-tile icon-tile--sm tone-cyan" : "icon-tile icon-tile--sm"} aria-hidden="true">
         <LogIcon type={log.logType} />
       </span>
-      <div className="log-entry-body">
-        <span className="log-entry-title">{t(LOG_TITLE_KEYS[log.logType])}</span>
-        {log.note ? <span className="log-entry-note">{log.note}</span> : null}
-        <time className="log-entry-meta" dateTime={new Date(log.createdAt).toISOString()}>
+      <span className="row-text">
+        <span className="row-title wb-log-title">{t(LOG_TITLE_KEYS[log.logType])}</span>
+        {log.note ? <span className="row-sub wb-log-note">{log.note}</span> : null}
+        <time className="wb-log-time" dateTime={new Date(log.createdAt).toISOString()}>
           {formatDateTime(log.createdAt, locale)}
         </time>
-        {log.aiHealthStatus ? (
-          <span className="wb-log-ai">
-            <HealthBadge status={log.aiHealthStatus} />
-          </span>
+      </span>
+      <span className="row-figure wb-log-figure">
+        {log.aiHealthStatus ? <HealthBadge status={log.aiHealthStatus} /> : null}
+        {log.photoUrl ? (
+          <button
+            type="button"
+            className="wb-log-photo"
+            onClick={() => {
+              if (log.photoUrl) onOpenPhoto(log.photoUrl, t("log.photoAlt"));
+            }}
+            aria-label={t("log.viewPhoto")}
+          >
+            <img
+              className="wb-log-thumb"
+              src={log.photoUrl}
+              alt={t("log.photoAlt")}
+              loading="lazy"
+              decoding="async"
+            />
+          </button>
         ) : null}
-      </div>
-      {log.photoUrl ? (
-        <button
-          type="button"
-          className="wb-log-photo"
-          onClick={() => {
-            if (log.photoUrl) onOpenPhoto(log.photoUrl, t("log.photoAlt"));
-          }}
-          aria-label={t("log.viewPhoto")}
-        >
-          <img className="log-entry-thumb" src={log.photoUrl} alt={t("log.photoAlt")} loading="lazy" decoding="async" />
-        </button>
-      ) : null}
+      </span>
     </li>
   );
 }

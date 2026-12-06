@@ -11,13 +11,11 @@ export function OfflineBanner() {
   if (status.online) return null;
 
   return (
-    <div className="offline-banner" role="status" data-testid="offline-banner">
-      <span className="note-icon" aria-hidden="true">
-        <IconCloudOff />
-      </span>
-      <div className="banner-body">
-        <p className="banner-title">{t("pwa.offlineTitle")}</p>
-        <p className="banner-text">
+    <div className="note note--warn" role="status" data-testid="offline-banner">
+      <IconCloudOff className="note-icon" aria-hidden="true" />
+      <div className="note-body">
+        <p className="note-title">{t("pwa.offlineTitle")}</p>
+        <p className="note-text">
           {t("pwa.offlineBody")}
           {status.pending > 0 ? ` · ${status.pending}` : ""}
         </p>

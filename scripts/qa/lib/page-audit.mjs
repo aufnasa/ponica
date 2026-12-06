@@ -351,7 +351,11 @@ export async function collectPageAudit(page, { viewport, theme }) {
 
       /* ---------------- mobile-native computed checks ---------------- */
       const sample = (selector, limit = 12) => [...document.querySelectorAll(selector)].filter(isVisible).slice(0, limit);
-      const controls = sample("button, a[href], [role=button], .chip, .tab, .segment");
+      // Only true interactive controls are sampled: a static .chip is identity content,
+      // not a tap target, so it keeps normal text selection and default touch-action.
+      const controls = sample(
+        "button, a[href], [role=button], [role=tab], [role=switch], summary, .filter",
+      );
       const controlTouchAction = controls.map((el) => ({
         selector: describe(el),
         touchAction: styleOf(el).touchAction,
@@ -422,6 +426,9 @@ export async function collectPageAudit(page, { viewport, theme }) {
           : null,
         mainPaddingBottom: mainStyle ? mainStyle.paddingBottom : null,
         pagePaddingBottom: document.querySelector(".page") ? styleOf(document.querySelector(".page")).paddingBottom : null,
+        pageWrapPaddingBottom: document.querySelector(".page-wrap")
+          ? styleOf(document.querySelector(".page-wrap")).paddingBottom
+          : null,
         stickyFoot: document.querySelector(".sticky-foot")
           ? {
               selector: describe(document.querySelector(".sticky-foot")),
@@ -559,7 +566,8 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
   const resolvedTheme = raw.mobileNative.theme;
   const htmlTheme = resolvedTheme.htmlDataTheme;
   const canvas = (resolvedTheme.canvas || "").trim().toLowerCase();
-  const expectedCanvas = theme === "dark" ? "#0a0e0b" : "#f4f6ef";
+  // Finora token --canvas (light #f4f6f8, dark #0a0a0a).
+  const expectedCanvas = theme === "dark" ? "#0a0a0a" : "#f4f6f8";
   const canvasMatches = canvas === expectedCanvas;
   const themeOk =
     htmlTheme === theme || ((htmlTheme === "system" || htmlTheme === null) && canvasMatches);
@@ -661,18 +669,25 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
       );
     } else {
       const tabbarBottomDelta = tabbar?.visible ? Math.abs(tabbar.rect.bottom - raw.mobileNative.innerHeight) : null;
-      const pagePadding = parseFloat(raw.mobileNative.pagePaddingBottom || "0");
+      // Ponica keeps the tab-bar clearance on the shell's scroll region
+      // (#main.page-wrap, the internal-scroll variant of Finora's document scroll),
+      // so a page that does not own a sticky footer can legitimately report 0 on
+      // .page while the scroller itself pads the bar. Take the larger of both.
+      const pagePadding = Math.max(
+        parseFloat(raw.mobileNative.pagePaddingBottom || "0"),
+        parseFloat(raw.mobileNative.pageWrapPaddingBottom || "0"),
+      );
       const sticky = raw.mobileNative.stickyFoot;
       const stickyFlush =
         sticky && tabbar?.visible ? Math.abs(sticky.rect.bottom - tabbar.rect.top) <= 3 : false;
-      // The shell keeps the tab-bar clearance on .page (not .page-wrap): a sticky action
-      // footer must end flush above the bar; every other page needs real bottom padding.
+      // A sticky action footer must end flush above the bar; every other page needs
+      // real bottom padding so the last row is never hidden by the fixed tab bar.
       const clearanceOk = sticky ? stickyFlush : pagePadding >= 8;
       add(
         "Tab bar pinned to bottom + content clearance",
         tabbar?.visible && tabbarBottomDelta !== null && tabbarBottomDelta <= 2 && clearanceOk ? "PASS" : "FAIL",
-        `tabbar bottomΔ=${tabbarBottomDelta} height=${Math.round(tabbar?.rect.height || 0)}px; .page padding-bottom=${raw.mobileNative.pagePaddingBottom}; sticky footer=${sticky ? `${sticky.selector} bottom=${Math.round(sticky.rect.bottom)} tabbarTop=${Math.round(tabbar?.rect.top)} flush=${stickyFlush}` : "none"}`,
-        { tabbar, pagePaddingBottom: raw.mobileNative.pagePaddingBottom, stickyFoot: sticky },
+        `tabbar bottomΔ=${tabbarBottomDelta} height=${Math.round(tabbar?.rect.height || 0)}px; page padding-bottom=${raw.mobileNative.pagePaddingBottom}; scroller padding-bottom=${raw.mobileNative.pageWrapPaddingBottom}; sticky footer=${sticky ? `${sticky.selector} bottom=${Math.round(sticky.rect.bottom)} tabbarTop=${Math.round(tabbar?.rect.top)} flush=${stickyFlush}` : "none"}`,
+        { tabbar, pagePaddingBottom: raw.mobileNative.pagePaddingBottom, pageWrapPaddingBottom: raw.mobileNative.pageWrapPaddingBottom, stickyFoot: sticky },
       );
     }
 

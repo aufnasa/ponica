@@ -90,7 +90,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {items.map((item) => (
           <div
             key={item.id}
-            className={`toast toast--${item.tone}`}
+            className={`toast is-${item.tone}`}
             data-testid="toast"
             data-tone={item.tone}
           >

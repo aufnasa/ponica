@@ -1,49 +1,52 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "@/lib/i18n";
-import { useDashboard } from "@/lib/hooks";
 import { AppLink } from "../ui/TextLink";
-import { IconBell } from "../ui/icons";
-import { IconButton } from "../ui/IconButton";
+import { IconChevronLeft } from "../ui/icons";
+import { BrandMark, BrandWordmark } from "./BrandMark";
 
 export interface TopbarProps {
   titleKey: string;
   /** True once the page content has scrolled beneath the bar (scroll edge effect). */
   elevated?: boolean;
+  /** Pushed screens show Finora's back control instead of the brand. */
+  backLabel?: string;
+  onBack?(): void;
 }
 
-/** Mobile top bar: brand mark + current page name + reminder bell (dot only when due). */
-export function Topbar({ titleKey, elevated = false }: TopbarProps) {
+/**
+ * Mobile top bar (< 56rem), following Finora's TopBar: the brand (or a back
+ * control on pushed screens) and an inline title that fades in once the page
+ * title scrolls away. Due work is surfaced by the Hari Ini tab and the
+ * dashboard itself — there is no notification centre, so there is no bell.
+ */
+export function Topbar({ titleKey, elevated = false, backLabel, onBack }: TopbarProps) {
   const { t } = useTranslation();
-  const dashboard = useDashboard();
-  const navigate = useNavigate();
-  const [dueCount, setDueCount] = useState(0);
-
-  useEffect(() => {
-    setDueCount(dashboard.data?.tasks.length ?? 0);
-  }, [dashboard.data]);
+  const isDetail = Boolean(backLabel && onBack);
+  const className = [
+    "topbar",
+    elevated ? "is-elevated" : "",
+    elevated ? "is-condensed" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <header className={elevated ? "topbar is-elevated" : "topbar"} data-testid="topbar">
+    <header className={className} data-testid="topbar">
       <div className="topbar-inner">
-        <AppLink to="/" className="brand" aria-label={t("app.name")}>
-          <img className="brand-tile" src="/icons/brand-tile.svg" width={32} height={32} alt="" />
-          <span className="brand-wordmark">ponica</span>
-        </AppLink>
-        <span className="topbar-title">{t(titleKey)}</span>
-        <div className="topbar-actions">
-          <span className="notif-btn">
-            <IconButton
-              label={dueCount > 0 ? t("a11y.notificationPending") : t("a11y.notifications")}
-              icon={<IconBell />}
-              onClick={() => {
-                void navigate({ to: "/" });
-              }}
-              data-testid="topbar-notifications"
-            />
-            {dueCount > 0 ? <span className="notif-dot" aria-hidden="true" /> : null}
-          </span>
-        </div>
+        {isDetail ? (
+          <button type="button" className="topbar-back" onClick={onBack} aria-label={t("a11y.back")}>
+            <IconChevronLeft aria-hidden="true" />
+            <span>{backLabel}</span>
+          </button>
+        ) : (
+          <AppLink to="/" className="topbar-brand" aria-label={t("app.name")}>
+            <BrandMark />
+            <BrandWordmark className="topbar-brand-name" />
+          </AppLink>
+        )}
+
+        <span className="topbar-inline-title" aria-hidden="true">
+          {t(titleKey)}
+        </span>
       </div>
     </header>
   );

@@ -2,6 +2,7 @@
  * Single place that binds this feature to the shell UI primitives and product components.
  * The shell is written in parallel; if a component path/export moves, this is the only file to fix.
  */
+export { AppLink } from "@/components/ui/TextLink";
 export { Badge } from "@/components/ui/Badge";
 export { Button } from "@/components/ui/Button";
 export { Card, CardBody } from "@/components/ui/Card";
@@ -24,6 +25,7 @@ export { Stat } from "@/components/ui/Stat";
 export { Textarea } from "@/components/ui/Textarea";
 export { TextLink } from "@/components/ui/TextLink";
 
+export { CropIcon } from "@/components/product/CropIcon";
 export { CropTile } from "@/components/product/CropTile";
 export { MethodChip } from "@/components/product/MethodChip";
 export { OverlapTimeline } from "@/components/product/OverlapTimeline";

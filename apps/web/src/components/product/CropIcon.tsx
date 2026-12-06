@@ -1,6 +1,7 @@
 import type { Crop, CropRef } from "@ponica/shared";
-import { cropTone } from "@ponica/shared";
 import { cx, type TestIdProps } from "../ui/cx";
+import { toneClass } from "./tone";
+import "./product.css";
 
 type CropGlyphKind = "leafy" | "herb" | "fruit" | "root" | "sprout";
 
@@ -84,7 +85,7 @@ export function CropGlyph({ crop, size = 20 }: CropGlyphProps) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.6}
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"
@@ -102,19 +103,18 @@ export interface CropIconProps extends TestIdProps {
 }
 
 /**
- * Crop identity tile. Leafy greens → leaf, herbs → sprig, fruiting → fruit,
- * roots → root, custom → sprout; the tint is identity, never state.
+ * Crop identity tile: Finora `.icon-tile` in the crop's identity family. The
+ * crop glyph sits inside the tile; the tint is identity, never state.
  */
 export function CropIcon({ crop, size, className, ...rest }: CropIconProps) {
-  const tone = cropTone(crop.tone, crop.isPreset);
   return (
     <span
-      className={cx("crop-icon", `tone-${tone}`, className)}
+      className={cx("icon-tile", "crop-icon", toneClass(crop.tone, crop.isPreset), className)}
       style={size ? { width: size, height: size } : undefined}
       data-testid={rest["data-testid"]}
       aria-hidden="true"
     >
-      <CropGlyph crop={crop} size={size ? Math.round(size * 0.56) : 22} />
+      <CropGlyph crop={crop} size={size ? Math.round(size * 0.55) : 22} />
     </span>
   );
 }

@@ -1,178 +1,454 @@
-/* Hari Ini — feature styles. Tokens only; shell owns styles/system.css.
-   Do not set colours on `.card--ink` children: the shell styles on-ink text. */
+/* ==========================================================================
+   Hari Ini (dashboard) — Finora "Ringkasan" cockpit for the garden.
+   Owner: dashboard. Scoped under .page-hari-ini; tokens only (Finora role
+   names), no raw colours, no gradients outside the hero token. Hover is gated
+   behind a fine pointer; touch feedback comes from :active.
+   ========================================================================== */
 
 .page-hari-ini {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
   min-width: 0;
 }
 
-.page-hari-ini .hari-ini-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+/* Section heads carry a count and one action; at 320 px the action wraps under
+   the title instead of pushing the row past the viewport. */
+.page-hari-ini .section-head {
+  flex-wrap: wrap;
+  row-gap: var(--space-1);
+}
+
+/* Mobile: one column, sections in cockpit order. ≥75rem: two columns like
+   Finora Ringkasan (hero/alerts/actions left; batches/timeline/activity right). */
+.page-hari-ini .dash-grid {
+  display: flex;
+  flex-direction: column;
   gap: var(--section-gap);
-  align-items: start;
   min-width: 0;
 }
 
-.page-hari-ini .hari-ini-column {
+.page-hari-ini .dash-col {
   display: flex;
   flex-direction: column;
+  gap: var(--section-gap);
   min-width: 0;
 }
 
-.page-hari-ini .hari-ini-skeleton {
+.page-hari-ini .hari-ini-skeleton .dash-col {
   gap: var(--space-4);
 }
 
-/* Two columns on wide desktop: tasks + zero-gap left, batches + activity right. */
 @media (min-width: 75rem) {
-  .page-hari-ini .hari-ini-grid {
-    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+  .page-hari-ini .dash-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.62fr) minmax(0, 1fr);
+    align-items: start;
   }
 }
 
-/* —— Today's tasks —— */
-.page-hari-ini .task-list {
+/* ==========================================================================
+   Ink hero — the instrument header
+   ========================================================================== */
+
+.page-hari-ini .dash-hero {
+  position: relative;
+  overflow: clip;
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-5);
+  border-radius: var(--r-2xl);
+}
+
+/* Single decorative jade glow, clipped by the hero card. */
+.page-hari-ini .dash-hero .hero-glow {
+  position: absolute;
+  top: -45%;
+  right: -25%;
+  width: 75%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--hero-glow);
+  pointer-events: none;
+}
+
+@media (min-width: 56rem) {
+  .page-hari-ini .dash-hero {
+    padding: var(--space-7);
+  }
+}
+
+/* Phones: keep the gauge and the three stats on one row when they fit; below
+   22.5rem the stats move to their own full-width row. */
+@media (max-width: 30rem) {
+  .page-hari-ini .dash-hero .hero-foot {
+    gap: var(--space-3);
+  }
+
+  .page-hari-ini .dash-hero .hero-stats {
+    gap: var(--space-3);
+  }
+}
+
+.page-hari-ini .dash-hero .hero-top {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+}
+
+.page-hari-ini .dash-hero .hero-label {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
+  line-height: var(--leading-sm);
+  color: var(--text-on-ink-2);
+}
+
+.page-hari-ini .dash-hero .hero-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 9px;
+  border: 1px solid var(--ink-line);
+  border-radius: var(--r-pill);
+  background: var(--nav-active);
+  color: var(--text-on-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-2xs);
+  white-space: nowrap;
+}
+
+.page-hari-ini .dash-hero .hero-tag svg {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+
+.page-hari-ini .dash-hero .hero-value {
+  position: relative;
+  margin-top: var(--space-3);
+  font-size: var(--text-display);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-display);
+  letter-spacing: var(--tracking-display);
+  color: var(--text-on-ink);
+}
+
+.page-hari-ini .dash-hero .hero-caption {
+  position: relative;
+  margin-top: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--text-on-ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.page-hari-ini .dash-hero .hero-foot {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--ink-line);
+}
+
+.page-hari-ini .dash-hero .hero-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-5);
+  margin-left: auto;
+}
+
+/* ---------- Slot-usage ring (Finora cap-gauge construction) ---------- */
+
+.page-hari-ini .dash-hero .gauge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 5.25rem;
+  height: 5.25rem;
+  flex-shrink: 0;
+}
+
+.page-hari-ini .dash-hero .gauge svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.page-hari-ini .dash-hero .gauge-track {
+  fill: none;
+  stroke: var(--ink-line-strong);
+  stroke-width: 9;
+}
+
+.page-hari-ini .dash-hero .gauge-fill {
+  fill: none;
+  stroke: var(--jade-bright);
+  stroke-width: 9;
+  stroke-linecap: round;
+  stroke-dasharray: var(--dash);
+  stroke-dashoffset: var(--offset);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .page-hari-ini .dash-hero .gauge-fill {
+    transition: stroke-dashoffset 700ms var(--ease-out);
+  }
+}
+
+.page-hari-ini .dash-hero .gauge-text {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  line-height: 1;
+}
+
+.page-hari-ini .dash-hero .gauge-value {
+  font-size: 1.25rem;
+  font-weight: var(--weight-bold);
+  letter-spacing: -0.02em;
+  color: var(--text-on-ink);
+}
+
+.page-hari-ini .dash-hero .gauge-label {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  color: var(--text-on-ink-3);
+}
+
+@media (min-width: 56rem) {
+  .page-hari-ini .dash-hero .gauge {
+    width: 6rem;
+    height: 6rem;
+  }
+}
+
+/* At the narrowest widths the gauge and the three stats stack cleanly. */
+@media (max-width: 22.5rem) {
+  .page-hari-ini .dash-hero {
+    padding: var(--space-4);
+  }
+
+  .page-hari-ini .dash-hero .hero-foot {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-3);
+  }
+
+  .page-hari-ini .dash-hero .hero-stats {
+    width: 100%;
+    margin-left: 0;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+}
+
+/* ==========================================================================
+   Today's actions — task rows with one primary action each
+   ========================================================================== */
+
+.page-hari-ini .task-list {
   min-width: 0;
 }
 
 .page-hari-ini .task-card {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: var(--space-2);
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    'tile text'
+    'action action';
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-4);
   min-width: 0;
 }
 
-.page-hari-ini .task-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
+.page-hari-ini .task-card > .icon-tile {
+  grid-area: tile;
 }
 
-.page-hari-ini .task-card-title {
-  margin: 0;
-  color: var(--text);
-  font-size: var(--text-h3);
-  font-weight: 650;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
+.page-hari-ini .task-card-text {
+  grid-area: text;
 }
 
 .page-hari-ini .task-card-meta {
-  margin: 0;
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .page-hari-ini .task-card-date {
-  margin: 0;
   color: var(--text-3);
+}
+
+.page-hari-ini .task-card .task-action {
+  grid-area: action;
+  justify-self: stretch;
+  width: 100%;
+}
+
+@media (min-width: 40rem) {
+  .page-hari-ini .task-card {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: 'tile text action';
+  }
+
+  .page-hari-ini .task-card .task-action {
+    justify-self: end;
+    width: auto;
+  }
+}
+
+.page-hari-ini .empty-inline {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4);
+}
+
+.page-hari-ini .empty-inline > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: var(--jade);
+}
+
+.page-hari-ini .empty-inline-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-sm);
+  color: var(--text);
+}
+
+.page-hari-ini .empty-inline-body {
+  margin-top: 2px;
   font-size: var(--text-xs);
-  line-height: 1.4;
+  line-height: 1.5;
+  color: var(--text-2);
 }
 
-.page-hari-ini .task-card .btn {
-  margin-top: var(--space-2);
+/* ==========================================================================
+   Batches, activity lists
+   ========================================================================== */
+
+.page-hari-ini .batch-list,
+.page-hari-ini .activity-list {
+  min-width: 0;
 }
 
-/* —— Zero-Gap hero (deep-green ink card; text colour is inherited from the shell) —— */
+.page-hari-ini .dash-batches .empty,
+.page-hari-ini .dash-activity .empty {
+  padding: var(--space-8) var(--space-4);
+}
+
+.page-hari-ini .activity-row .row-sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* ==========================================================================
+   Zero-gap succession instrument
+   ========================================================================== */
+
 .page-hari-ini .zero-gap {
+  min-width: 0;
+}
+
+.page-hari-ini .zero-gap-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  min-width: 0;
-  padding: var(--space-5);
 }
 
-.page-hari-ini .zero-gap-eyebrow {
-  margin: 0;
-  color: var(--leaf-bright);
-  font-size: var(--text-2xs);
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  line-height: 1.35;
-  text-transform: uppercase;
+.page-hari-ini .zero-gap-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
 }
 
 .page-hari-ini .zero-gap-figure {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
   gap: var(--space-2);
-  flex-wrap: wrap;
 }
 
 .page-hari-ini .zero-gap-number,
 .page-hari-ini .zero-gap-figure-word {
-  font-size: var(--text-display);
-  font-weight: 750;
-  letter-spacing: -0.03em;
-  line-height: 1.04;
+  font-size: var(--text-title);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-title);
+  letter-spacing: var(--tracking-title);
+  color: var(--text);
 }
 
 .page-hari-ini .zero-gap-unit {
   font-size: var(--text-sm);
-  font-weight: 650;
-  line-height: 1.45;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-sm);
+  color: var(--text-2);
 }
 
 .page-hari-ini .zero-gap-title {
-  margin: 0;
-  font-size: var(--text-h2);
-  font-weight: 650;
-  line-height: 1.25;
-}
-
-.page-hari-ini .zero-gap-meta,
-.page-hari-ini .zero-gap-others {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-
-.page-hari-ini .zero-gap .btn {
-  margin-top: var(--space-1);
-}
-
-/* —— Active batches + recent activity —— */
-.page-hari-ini .batch-list,
-.page-hari-ini .activity-list {
-  min-width: 0;
-  overflow: hidden;
-}
-
-.page-hari-ini .batch-list-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.page-hari-ini .batch-list-empty-title {
-  margin: 0;
-  color: var(--text);
   font-size: var(--text-h3);
-  font-weight: 650;
-  line-height: 1.35;
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
 
-.page-hari-ini .batch-list-empty-body {
-  margin: 0;
+.page-hari-ini .zero-gap-meta {
+  font-size: var(--text-xs);
+  line-height: 1.5;
   color: var(--text-2);
-  font-size: var(--text-sm);
-  line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 
-/* —— Harvest confirm sheet (rendered in the shell sheet portal, so unscoped class) —— */
+.page-hari-ini .zero-gap-others {
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-3);
+}
+
+/* ==========================================================================
+   Method guide footnote
+   ========================================================================== */
+
+/* Inline text actions get pointer-down feedback; hover stays fine-pointer-only
+   in the shell layer. */
+.page-hari-ini .text-link:active {
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+
+.page-hari-ini .dash-guide {
+  max-width: 68ch;
+}
+
+.page-hari-ini .dash-guide .note-text {
+  overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
+   Harvest confirm sheet body (rendered in the shell sheet portal, so unscoped)
+   ========================================================================== */
+
 .hari-ini-harvest-confirm {
   display: flex;
   flex-direction: column;
@@ -180,9 +456,7 @@
 }
 
 .hari-ini-harvest-body {
-  margin: 0;
-  color: var(--text);
   font-size: var(--text-body);
   line-height: 1.55;
+  color: var(--text);
 }
-

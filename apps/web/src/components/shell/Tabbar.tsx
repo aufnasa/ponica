@@ -27,7 +27,11 @@ function scrollActiveTabToTop(event: MouseEvent<HTMLAnchorElement>): void {
   scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
 }
 
-/** Mobile bottom bar with the centred raised `+ Rekod` quick-add (not a tab route). */
+/**
+ * Mobile bottom bar (< 56rem), following Finora's TabBar: four destinations plus
+ * the raised centre action. The add button is the only primary action on phones
+ * and sits in the thumb zone.
+ */
 export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
   const { t } = useTranslation();
   const isActive = (to: string) =>
@@ -36,46 +40,40 @@ export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
   const first = TABS.slice(0, 2);
   const rest = TABS.slice(2);
 
+  const renderTab = (tab: (typeof TABS)[number]) => {
+    const active = isActive(tab.to);
+    return (
+      <AppLink
+        key={tab.to}
+        to={tab.to}
+        className={`tab${active ? " is-active" : ""}`}
+        data-testid={tab.testId}
+        aria-current={active ? "page" : undefined}
+        onClick={active ? scrollActiveTabToTop : undefined}
+      >
+        <tab.icon aria-hidden="true" />
+        <span className="tab-label">{t(tab.labelKey)}</span>
+      </AppLink>
+    );
+  };
+
   return (
     <nav className="tabbar" aria-label={t("nav.mainLabel")} data-testid="tabbar">
-      {first.map((tab) => (
-        <AppLink
-          key={tab.to}
-          to={tab.to}
-          className="tab"
-          data-testid={tab.testId}
-          aria-current={isActive(tab.to) ? "page" : undefined}
-          onClick={isActive(tab.to) ? scrollActiveTabToTop : undefined}
-        >
-          <tab.icon size={22} />
-          <span className="tab-label">{t(tab.labelKey)}</span>
-        </AppLink>
-      ))}
-      <button
-        type="button"
-        className="tab tab--raised"
-        onClick={onQuickAdd}
-        data-testid="quick-add"
-        aria-label={t("a11y.openQuickAdd")}
-      >
-        <span className="tab-fab" aria-hidden="true">
-          <IconPlus size={24} />
-        </span>
-        <span className="tab-label">{t("nav.rekod")}</span>
-      </button>
-      {rest.map((tab) => (
-        <AppLink
-          key={tab.to}
-          to={tab.to}
-          className="tab"
-          data-testid={tab.testId}
-          aria-current={isActive(tab.to) ? "page" : undefined}
-          onClick={isActive(tab.to) ? scrollActiveTabToTop : undefined}
-        >
-          <tab.icon size={22} />
-          <span className="tab-label">{t(tab.labelKey)}</span>
-        </AppLink>
-      ))}
+      <div className="tabbar-inner">
+        {first.map(renderTab)}
+        <div className="tab-add">
+          <button
+            type="button"
+            className="tab-add-btn"
+            onClick={onQuickAdd}
+            data-testid="quick-add"
+            aria-label={t("a11y.openQuickAdd")}
+          >
+            <IconPlus aria-hidden="true" />
+          </button>
+        </div>
+        {rest.map(renderTab)}
+      </div>
     </nav>
   );
 }

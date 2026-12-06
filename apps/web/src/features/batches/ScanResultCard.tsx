@@ -18,8 +18,9 @@ interface ScanResultCardProps {
 }
 
 /**
- * Non-destructive AI result card. Never auto-advances the stage: the "Kemas kini peringkat"
- * chip only offers the batch's actual next stage, and only when the AI estimate matches it.
+ * Non-destructive AI result card (Finora instrument-card composition). Never auto-advances
+ * the stage: the "Kemas kini peringkat" action only offers the batch's actual next stage, and
+ * only when the AI estimate matches it. The AI-suggestion disclaimer is always a `.note`.
  */
 export function ScanResultCard({
   result,
@@ -40,7 +41,7 @@ export function ScanResultCard({
   return (
     <Card className="wb-scan-result" data-testid="scan-result">
       <CardBody>
-        <div className="scan-result">
+        <div className="wb-scan-result">
           {photoUrl ? (
             <>
               <button
@@ -50,7 +51,7 @@ export function ScanResultCard({
                 aria-label={t("result.photoAlt")}
               >
                 <img
-                  className="scan-result-photo"
+                  className="wb-scan-result-photo"
                   src={photoUrl}
                   alt={t("result.photoAlt")}
                   loading="lazy"
@@ -68,27 +69,29 @@ export function ScanResultCard({
 
           <div className="wb-scan-result-head">
             <HealthBadge status={result.health_status} />
-            <p className="wb-scan-result-label">{t("result.summaryTitle")}</p>
+            <h3 className="wb-scan-result-label">{t("result.summaryTitle")}</h3>
             <p className="wb-scan-result-summary">{result.summary}</p>
           </div>
 
-          <section className="wb-scan-result-block" aria-label={t("result.issuesTitle")}>
-            <p className="wb-scan-result-label">{t("result.issuesTitle")}</p>
-            {result.issues_detected.length > 0 ? (
-              <ul className="scan-result-list">
-                {result.issues_detected.map((issue, index) => (
-                  <li key={`${index}-${issue}`}>{issue}</li>
-                ))}
-              </ul>
-            ) : (
-              <p className="wb-scan-result-empty">{t("result.noIssues")}</p>
-            )}
-          </section>
+          <div className="wb-scan-result-grid">
+            <section className="wb-scan-result-block" aria-label={t("result.issuesTitle")}>
+              <h3 className="wb-scan-result-label">{t("result.issuesTitle")}</h3>
+              {result.issues_detected.length > 0 ? (
+                <ul className="wb-scan-result-list">
+                  {result.issues_detected.map((issue, index) => (
+                    <li key={`${index}-${issue}`}>{issue}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="wb-scan-result-empty">{t("result.noIssues")}</p>
+              )}
+            </section>
 
-          <section className="wb-scan-result-block" aria-label={t("result.actionTitle")}>
-            <p className="wb-scan-result-label">{t("result.actionTitle")}</p>
-            <p className="wb-scan-result-action">{result.recommended_action}</p>
-          </section>
+            <section className="wb-scan-result-block" aria-label={t("result.actionTitle")}>
+              <h3 className="wb-scan-result-label">{t("result.actionTitle")}</h3>
+              <p className="wb-scan-result-action">{result.recommended_action}</p>
+            </section>
+          </div>
 
           <div className="wb-scan-result-stage">
             <span className="wb-scan-result-label">{t("result.estimatedStage")}</span>
@@ -100,26 +103,26 @@ export function ScanResultCard({
           {showStageDiff && !stageUpdated ? (
             canApply ? (
               <div className="wb-scan-stage-update">
-                  <p className="wb-scan-stage-update-copy">{t("result.stageDiff")}</p>
-                  <div>
-                    <Button
-                      variant="secondary"
-                      loading={stageUpdatePending}
-                      data-testid="scan-update-stage"
-                      onClick={() => {
-                        if (suggestedStage !== null) onUpdateStage(suggestedStage);
-                      }}
-                    >
-                      {t("result.updateStage", { stage: tc(stageLabelKey(suggestedStage)) })}
-                    </Button>
-                  </div>
+                <p className="wb-scan-stage-update-copy">{t("result.stageDiff")}</p>
+                <Button
+                  variant="secondary"
+                  loading={stageUpdatePending}
+                  data-testid="scan-update-stage"
+                  onClick={() => {
+                    if (suggestedStage !== null) onUpdateStage(suggestedStage);
+                  }}
+                >
+                  {t("result.updateStage", { stage: tc(stageLabelKey(suggestedStage)) })}
+                </Button>
               </div>
             ) : (
               <Note tone="info">{t("result.stageNotNext")}</Note>
             )
           ) : null}
 
-          <p className="scan-result-foot">{t("result.footnote")}</p>
+          <Note tone="inset" className="wb-scan-ai-note">
+            {t("result.footnote")}
+          </Note>
         </div>
       </CardBody>
     </Card>

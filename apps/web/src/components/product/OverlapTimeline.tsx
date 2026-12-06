@@ -4,10 +4,16 @@ import { useLocale, useTranslation } from "@/lib/i18n";
 import { formatDate, formatDateShort } from "@/lib/format";
 import { cx, type TestIdProps } from "../ui/cx";
 import { IconChevronRight } from "../ui/icons";
+import "./product.css";
 
 type TimelineWindow = { start: number; end: number };
 
 interface Bar {
+  left: number;
+  width: number;
+}
+
+interface Band {
   left: number;
   width: number;
 }
@@ -65,10 +71,24 @@ function markerPercent(ts: number, window: TimelineWindow): number | null {
   return ((ts - window.start) / (window.end - window.start)) * 100;
 }
 
+/** The succession window between the current harvest and the next germination. */
+function gapBand(
+  currentHarvestAt: number,
+  next: { germinateAt: number } | null,
+  window: TimelineWindow,
+): Band | null {
+  if (!next) return null;
+  const harvest = markerPercent(currentHarvestAt, window);
+  const germinate = markerPercent(next.germinateAt, window);
+  if (harvest === null || germinate === null || germinate <= harvest) return null;
+  return { left: harvest, width: germinate - harvest };
+}
+
 /**
- * Signature Zero-Gap overlap timeline: `Sistem` and `Semaian` lanes on one date axis,
- * a today marker and a transplant connector. The chart is `aria-hidden`; the text
- * summary below carries the same dates. Nothing here scrolls horizontally.
+ * Signature Zero-Gap overlap timeline: `Sistem` and `Semaian` lanes on one date
+ * axis, an amber gap band between harvest and the next sowing, a transplant
+ * connector and a today marker. The chart is `aria-hidden`; the text summary
+ * below carries every date. Nothing here scrolls horizontally.
  */
 export function OverlapTimeline({
   current,
@@ -87,9 +107,8 @@ export function OverlapTimeline({
       : fullWindow(current, next ?? null, now);
 
   const systemBar = barGeometry(current.startAt, current.harvestAt, window);
-  const nurseryBar = next
-    ? barGeometry(next.germinateAt, next.harvestAt, window)
-    : null;
+  const nurseryBar = next ? barGeometry(next.germinateAt, next.harvestAt, window) : null;
+  const gap = gapBand(current.harvestAt, next, window);
   const todayPercent = markerPercent(now, window);
   const transplantPercent = markerPercent(current.harvestAt, window);
 
@@ -108,9 +127,23 @@ export function OverlapTimeline({
         harvested: formatDate(current.harvestAt, locale),
       });
 
+  const showTodayTick = todayPercent !== null && todayPercent >= 15 && todayPercent <= 85;
+  const todayTickStyle =
+    todayPercent === null
+      ? undefined
+      : {
+          left: `${todayPercent}%`,
+          transform:
+            todayPercent < 12
+              ? "none"
+              : todayPercent > 88
+                ? "translateX(-100%)"
+                : "translateX(-50%)",
+        };
+
   return (
     <div
-      className={cx("overlap-timeline", className)}
+      className={cx("overlap-timeline", `overlap-timeline--${variant}`, className)}
       data-testid={rest["data-testid"] ?? "overlap-timeline"}
       data-variant={variant}
     >
@@ -130,34 +163,39 @@ export function OverlapTimeline({
       <div className="tl-chart" aria-hidden="true">
         <div className="tl-lanes">
           <div className="tl-lane">
-            <span className="tl-lane-label">{t("timeline.lanes.system")}</span>
-            <div className="tl-track">
+            <span className="tl-lane-text">
+              <span className="tl-lane-label">{t("timeline.lanes.system")}</span>
+              <span className="tl-lane-crop">{cropName(current.crop, locale)}</span>
+            </span>
+            <span className="tl-track">
               {systemBar ? (
                 <span
                   className="tl-bar"
                   style={{ left: `${systemBar.left}%`, width: `${systemBar.width}%` }}
-                >
-                  <span className="tl-bar-label">{cropName(current.crop, locale)}</span>
-                </span>
+                />
               ) : null}
-            </div>
+            </span>
           </div>
           {next ? (
             <div className="tl-lane">
-              <span className="tl-lane-label">{t("timeline.lanes.nursery")}</span>
-              <div className="tl-track">
+              <span className="tl-lane-text">
+                <span className="tl-lane-label">{t("timeline.lanes.nursery")}</span>
+                <span className="tl-lane-crop">{cropName(next.crop, locale)}</span>
+              </span>
+              <span className="tl-track">
                 {nurseryBar ? (
                   <span
                     className="tl-bar tl-bar--next"
                     style={{ left: `${nurseryBar.left}%`, width: `${nurseryBar.width}%` }}
-                  >
-                    <span className="tl-bar-label">{cropName(next.crop, locale)}</span>
-                  </span>
+                  />
                 ) : null}
-              </div>
+              </span>
             </div>
           ) : null}
           <div className="tl-overlay">
+            {gap ? (
+              <span className="tl-gap" style={{ left: `${gap.left}%`, width: `${gap.width}%` }} />
+            ) : null}
             {transplantPercent !== null ? (
               <span className="tl-connector" style={{ left: `${transplantPercent}%` }} />
             ) : null}
@@ -167,23 +205,21 @@ export function OverlapTimeline({
           </div>
         </div>
         <div className="tl-axis">
-          <span className="tl-axis-tick">{formatDateShort(window.start, locale)}</span>
-          {todayPercent !== null ? (
-            <span className="tl-axis-tick">{t("timeline.today")}</span>
+          <span className="tl-axis-tick tl-axis-tick--start">{formatDateShort(window.start, locale)}</span>
+          {showTodayTick ? (
+            <span className="tl-axis-tick tl-axis-tick--today" style={todayTickStyle}>
+              {t("timeline.today")}
+            </span>
           ) : null}
-          <span className="tl-axis-tick tl-axis-tick--end">
-            {formatDateShort(window.end, locale)}
-          </span>
+          <span className="tl-axis-tick tl-axis-tick--end">{formatDateShort(window.end, locale)}</span>
         </div>
       </div>
 
-      <p className="tl-summary">
-        <span className="tl-summary-line">{summary}</span>
-      </p>
+      <p className="tl-summary">{summary}</p>
 
       {variant === "preview" && onViewFull ? (
         <div className="tl-foot">
-          <button type="button" className="text-link" onClick={onViewFull}>
+          <button type="button" className="text-link tl-view-full" onClick={onViewFull}>
             {t("timeline.viewFull")}
             <IconChevronRight size={16} />
           </button>

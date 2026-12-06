@@ -1,108 +1,259 @@
-/* Ponica — Batch detail (.page-batch). Tokens only, no raw colour, no gradients. */
+/* ==========================================================================
+   Ponica — Batch detail (.page-batch)
+   Finora folder-detail composition: identity header, ink summary instrument,
+   stage stepper, AB row, overlap timeline and ledger log.
+   Scoped to the view root and token-only: no raw colour, no gradients outside
+   the ink card token, no shadows outside the elevation roles.
+   ========================================================================== */
 
+/* The page column already owns the section rhythm (`.page` gap). */
 .page-batch {
+  min-width: 0;
+  /* Fill the scroll region down to the sticky footer's parking line (the top of
+     the fixed tab bar). `.route-enter` wraps the page so a percentage height
+     cannot resolve; this explicit dvh calculation keeps the footer pinned to the
+     bottom edge on short pages instead of floating under the content. */
+  min-height: calc(
+    100dvh - var(--topbar-h) - var(--tabbar-h) - var(--space-5) - var(--safe-top) -
+      var(--safe-bottom) - 0.0625rem + var(--space-2)
+  );
+}
+
+@media (min-width: 56rem) {
+  .page-batch {
+    min-height: calc(100dvh - var(--space-8));
+  }
+}
+
+/* ---------- Identity header (Finora folder-detail pattern) ---------- */
+
+.wb-batch-head {
+  min-width: 0;
+}
+
+/* The identity is the header: fill the header row so the overflow menu sits at
+   the trailing edge on desktop (mobile is already a full-width column). */
+.wb-batch-head .page-head-main {
+  flex: 1 1 auto;
+}
+
+.wb-batch-identity {
   display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.wb-batch-ident-icon {
+  flex-shrink: 0;
+}
+
+/* Overflow menu: a real 44 px tap target aligned with the identity block. */
+.wb-batch-menu-btn {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+.wb-batch-identity-text {
+  display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
-  gap: var(--section-gap);
+  gap: var(--space-2);
+  min-width: 0;
 }
 
-/* The page-level flex gap replaces the shared section/page-head margins. */
-.page-batch > .page-head,
-.page-batch .section {
-  margin-bottom: 0;
+.wb-batch-identity-text .page-title {
+  overflow-wrap: anywhere;
 }
 
-.wb-batch-meta {
+/* Method · system meta line. The system link keeps the shared 44 px `.text-link`
+   target, so the row reads as a meta row rather than a 13 px inline link. */
+.wb-batch-identity-text .page-sub {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2) var(--space-3);
-  min-width: 0;
+  gap: 0 var(--space-2);
+  max-width: 100%;
+}
+
+.wb-batch-identity-text .page-sub > span:first-child {
   color: var(--text-2);
+}
+
+.wb-batch-system {
   font-size: var(--text-sm);
 }
 
-.wb-batch-slots {
-  color: var(--text-2);
-  font-size: var(--text-sm);
-  font-variant-numeric: tabular-nums;
+.wb-batch-dot {
+  color: var(--text-3);
 }
 
-.wb-batch-stage {
-  min-width: 0;
-}
+/* ---------- Ink summary instrument ---------- */
 
-.wb-batch-dates {
+.wb-batch-summary .card-body {
   display: flex;
   flex-direction: column;
-  margin: 0;
+  gap: var(--space-5);
+  padding: var(--space-5);
 }
 
-.wb-batch-date {
+.wb-batch-summary-head {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
   flex-wrap: wrap;
+}
+
+.wb-batch-summary-label {
+  margin: 0;
+  color: var(--text-on-ink-3);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+/* Status pill on ink: always text + colour, never a bare coloured dot. */
+.wb-batch-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 10px;
+  border: 1px solid var(--ink-line-strong);
+  border-radius: var(--r-pill);
+  color: var(--text-on-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
+
+.wb-batch-status::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  flex-shrink: 0;
+}
+
+.wb-batch-status.is-active {
+  border-color: var(--ink-line-strong);
+  background: color-mix(in srgb, var(--jade-bright) 14%, transparent);
+  color: var(--jade-bright);
+}
+
+.wb-batch-stats {
+  gap: var(--space-4) var(--space-5);
+}
+
+.wb-batch-stats .stat-value {
+  font-size: var(--text-h3);
+  line-height: 1.25;
+  letter-spacing: var(--tracking-tight);
+  overflow-wrap: anywhere;
+}
+
+/* Stage instrument inside the ink card: one tracked bar, real derived value. */
+.wb-batch-growth {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--ink-line);
+}
+
+.wb-batch-growth-head {
+  display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: var(--space-1) var(--space-4);
-  padding: var(--space-3) 0;
-  border-bottom: 1px solid var(--line);
+  gap: var(--space-3);
+  color: var(--text-on-ink-2);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.01em;
 }
 
-.wb-batch-date:first-child {
-  padding-top: 0;
+.wb-batch-growth-head .num {
+  color: var(--text-on-ink);
 }
 
-.wb-batch-date:last-child {
-  padding-bottom: 0;
-  border-bottom: 0;
+.wb-batch-growth-track {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--r-pill);
+  background: var(--ink-track);
 }
 
-.wb-batch-date-label {
-  color: var(--text-2);
-  font-size: var(--text-sm);
+.wb-batch-growth-fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--jade-bright);
+  transition: width var(--dur-slow) var(--ease-out);
 }
 
-.wb-batch-date-value {
+/* Next nursery line: keeps the child-batch link reachable from the summary. */
+.wb-batch-next {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin: 0;
-  max-width: 100%;
-  text-align: right;
-  font-variant-numeric: tabular-nums;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--ink-line);
 }
 
-.wb-batch-date-abs {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.wb-batch-date-rel {
-  color: var(--text-3);
+.wb-batch-next-label {
+  color: var(--text-on-ink-3);
   font-size: var(--text-xs);
 }
 
-.wb-batch-date-note {
-  flex-basis: 100%;
-  color: var(--text-3);
-  font-size: var(--text-xs);
-}
-
-.wb-batch-date-empty {
-  color: var(--text-3);
+.wb-batch-next-value {
+  margin-left: auto;
+  color: var(--text-on-ink);
   font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
 }
+
+/* `.text-link` is jade on paper; on the ink card it needs the on-ink accent. */
+.wb-batch-next .wb-batch-next-link {
+  flex-basis: 100%;
+  justify-content: flex-end;
+  margin-right: -6px;
+  color: var(--jade-bright);
+  font-size: var(--text-xs);
+}
+
+/* ---------- Sections ---------- */
 
 .wb-section-hint {
-  margin: 0 0 var(--space-3);
+  margin: 0;
   color: var(--text-2);
   font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
-/* Sticky action footer: uses the shell `.sticky-foot` positioning inside `.page-wrap`. */
-.wb-batch-foot {
-  gap: var(--space-3);
+/* ---------- Sticky footer ---------- */
+
+.page-batch > .wb-batch-foot {
+  margin-inline: calc(-1 * var(--gutter));
+  padding-inline: var(--gutter);
+}
+
+.wb-batch-foot .btn {
+  flex: 1 1 0;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .wb-batch-system:hover {
+    color: var(--jade-strong);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .wb-batch-growth-fill {
+    transition: none;
+  }
 }

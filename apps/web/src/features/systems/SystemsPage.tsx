@@ -1,26 +1,30 @@
 import { useState } from "react";
+import type { CSSProperties } from "react";
 import { useLocale, useTranslation } from "@/lib/i18n";
 import { formatDays, formatRelativeDay, formatSlotCount, useNow } from "@/lib/format";
 import { useBatches, useCreateSystem, useSystems } from "@/lib/hooks";
 import {
+  AppLink,
+  Badge,
   Button,
   EmptyState,
   ErrorState,
   Field,
+  IconPlus,
   Input,
   Note,
   PageHead,
-  Row,
   Segmented,
   Sheet,
   Skeleton,
   Stepper,
 } from "@/components/ui";
-import { MethodChip, SlotGrid } from "@/components/product";
+import { MethodChip, MethodIcon, SlotGrid } from "@/components/product";
 import { METHOD_IDS, METHOD_PRESETS } from "@ponica/shared";
 import type { HydroMethod, Locale } from "@ponica/shared";
 import { validateCreateSystem } from "./systemForm";
 import type { SystemFormErrorKey, SystemFormErrors } from "./systemForm";
+import { slotPercent, systemToneClass } from "./systemTone";
 import "./SystemsPage.css";
 
 const CREATE_FORM_ID = "system-create-form";
@@ -47,6 +51,8 @@ export default function SystemsPage() {
   const slotsUsed = systems.reduce((sum, system) => sum + system.slotsUsed, 0);
   const totalSlotsAll = systems.reduce((sum, system) => sum + system.totalSlots, 0);
   const batchesReady = batchesQuery.isSuccess;
+  // Empty state carries the single "create system" CTA; hide the header duplicate.
+  const systemsEmpty = systemsQuery.isSuccess && systems.length === 0;
 
   function errorLabel(key: SystemFormErrorKey): string {
     switch (key) {
@@ -110,6 +116,12 @@ export default function SystemsPage() {
       .map((batch) => ({ id: batch.id, crop: batch.crop, slotsUsed: batch.slotsUsed }));
   }
 
+  /** Next due for a system, formatted like Finora's folder-row meta. */
+  function nextDueLabel(nextDueAt: number | null): string {
+    if (nextDueAt === null) return t("list.noDue");
+    return t("list.nextDue", { relative: formatRelativeDay(nextDueAt, locale, now) });
+  }
+
   const head = (
     <PageHead
       title={t("title")}
@@ -119,9 +131,16 @@ export default function SystemsPage() {
           : undefined
       }
       action={
-        <Button variant="primary" data-testid="system-create" onClick={openCreate}>
-          {t("create")}
-        </Button>
+        systemsEmpty ? undefined : (
+          <Button
+            variant="primary"
+            data-testid="system-create"
+            icon={<IconPlus />}
+            onClick={openCreate}
+          >
+            {t("create")}
+          </Button>
+        )
       }
     />
   );
@@ -164,6 +183,7 @@ export default function SystemsPage() {
             value={name}
             maxLength={60}
             autoComplete="off"
+            enterKeyHint="done"
             placeholder={t("form.namePlaceholder")}
             onChange={(event) => {
               setName(event.target.value);
@@ -234,10 +254,17 @@ export default function SystemsPage() {
     return (
       <div className="page page-sistem" data-testid="page-sistem">
         {head}
-        <div className="system-list" aria-busy="true">
-          <Skeleton lines={2} />
-          <Skeleton lines={2} />
-          <Skeleton lines={2} />
+        <div className="system-loading" aria-busy="true">
+          <div className="card">
+            <div className="card-body">
+              <Skeleton lines={2} />
+            </div>
+          </div>
+          <div className="card">
+            <div className="card-body">
+              <Skeleton lines={2} />
+            </div>
+          </div>
         </div>
         {sheet}
       </div>
@@ -267,21 +294,38 @@ export default function SystemsPage() {
 
       {systems.length === 0 ? (
         <>
-          <EmptyState
-            title={t("empty.title")}
-            description={t("empty.body")}
-            action={
-              <Button variant="primary" onClick={openCreate}>
-                {t("empty.cta")}
-              </Button>
-            }
-          />
-          <ul className="card method-list">
+          <div className="card">
+            <EmptyState
+              title={t("empty.title")}
+              description={t("empty.body")}
+              action={
+                <Button
+                  variant="primary"
+                  data-testid="system-create"
+                  icon={<IconPlus />}
+                  onClick={openCreate}
+                >
+                  {t("empty.cta")}
+                </Button>
+              }
+            />
+          </div>
+          <ul className="card list list--divided system-methods">
             {METHOD_IDS.map((id) => (
-              <li className="method-list-item" key={id}>
-                <span className="method-list-name">{METHOD_PRESETS[id].name}</span>
-                <span className="method-list-tagline">
-                  {locale === "en" ? METHOD_PRESETS[id].taglineEn : METHOD_PRESETS[id].taglineMs}
+              <li className="row" key={id}>
+                <span
+                  className={`icon-tile ${systemToneClass(id)}`}
+                  aria-hidden="true"
+                >
+                  <MethodIcon method={id} />
+                </span>
+                <span className="row-text">
+                  <span className="row-title">{METHOD_PRESETS[id].name}</span>
+                  <span className="row-sub">
+                    {locale === "en"
+                      ? METHOD_PRESETS[id].taglineEn
+                      : METHOD_PRESETS[id].taglineMs}
+                  </span>
                 </span>
               </li>
             ))}
@@ -293,39 +337,62 @@ export default function SystemsPage() {
             <Note tone="warn">{t("list.slotPreviewError")}</Note>
           ) : null}
           <div className="system-list" data-testid="system-list">
-            {systems.map((system) => (
-              <article className="card system-row" data-testid="system-row" key={system.id}>
-                <Row
-                  as="link"
-                  to={`/sistem/${system.id}`}
-                  title={system.name}
-                  sub={
-                    system.nextDueAt !== null
-                      ? t("list.nextDue", { relative: formatRelativeDay(system.nextDueAt, locale, now) })
-                      : t("list.noDue")
-                  }
-                  note={
-                    system.activeBatchCount > 0
-                      ? t("list.activeBatches", { count: system.activeBatchCount })
-                      : t("list.noBatches")
-                  }
-                  value={formatSlotCount(system.slotsUsed, system.totalSlots, locale)}
-                  chevron
-                />
-                <div className="system-row-detail">
-                  <MethodChip method={system.method} />
-                  {batchesReady ? (
-                    <SlotGrid
-                      totalSlots={system.totalSlots}
-                      batches={previewBatches(system.id)}
-                      size="sm"
-                      label={t("list.slotGridLabel", { name: system.name })}
-                      data-testid={`slot-grid-${system.id}`}
-                    />
-                  ) : null}
+            {systems.map((system) => {
+              const percentage = slotPercent(system.slotsUsed, system.totalSlots);
+              return (
+                <div className="card system-card" data-testid="system-row" key={system.id}>
+                  <AppLink to={`/sistem/${system.id}`} className="row-metric system-row">
+                    <span className="row-metric-top">
+                      <span
+                        className={`icon-tile ${systemToneClass(system.method)}`}
+                        aria-hidden="true"
+                      >
+                        <MethodIcon method={system.method} />
+                      </span>
+                      <span className="row-text">
+                        <span className="row-title">{system.name}</span>
+                        <span className="row-sub">
+                          <MethodChip method={system.method} />
+                          <span className="system-row-meta">
+                            {nextDueLabel(system.nextDueAt)}
+                          </span>
+                        </span>
+                      </span>
+                      <span className="row-figure">
+                        <span className="row-value">
+                          {formatSlotCount(system.slotsUsed, system.totalSlots, locale)}
+                        </span>
+                        <Badge tone={system.activeBatchCount > 0 ? "ok" : "neutral"} dot>
+                          {system.activeBatchCount > 0
+                            ? t("list.activeBatches", { count: system.activeBatchCount })
+                            : t("list.noBatches")}
+                        </Badge>
+                      </span>
+                    </span>
+                    <span className="system-row-track">
+                      <span className="progress" aria-hidden="true">
+                        <span
+                          className="progress-fill"
+                          style={{ "--value": `${percentage}%` } as CSSProperties}
+                        />
+                      </span>
+                      <span className="system-row-pct">{percentage}%</span>
+                    </span>
+                  </AppLink>
+                  <div className="system-row-detail">
+                    {batchesReady ? (
+                      <SlotGrid
+                        totalSlots={system.totalSlots}
+                        batches={previewBatches(system.id)}
+                        size="sm"
+                        label={t("list.slotGridLabel", { name: system.name })}
+                        data-testid={`slot-grid-${system.id}`}
+                      />
+                    ) : null}
+                  </div>
                 </div>
-              </article>
-            ))}
+              );
+            })}
           </div>
         </>
       )}

@@ -213,24 +213,28 @@ No Git CLI is required for either step.
 
 ## Design, accessibility and quality bar
 
-Ponica ships a strict written design contract in [`docs/design-system.md`](docs/design-system.md):
-one accent colour, real data only, text-not-colour-only state, 44 px targets, WCAG 2.2 AA both
-themes, reduced motion, complete BM + EN copy, and a mobile-native platform layer (safe areas,
-`100dvh`, 16 px touch fields, transparent tap highlight, gated hover, `overscroll-behavior`, light/
-dark `theme-color`, installable manifest). The QA harness (`pnpm qa`) audits the built app in real
-headless Chrome: console errors, failed requests, horizontal overflow, tap targets, focus, i18n key
-parity, static design-slop scan, PWA checks and screenshots.
+The UI follows the sibling **Finora** app's design system **one-to-one** — both apps share one visual
+language: the same deep-navy + jade "financial cockpit" identity, Plus Jakarta Sans, token roles,
+component class contract and shell (SiteNav sidebar / TopBar + TabBar, both themes) — applied to
+Ponica's content and flows. Ponica ships a strict written design contract in
+[`docs/design-system.md`](docs/design-system.md): one jade accent, real data only, text-not-colour-only
+state, 44 px targets, WCAG 2.2 AA both themes, reduced motion, complete BM + EN copy, and a mobile-native
+platform layer (safe areas, `100dvh`, 16 px touch fields, transparent tap highlight, gated hover,
+`overscroll-behavior`, light/dark `theme-color`, installable manifest). The QA harness (`pnpm qa`) audits
+the built app in real headless Chrome: console errors, failed requests, horizontal overflow, tap targets,
+focus, i18n key parity, static design-slop scan, PWA checks and screenshots.
 
 Mobile-native note: notch/safe-area, software-keyboard insets, rubber-banding and installed-PWA
 status-bar behaviour can only be *finally* verified on a physical iPhone and Android device — see
 [`docs/implementation-notes.md`](docs/implementation-notes.md) §8. Automated checks cover everything
-else; the machine-generated evidence lives in [`docs/qa-report.md`](docs/qa-report.md).
+else; the machine-generated evidence lives in [`docs/qa-report.md`](docs/qa-report.md) and is regenerated
+by the final design-QA run.
 
 ## Tech stack
 
-Vite 8 · React 19 · TypeScript · TanStack Router + Query · i18next · Workbox · Manrope (self-hosted,
-SIL OFL) — Hono 4 · Cloudflare Workers, D1, R2, KV, Workers AI, Cron Triggers, Static Assets ·
-Drizzle ORM · vitest · puppeteer-core.
+Vite 8 · React 19 · TypeScript · TanStack Router + Query · i18next · Workbox · Plus Jakarta Sans
+(self-hosted, SIL OFL) · Lucide icons — Hono 4 · Cloudflare Workers, D1, R2, KV, Workers AI, Cron
+Triggers, Static Assets · Drizzle ORM · vitest · puppeteer-core.
 
 ## License
 

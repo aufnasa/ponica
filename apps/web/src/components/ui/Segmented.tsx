@@ -16,7 +16,11 @@ export interface SegmentedProps<T extends string> {
   "data-testid"?: string;
 }
 
-/** Radio-group segmented control with arrow-key navigation. */
+/**
+ * Finora segmented control: `.segmented > .segment(.is-active)`, wrapped in a
+ * radio-group with roving tabindex and arrow-key navigation (Enter/Space
+ * activate through the native button, never through hover).
+ */
 export function Segmented<T extends string>({
   name,
   value,

@@ -18,7 +18,11 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-/** Number field with 44 px −/+ controls and a live value. */
+/**
+ * Number field with 44 px minus/plus controls and a live value. Follows the
+ * Finora field anatomy (`.field` label + control) with a token-only `.stepper`
+ * control defined in ui.css; buttons expose descriptive aria-labels.
+ */
 export function Stepper({
   id,
   value,
@@ -45,7 +49,7 @@ export function Stepper({
           disabled={value <= min}
           aria-label={`${t("a11y.decrease")} — ${label}`}
         >
-          <IconMinus size={18} />
+          <IconMinus size={18} aria-hidden="true" />
         </button>
         <output className="stepper-value" aria-live="polite" aria-atomic="true">
           {value}
@@ -58,7 +62,7 @@ export function Stepper({
           disabled={value >= max}
           aria-label={`${t("a11y.increase")} — ${label}`}
         >
-          <IconPlus size={18} />
+          <IconPlus size={18} aria-hidden="true" />
         </button>
       </div>
     </div>

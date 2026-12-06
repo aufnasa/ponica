@@ -9,8 +9,10 @@ import {
   IconBell,
   IconDroplet,
   IconHarvest,
+  IconInfo,
   IconSeedling,
 } from "../ui/icons";
+import "./product.css";
 
 const DISMISS_KEY = "ponica.pushPromptDismissed";
 
@@ -36,8 +38,10 @@ export interface PushPromptProps extends TestIdProps {
 }
 
 /**
- * Self-contained morning-reminder opt-in. Explains the three reminders before the
- * browser prompt and never triggers that prompt on load; dismissal is persisted.
+ * Self-contained morning-reminder opt-in. Finora card composition: identity
+ * tile + card head, three reminder chips, then the primary/secondary actions.
+ * Explains the reminders before the browser prompt and never triggers it on load;
+ * dismissal is persisted.
  */
 export function PushPrompt({ variant = "card", className, ...rest }: PushPromptProps) {
   const { t } = useTranslation();
@@ -60,22 +64,22 @@ export function PushPrompt({ variant = "card", className, ...rest }: PushPromptP
   if (variant === "compact") {
     return (
       <div
-        className={cx("push-prompt", "push-prompt--compact", className)}
+        className={cx("card", "push-prompt", "push-prompt--compact", className)}
         data-testid={rest["data-testid"] ?? "push-prompt"}
       >
-        <span className="push-prompt-icon" aria-hidden="true">
-          <IconBell />
-        </span>
-        <div className="push-prompt-head">
+        <div className="push-prompt-compact">
+          <span className="icon-tile tone-jade" aria-hidden="true">
+            <IconBell />
+          </span>
           <p className="push-prompt-title">{t("pwa.pushPromptTitle")}</p>
-        </div>
-        <div className="push-prompt-actions">
-          <Button size="sm" variant="primary" onClick={handleEnable} loading={push.busy}>
-            {t("pwa.pushPromptEnable")}
-          </Button>
-          <Button size="sm" variant="ghost" onClick={handleDismiss}>
-            {t("pwa.pushPromptLater")}
-          </Button>
+          <div className="push-prompt-actions">
+            <Button size="sm" variant="primary" onClick={handleEnable} loading={push.busy}>
+              {t("pwa.pushPromptEnable")}
+            </Button>
+            <Button size="sm" variant="ghost" onClick={handleDismiss}>
+              {t("pwa.pushPromptLater")}
+            </Button>
+          </div>
         </div>
       </div>
     );
@@ -83,46 +87,53 @@ export function PushPrompt({ variant = "card", className, ...rest }: PushPromptP
 
   return (
     <div
-      className={cx("push-prompt", className)}
+      className={cx("card", "push-prompt", className)}
       data-testid={rest["data-testid"] ?? "push-prompt"}
     >
-      <div className="push-prompt-head">
-        <span className="push-prompt-icon" aria-hidden="true">
+      <div className="card-head">
+        <span className="icon-tile tone-jade" aria-hidden="true">
           <IconBell />
         </span>
-        <div>
-          <p className="push-prompt-title">{t("pwa.pushPromptTitle")}</p>
-          <p className="push-prompt-text">{t("pwa.pushPromptBody")}</p>
+        <div className="card-head-text">
+          <p className="card-title">{t("pwa.pushPromptTitle")}</p>
+          <p className="card-sub">{t("pwa.pushPromptBody")}</p>
         </div>
       </div>
-      <ul className="push-prompt-list">
-        <li>
-          <IconSeedling />
-          {t("taskKinds.germinate")}
-        </li>
-        <li>
-          <IconDroplet />
-          {t("taskKinds.abTopup")}
-        </li>
-        <li>
-          <IconHarvest />
-          {t("taskKinds.harvest")}
-        </li>
-      </ul>
-      <p className="push-prompt-text">{t("pwa.pushPromptDetail")}</p>
-      {push.error ? (
-        <p className="field-error" role="alert">
-          <IconAlertTriangle size={16} />
-          {push.error}
-        </p>
-      ) : null}
-      <div className="push-prompt-actions">
-        <Button variant="primary" onClick={handleEnable} loading={push.busy}>
-          {t("pwa.pushPromptEnable")}
-        </Button>
-        <Button variant="ghost" onClick={handleDismiss}>
-          {t("pwa.pushPromptLater")}
-        </Button>
+      <div className="card-body push-prompt-body">
+        <ul className="push-prompt-list">
+          <li>
+            <IconSeedling aria-hidden="true" />
+            <span>{t("taskKinds.germinate")}</span>
+          </li>
+          <li>
+            <IconDroplet aria-hidden="true" />
+            <span>{t("taskKinds.abTopup")}</span>
+          </li>
+          <li>
+            <IconHarvest aria-hidden="true" />
+            <span>{t("taskKinds.harvest")}</span>
+          </li>
+        </ul>
+        <div className="note note--inset push-prompt-note">
+          <IconInfo className="note-icon" aria-hidden="true" />
+          <div className="note-body">
+            <p className="note-text">{t("pwa.pushPromptDetail")}</p>
+          </div>
+        </div>
+        {push.error ? (
+          <p className="field-error" role="alert">
+            <IconAlertTriangle aria-hidden="true" />
+            {push.error}
+          </p>
+        ) : null}
+        <div className="push-prompt-actions">
+          <Button variant="primary" onClick={handleEnable} loading={push.busy}>
+            {t("pwa.pushPromptEnable")}
+          </Button>
+          <Button variant="ghost" onClick={handleDismiss}>
+            {t("pwa.pushPromptLater")}
+          </Button>
+        </div>
       </div>
     </div>
   );

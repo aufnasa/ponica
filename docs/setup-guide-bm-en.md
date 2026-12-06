@@ -201,7 +201,7 @@ reminders at 08:00. On iPhone, notifications only work for the PWA installed to 
 - [ ] Production URL opens with the BM sign-in screen
 - [ ] Owner account created; no public sign-up (members are added in **Tetapan → Akaun**)
 - [ ] One system + one batch created and visible on **Hari Ini**
-- [ ] Harvest date and next sow date shown on the deep-green Zero-Gap card
+- [ ] Harvest date and next sow date shown on the deep-navy Zero-Gap ink card
 - [ ] App installed on the phone and reminders enabled
 
 ### Troubleshooting

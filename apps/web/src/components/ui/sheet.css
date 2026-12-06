@@ -1,0 +1,298 @@
+/* ==========================================================================
+   Sheet chrome — Finora's `.sheet` visual contract adapted to Ponica.
+   --------------------------------------------------------------------------
+   Ponica keeps the native sheet behaviour (focus trap, Escape, backdrop press,
+   pointer drag-to-dismiss, keyboard inset, reduced motion) and splits the
+   overlay into a transparent `.sheet-backdrop` + a separate fading `.sheet-scrim`
+   sibling so dragging can never fade the panel itself.
+
+   Class contract (Finora receipts.css §1): `.sheet` > `.sheet-grab` chrome
+   equivalent `.sheet-grabber`, `.sheet-head` > `.sheet-head-text` +
+   `.sheet-title` / `.sheet-desc` / `.sheet-close`, the only scroller
+   `.sheet-body`, and the sticky `.sheet-foot`. Mobile is a bottom sheet,
+   >= 56rem a centred dialog. Tokens only.
+   ========================================================================== */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-top: var(--safe-top);
+  /* Lifts the sheet above the iOS software keyboard while it is open. */
+  padding-bottom: var(--sheet-kb, 0px);
+}
+
+/* Fading layer only: the panel is a sibling, never a child, of this element. */
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--scrim);
+  pointer-events: none;
+  animation: sheet-native-fade-in var(--dur) var(--ease-out) backwards;
+}
+
+.sheet {
+  --sheet-pad: var(--space-4);
+
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 100%;
+  max-height: min(
+    92dvh,
+    calc(100dvh - var(--safe-top) - var(--space-3) - var(--sheet-kb, 0px))
+  );
+  background: var(--surface);
+  color: var(--text);
+  border-radius: var(--r-2xl) var(--r-2xl) 0 0;
+  overflow: hidden;
+  outline: none;
+  will-change: transform;
+  animation: sheet-native-up 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+}
+
+.sheet:focus,
+.sheet:focus-visible {
+  outline: none;
+}
+
+.sheet:not(.is-dragging) {
+  transition: transform var(--dur) var(--ease-out);
+}
+
+.sheet.is-dragging {
+  transition: none;
+}
+
+/* Drag affordance: the only pointer-drag handle on phones. */
+.sheet-grabber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 100%;
+  padding-top: var(--space-2);
+  cursor: grab;
+  touch-action: none;
+}
+
+.sheet-grabber-bar {
+  width: 2.25rem;
+  height: 0.3125rem;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.sheet.is-dragging .sheet-grabber {
+  cursor: grabbing;
+}
+
+.sheet.is-dragging .sheet-grabber-bar {
+  background: var(--text-3);
+}
+
+/* Header: title + close. The body below is the only scroller. */
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  flex: 0 0 auto;
+  padding: var(--space-3) calc(var(--sheet-pad) + var(--safe-right)) var(--space-4)
+    calc(var(--sheet-pad) + var(--safe-left));
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sheet-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.sheet-title {
+  font-size: var(--text-h2);
+  font-weight: var(--weight-semibold);
+  letter-spacing: var(--tracking-title);
+  line-height: var(--leading-h2);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.sheet-desc {
+  max-width: 46ch;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.sheet-close {
+  flex-shrink: 0;
+  margin: -0.5rem -0.25rem 0 0;
+  color: var(--text-2);
+}
+
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: var(--space-4) calc(var(--sheet-pad) + var(--safe-right)) var(--space-6)
+    calc(var(--sheet-pad) + var(--safe-left));
+  touch-action: pan-y;
+}
+
+.sheet.has-footer .sheet-body {
+  padding-bottom: var(--space-5);
+}
+
+.sheet:not(.has-footer) .sheet-body {
+  padding-bottom: calc(var(--space-6) + var(--safe-bottom));
+}
+
+/* End-of-scroll clearance: bottom padding on a scroll container can be dropped
+   from the scroll extent in some engines, so the last child also carries a
+   margin the scroller must always honour. */
+.sheet-body > :last-child {
+  margin-bottom: var(--space-4);
+}
+
+/* Sticky footer: the primary action lives here, above the home indicator. */
+.sheet-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  padding: var(--space-3) calc(var(--sheet-pad) + var(--safe-right))
+    calc(var(--space-3) + var(--safe-bottom)) calc(var(--sheet-pad) + var(--safe-left));
+  border-top: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.sheet-foot .btn--primary {
+  flex: 1 1 8rem;
+}
+
+.sheet-foot .btn--secondary,
+.sheet-foot .btn--danger {
+  flex: 0 0 auto;
+}
+
+/* The sheet owns the document scroll while it is open: on Ponica the page
+   region (#main.page-wrap) is the real scroller, so lock it with :has() the
+   same way the drag/focus contract expects. */
+body:has(.sheet-backdrop) .page-wrap {
+  overflow: hidden;
+}
+
+@keyframes sheet-native-up {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes sheet-native-fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* ---------- Desktop: centred dialog (>= 56rem, same breakpoint as the shell) ---------- */
+
+@media (min-width: 56rem) {
+  .sheet-backdrop {
+    align-items: center;
+    padding: var(--space-8);
+  }
+
+  .sheet {
+    width: min(40rem, calc(100vw - 4rem));
+    max-height: min(85dvh, 52rem);
+    border-radius: var(--r-2xl);
+    animation: dialog-in var(--dur) var(--ease-out) backwards;
+  }
+
+  .sheet--lg {
+    width: min(48rem, calc(100vw - 4rem));
+  }
+
+  .sheet-grabber {
+    display: none;
+  }
+
+  .sheet-head {
+    padding-top: var(--space-5);
+  }
+
+  .sheet:not(.has-footer) .sheet-body {
+    padding-bottom: var(--space-6);
+  }
+
+  .sheet-foot {
+    padding-bottom: var(--space-3);
+  }
+
+  body:has(.sheet-backdrop) .page-wrap {
+    /* Desktop dialogs are short; the page behind still must not scroll. */
+    overflow: hidden;
+  }
+}
+
+/* Touch drag only on mobile and only with motion allowed; under reduced motion
+   the sheet is a plain cross-fade and never tracks the pointer. */
+@media (max-width: 55.99rem) and (prefers-reduced-motion: no-preference) {
+  .sheet-grabber,
+  .sheet-head {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .sheet-head {
+    cursor: grab;
+  }
+
+  .sheet.is-dragging .sheet-head {
+    cursor: grabbing;
+  }
+}
+
+/* Reduced motion: no slide, a 160 ms opacity cross-fade for the panel and the
+   scrim (the only sanctioned `!important` in the app). */
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-scrim {
+    animation: sheet-native-fade-in 160ms ease-out backwards !important;
+  }
+}

@@ -1,0 +1,249 @@
+/* ==========================================================================
+   UI kit — primitive styling that Finora's system.css does not define.
+   --------------------------------------------------------------------------
+   Everything here speaks the Finora visual language (tokens only: no raw
+   colour, no gradient, no pure-black shadow, no !important outside the
+   reduced-motion block, no literal radius >= 24px). Shared classes that
+   Finora already owns (.btn, .card, .row, .badge, .note, .empty, .progress,
+   .stat, .segmented, .switch, .field, .input, .select, .textarea, .icon-tile,
+   .sheet*) are never reset here; only the missing helpers live in this file.
+   Imported once via `cx.ts` so every primitive that imports `cx` has it.
+   ========================================================================== */
+
+/* ==========================================================================
+   Progress — Finora track + caption stack
+   ========================================================================== */
+
+/* `.progress` is the track itself; the optional caption sits under it. */
+.progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+/* ==========================================================================
+   Spinner — indeterminate ring (buttons, notes, loading panels)
+   ========================================================================== */
+
+.spinner {
+  display: inline-block;
+  width: 1.125rem;
+  height: 1.125rem;
+  flex-shrink: 0;
+  border: 1px solid color-mix(in oklch, currentColor 22%, transparent);
+  border-top-color: currentColor;
+  border-radius: var(--r-pill);
+  animation: spinner-rotate 700ms linear infinite;
+}
+
+.btn .spinner {
+  width: 1rem;
+  height: 1rem;
+}
+
+.spinner--lg {
+  width: 1.75rem;
+  height: 1.75rem;
+  border-width: 1px;
+}
+
+@keyframes spinner-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   Skeleton — quiet surface block while data resolves (kept as `.skeleton` /
+   `.skeleton-line`: the QA harness waits for those selectors to disappear)
+   ========================================================================== */
+
+.skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+}
+
+.skeleton-line {
+  display: block;
+  max-width: 100%;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  animation: skeleton-pulse 1600ms var(--ease-in-out) infinite;
+}
+
+@keyframes skeleton-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-line {
+    animation: none;
+  }
+}
+
+/* ==========================================================================
+   DateField — native date input + visible calendar affordance
+   (the browser picker glyph is hidden so only the shared icon shows)
+   ========================================================================== */
+
+.date-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.date-field .input {
+  padding-right: 2.75rem;
+}
+
+.date-field .input::-webkit-calendar-picker-indicator {
+  -webkit-appearance: none;
+  appearance: none;
+  opacity: 0;
+  width: 0;
+  height: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.date-field-icon {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.date-field-icon svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+/* ==========================================================================
+   Stepper — number field with 44 px minus/plus controls
+   ========================================================================== */
+
+.stepper {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  width: 100%;
+  padding: var(--space-1);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+
+.stepper-btn {
+  display: grid;
+  place-items: center;
+  width: var(--tap);
+  height: var(--tap);
+  border-radius: var(--r-sm);
+  color: var(--text-2);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.stepper-btn:active {
+  background: var(--surface-3);
+}
+
+.stepper-btn:disabled {
+  color: var(--text-3);
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.stepper-btn:disabled:active {
+  background: transparent;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .stepper-btn:not(:disabled):hover {
+    background: var(--surface-2);
+    color: var(--text);
+  }
+}
+
+.stepper-value {
+  padding-inline: var(--space-2);
+  color: var(--text);
+  font-size: var(--text-body);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   ErrorState — destructive notice card with retry (role="alert")
+   The root also carries the shared `.note--danger` anatomy; this block only
+   adds the compact card framing the retry action needs.
+   ========================================================================== */
+
+.error-state {
+  width: 100%;
+}
+
+.error-state .note-action {
+  margin-top: var(--space-3);
+}
+
+/* ==========================================================================
+   Mobile-native press feedback
+   --------------------------------------------------------------------------
+   Finora's shared classes only carry hover styling, and touch has no hover:
+   every interactive surface the kit renders gets a visible `:active` state on
+   pointer-down, and hover stays inside the fine-pointer media query.
+   ========================================================================== */
+
+.btn--loading {
+  cursor: progress;
+}
+
+.filter:active:not(.is-active) {
+  background: var(--surface-3);
+}
+
+.filter.is-active:active {
+  background: var(--ink-surface-2);
+}
+
+.segmented .segment:active {
+  background: var(--surface-3);
+}
+
+.segmented .segment.is-active:active {
+  background: var(--surface);
+}
+
+.text-link:active {
+  opacity: 0.82;
+}
+
+/* ==========================================================================
+   Reduced motion — every local motion collapses with the global base rule;
+   these blocks keep the kit's own animations out of the audit's animation set
+   ========================================================================== */

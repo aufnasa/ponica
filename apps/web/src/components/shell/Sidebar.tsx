@@ -4,7 +4,17 @@ import { useDashboard } from "@/lib/hooks";
 import { formatDate } from "@/lib/format";
 import { useLocale } from "@/lib/i18n";
 import { AppLink } from "../ui/TextLink";
-import { IconHome, IconPlant, IconPlus, IconSettings, IconSystems } from "../ui/icons";
+import {
+  IconCalendar,
+  IconChevronRight,
+  IconHome,
+  IconLock,
+  IconPlant,
+  IconPlus,
+  IconSettings,
+  IconSystems,
+} from "../ui/icons";
+import { BrandMark, BrandWordmark } from "./BrandMark";
 
 export interface SidebarProps {
   onQuickAdd(): void;
@@ -17,13 +27,18 @@ const NAV_ITEMS = [
   { to: "/tetapan", labelKey: "nav.tetapan", icon: IconSettings },
 ] as const;
 
-/** Desktop sidebar (≥ 56rem): brand, quick add CTA, primary nav, today summary, privacy. */
+/**
+ * Desktop navigation rail (≥ 56rem), following Finora's SiteNav:
+ * deep-navy surface, brand + one primary action, the primary destinations, the
+ * current day summary as an instrument card, and the self-hosted privacy line.
+ */
 export function Sidebar({ onQuickAdd }: SidebarProps) {
   const { t } = useTranslation();
   const locale = useLocale();
   const dashboard = useDashboard();
   const due = dashboard.data?.tasks.length ?? 0;
   const activeBatches = dashboard.data?.batches.filter((batch) => batch.status === "active") ?? [];
+  const batchesTotal = dashboard.data?.batches.length ?? 0;
   const nextHarvestAt = activeBatches.reduce<number | null>(
     (earliest, batch) => (earliest === null || batch.expectedHarvestAt < earliest ? batch.expectedHarvestAt : earliest),
     null,
@@ -33,47 +48,71 @@ export function Sidebar({ onQuickAdd }: SidebarProps) {
 
   return (
     <aside className="site-nav" aria-label={t("nav.mainLabel")} data-testid="site-nav">
-      <AppLink to="/" className="brand" aria-label={t("app.name")}>
-        <img className="brand-tile" src="/icons/brand-tile.svg" width={34} height={34} alt="" />
-        <span className="brand-wordmark">ponica</span>
+      <AppLink to="/" className="site-brand" aria-label={t("app.name")}>
+        <BrandMark />
+        <span className="brand-text">
+          <BrandWordmark className="brand-name" />
+          <span className="brand-sub">{t("nav.brandSub")}</span>
+        </span>
       </AppLink>
 
-      <button type="button" className="nav-cta" onClick={onQuickAdd}>
+      <button type="button" className="btn btn--primary site-nav-cta" onClick={onQuickAdd}>
         <IconPlus size={18} />
         {t("nav.rekod")}
       </button>
 
-      <nav aria-label={t("nav.mainLabel")}>
-        <div className="nav-list">
-          {NAV_ITEMS.map((item) => (
+      <nav className="site-nav-list" aria-label={t("nav.mainLabel")}>
+        {NAV_ITEMS.map((item) => {
+          const active = isActive(item.to);
+          return (
             <AppLink
               key={item.to}
               to={item.to}
-              className="nav-link"
-              aria-current={isActive(item.to) ? "page" : undefined}
+              className={`site-nav-item${active ? " is-active" : ""}`}
+              aria-current={active ? "page" : undefined}
             >
-              <item.icon size={20} />
+              <span className="site-nav-icon" aria-hidden="true">
+                <item.icon />
+              </span>
               {t(item.labelKey)}
+              <IconChevronRight className="site-nav-chevron" aria-hidden="true" />
             </AppLink>
-          ))}
-        </div>
+          );
+        })}
       </nav>
 
-      <div className="nav-summary">
-        <p className="nav-summary-title">{t("nav.hariIni")}</p>
-        <p>
-          {due > 0
-            ? t("status.needsAction") + " · " + String(due)
-            : t("empty.tasksTitle")}
-        </p>
-        {nextHarvestAt !== null ? (
-          <p>
-            {t("timeline.harvest")} · <strong>{formatDate(nextHarvestAt, locale)}</strong>
-          </p>
-        ) : null}
-      </div>
+      <div className="site-nav-foot">
+        <div className="site-year" role="status">
+          <span className="site-year-head">
+            {t("nav.hariIni")}
+            <IconCalendar aria-hidden="true" />
+          </span>
+          <span className="site-year-value">
+            {due > 0 ? `${t("status.needsAction")} · ${due}` : t("empty.tasksTitle")}
+          </span>
+          <span className="progress" aria-hidden="true">
+            <span
+              className="progress-fill"
+              style={{ width: `${batchesTotal > 0 ? Math.round((activeBatches.length / batchesTotal) * 100) : 0}%` }}
+            />
+          </span>
+          <span className="site-year-foot">
+            <span>
+              {t("status.active")} · {activeBatches.length}
+            </span>
+            <span>
+              {nextHarvestAt !== null
+                ? `${t("timeline.harvest")} · ${formatDate(nextHarvestAt, locale)}`
+                : t("timeline.harvest") + " —"}
+            </span>
+          </span>
+        </div>
 
-      <p className="nav-privacy">{t("app.privacy")}</p>
+        <p className="site-nav-privacy">
+          <IconLock aria-hidden="true" />
+          <span>{t("app.privacy")}</span>
+        </p>
+      </div>
     </aside>
   );
 }

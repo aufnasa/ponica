@@ -43,20 +43,21 @@ function resolvePreference(preference: ThemePreference): ResolvedTheme {
   return systemTheme();
 }
 
-/** Resolved top-bar colour, read from the live token (`--canvas`) — no literals. */
-function themeColorFor(): string | null {
-  if (typeof window === "undefined") return null;
-  const canvas = window
-    .getComputedStyle(document.documentElement)
-    .getPropertyValue("--canvas")
-    .trim();
-  return canvas.length > 0 ? canvas : null;
-}
+/**
+ * Resolved canvas colour per theme, as the exact sRGB values from tokens.css.
+ * `theme-color` must be a simple colour the OS chrome can apply (hex), so the
+ * meta never takes the authored OKLCH dark canvas string ("lab(...)") straight
+ * from the custom property. Keep in step with tokens.css --canvas.
+ */
+const THEME_COLORS: Record<ResolvedTheme, string> = {
+  light: "#f4f6f8",
+  dark: "#0a0a0a",
+};
 
-function syncThemeColorMeta(): void {
-  const color = themeColorFor();
-  if (!color) return;
-  // Both media-scoped tags are synced so an explicit Light/Dark override matches.
+function syncThemeColorMeta(resolved: ResolvedTheme): void {
+  // Both media-scoped tags are synced so an explicit Light/Dark override matches
+  // the rendered canvas and the installed-PWA status bar.
+  const color = THEME_COLORS[resolved];
   for (const meta of document.querySelectorAll('meta[name="theme-color"]')) {
     meta.setAttribute("content", color);
   }
@@ -72,7 +73,7 @@ function applyResolvedTheme(resolved: ResolvedTheme): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = resolved;
-  syncThemeColorMeta();
+  syncThemeColorMeta(resolved);
   syncStatusBarMeta(resolved);
 }
 

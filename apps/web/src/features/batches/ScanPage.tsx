@@ -13,7 +13,17 @@ import {
   useBatch,
   useBatchId,
 } from "./shell";
-import { Button, Card, CardBody, ErrorState, Note, PageHead, Section, Skeleton, Spinner } from "./ui";
+import {
+  Button,
+  Card,
+  CardBody,
+  ErrorState,
+  Note,
+  PageHead,
+  Section,
+  Skeleton,
+  Spinner,
+} from "./ui";
 import { ScanResultCard } from "./ScanResultCard";
 import { useLocale } from "./labels";
 import { CameraIcon, ImageIcon, RefreshIcon } from "./icons";
@@ -72,14 +82,14 @@ function useOnline(): boolean {
 }
 
 /**
- * Imbas AI (§8.5): capture or pick a photo → compressed ≤1024 px preview → analysing with
- * cancel → non-destructive result card → log already saved by the mutation. The stage diff
- * chip is the only write, and it is explicit.
+ * Imbas AI (§8.5): Finora scanner composition — an ink camera stage (full-bleed, thumb-zone
+ * capture in a safe-area-aware sticky action bar) → compressed preview → analysing with
+ * cancel → non-destructive result card. The stage photo is not clickable; the result photo
+ * opens the opaque in-app lightbox. The stage diff chip is the only write, and it is explicit.
  */
 export default function ScanPage() {
   const batchId = useBatchId();
   const { t } = useTranslation("scan");
-  const { t: tc } = useTranslation("common");
   const locale = useLocale();
   const online = useOnline();
 
@@ -230,6 +240,15 @@ export default function ScanPage() {
     );
   }
 
+  const stageTag =
+    phase === "preview"
+      ? t("preview.title")
+      : phase === "analysing"
+        ? t("analysing.label")
+        : phase === "error"
+          ? t("error.title")
+          : null;
+
   return (
     <div className="page page-scan" data-testid="page-scan">
       <PageHead title={t("title")} sub={cropName(batch.crop, locale)} backTo={`/batch/${batchId}`} />
@@ -240,31 +259,66 @@ export default function ScanPage() {
         </Note>
       ) : null}
 
-      {phase === "idle" ? (
-        <Section title={t("capture.title")}>
-          <Card>
-            <CardBody>
-            <div className="wb-scan-capture">
-              <p className="wb-scan-lead">{t("capture.description")}</p>
-              <div className="wb-scan-actions">
-                <Button
-                  variant="primary"
-                  icon={<CameraIcon />}
-                  disabled={preparing}
-                  onClick={() => cameraInputRef.current?.click()}
-                >
-                  {t("capture.camera")}
-                </Button>
-                <Button
-                  variant="secondary"
-                  icon={<ImageIcon />}
-                  disabled={preparing}
-                  onClick={() => galleryInputRef.current?.click()}
-                >
-                  {t("capture.upload")}
-                </Button>
+      {phase !== "result" ? (
+        <section className="wb-scan-stage" aria-label={t("capture.title")}>
+          {stageTag !== null ? <span className="wb-scan-stage-tag">{stageTag}</span> : null}
+
+          {phase === "idle" ? (
+            <div className="wb-scan-viewfinder">
+              <span className="wb-scan-viewfinder-icon" aria-hidden="true">
+                <CameraIcon size={32} />
+              </span>
+              <p className="wb-scan-viewfinder-title">{t("capture.title")}</p>
+              <p className="wb-scan-viewfinder-text">{t("capture.description")}</p>
+            </div>
+          ) : null}
+
+          {phase === "preview" && photo !== null ? (
+            <img
+              className="wb-scan-stage-photo"
+              src={photo.previewUrl}
+              alt={t("preview.photoAlt")}
+            />
+          ) : null}
+
+          {phase === "analysing" ? (
+            <div className="wb-scan-analysing" data-testid="scan-analyzing">
+              {photo !== null ? (
+                <>
+                  <img
+                    className="wb-scan-stage-photo wb-scan-stage-photo--dim"
+                    src={photo.previewUrl}
+                    alt={t("preview.photoAlt")}
+                  />
+                  <span className="wb-scan-stage-scrim" aria-hidden="true" />
+                </>
+              ) : null}
+              <div className="wb-scan-analysing-card">
+                <Spinner label={t("analysing.label")} />
+                <p className="wb-scan-analysing-title">{t("analysing.label")}</p>
+                <p className="wb-scan-analysing-hint">{t("analysing.hint")}</p>
+                <span className="wb-scan-progress" aria-hidden="true">
+                  <span />
+                </span>
               </div>
-              <p className="wb-scan-hint">{t("capture.hint")}</p>
+            </div>
+          ) : null}
+
+          {phase === "error" && photo !== null ? (
+            <img
+              className="wb-scan-stage-photo wb-scan-stage-photo--dim"
+              src={photo.previewUrl}
+              alt={t("preview.photoAlt")}
+            />
+          ) : null}
+        </section>
+      ) : null}
+
+      {phase === "idle" ? (
+        <Card className="wb-scan-hints">
+          <CardBody>
+            <div className="wb-scan-hint-stack">
+              <p className="wb-scan-lead">{t("capture.hint")}</p>
               <p className="wb-scan-file-hint">{t("capture.fileHint")}</p>
               {preparing ? (
                 <div className="wb-scan-preparing">
@@ -274,80 +328,20 @@ export default function ScanPage() {
               ) : null}
               {captureError !== null ? <Note tone="warn">{captureError}</Note> : null}
             </div>
-            <input
-              ref={cameraInputRef}
-              className="wb-scan-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              capture="environment"
-              tabIndex={-1}
-              aria-label={t("capture.inputLabel")}
-              data-testid="scan-input"
-              onChange={handleFile}
-            />
-            <input
-              ref={galleryInputRef}
-              className="wb-scan-file"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              tabIndex={-1}
-              aria-label={t("capture.upload")}
-              onChange={handleFile}
-            />
           </CardBody>
-          </Card>
-        </Section>
+        </Card>
       ) : null}
 
       {phase === "preview" && photo !== null ? (
-        <Section title={t("preview.title")}>
-          <Card>
-            <CardBody>
-            <div className="wb-scan-preview">
-              <img className="wb-scan-preview-img" src={photo.previewUrl} alt={t("preview.photoAlt")} />
-              <p className="wb-scan-preview-meta">
-                <span className="wb-scan-dimensions">
-                  {t("preview.dimensions", { width: photo.width, height: photo.height })}
-                </span>
-                <span className="wb-scan-hint">{t("preview.ready")}</span>
-              </p>
-              <p className="wb-scan-hint">{t("preview.note")}</p>
-              <div className="wb-scan-actions">
-                <Button variant="secondary" onClick={changePhoto}>
-                  {t("preview.change")}
-                </Button>
-                <Button variant="primary" icon={<CameraIcon />} disabled={!online} onClick={analyse}>
-                  {t("preview.analyse")}
-                </Button>
-              </div>
+        <Card className="wb-scan-hints">
+          <CardBody>
+            <div className="wb-scan-hint-stack">
+              <p className="wb-scan-dimensions">{t("preview.dimensions", { width: photo.width, height: photo.height })}</p>
+              <p className="wb-scan-hint">{t("preview.ready")}</p>
+              <Note tone="info">{t("preview.note")}</Note>
             </div>
           </CardBody>
-          </Card>
-        </Section>
-      ) : null}
-
-      {phase === "analysing" ? (
-        <div className="wb-scan-analysing" data-testid="scan-analyzing">
-          <Card>
-            <CardBody>
-            <div className="wb-scan-analysing-body">
-              <Spinner label={t("analysing.label")} />
-              <p className="wb-scan-analysing-title">{t("analysing.label")}</p>
-              <p className="wb-scan-hint">{t("analysing.hint")}</p>
-              {photo !== null ? (
-                <img
-                  className="wb-scan-analysing-thumb"
-                  src={photo.previewUrl}
-                  alt={t("preview.photoAlt")}
-                />
-              ) : null}
-              <Button variant="secondary" onClick={cancelScan}>
-                {t("analysing.cancel")}
-              </Button>
-            </div>
-          </CardBody>
-          </Card>
-        </div>
+        </Card>
       ) : null}
 
       {phase === "result" && scanResponse !== null ? (
@@ -363,51 +357,122 @@ export default function ScanPage() {
               stageUpdated={stageUpdated}
             />
           </Section>
-          <div className="wb-scan-result-actions">
-            <Button variant="secondary" onClick={changePhoto}>
-              {t("result.scanAnother")}
-            </Button>
-            <Button variant="primary" onClick={() => navigateTo(`/batch/${batchId}`)} data-testid="scan-save">
-              {t("result.done")}
-            </Button>
-          </div>
         </>
       ) : null}
 
       {phase === "error" && kind !== null ? (
-        <Section title={t("error.title")}>
-          <Card>
-            <CardBody>
-            <div className="wb-scan-failure">
+        <Card className="wb-scan-failure">
+          <CardBody>
+            <div className="wb-scan-hint-stack">
               <FailureNote kind={kind} retryAfterSeconds={retryAfterSeconds} />
-              {photo !== null ? (
-                <img className="wb-scan-failure-thumb" src={photo.previewUrl} alt={t("preview.photoAlt")} />
-              ) : null}
-              <div className="wb-scan-actions">
-                {kind === "limit" ? (
-                  <Button variant="primary" onClick={() => navigateTo(`/batch/${batchId}`)}>
-                    {t("error.backToBatch")}
-                  </Button>
-                ) : retryable ? (
-                  <Button
-                    variant="primary"
-                    icon={<RefreshIcon />}
-                    disabled={!online}
-                    onClick={analyse}
-                    data-testid="scan-retry"
-                  >
-                    {t("error.retry")}
-                  </Button>
-                ) : null}
-                <Button variant="secondary" onClick={changePhoto}>
-                  {t("preview.change")}
-                </Button>
-              </div>
             </div>
           </CardBody>
-          </Card>
-        </Section>
+        </Card>
       ) : null}
+
+      {phase === "idle" ? (
+        <div className="wb-scan-foot sticky-foot">
+          <Button
+            variant="secondary"
+            block
+            icon={<ImageIcon />}
+            disabled={preparing}
+            onClick={() => galleryInputRef.current?.click()}
+          >
+            {t("capture.upload")}
+          </Button>
+          <Button
+            variant="primary"
+            block
+            icon={<CameraIcon />}
+            disabled={preparing}
+            onClick={() => cameraInputRef.current?.click()}
+            data-testid="scan-camera"
+          >
+            {t("capture.camera")}
+          </Button>
+        </div>
+      ) : null}
+
+      {phase === "preview" ? (
+        <div className="wb-scan-foot sticky-foot">
+          <Button variant="secondary" block onClick={changePhoto}>
+            {t("preview.change")}
+          </Button>
+          <Button variant="primary" block icon={<CameraIcon />} disabled={!online} onClick={analyse}>
+            {t("preview.analyse")}
+          </Button>
+        </div>
+      ) : null}
+
+      {phase === "analysing" ? (
+        <div className="wb-scan-foot sticky-foot">
+          <Button variant="secondary" block onClick={cancelScan}>
+            {t("analysing.cancel")}
+          </Button>
+        </div>
+      ) : null}
+
+      {phase === "result" ? (
+        <div className="wb-scan-foot sticky-foot">
+          <Button variant="secondary" block onClick={changePhoto}>
+            {t("result.scanAnother")}
+          </Button>
+          <Button
+            variant="primary"
+            block
+            onClick={() => navigateTo(`/batch/${batchId}`)}
+            data-testid="scan-save"
+          >
+            {t("result.done")}
+          </Button>
+        </div>
+      ) : null}
+
+      {phase === "error" ? (
+        <div className="wb-scan-foot sticky-foot">
+          <Button variant="secondary" block onClick={changePhoto}>
+            {t("preview.change")}
+          </Button>
+          {kind === "limit" ? (
+            <Button variant="primary" block onClick={() => navigateTo(`/batch/${batchId}`)}>
+              {t("error.backToBatch")}
+            </Button>
+          ) : retryable ? (
+            <Button
+              variant="primary"
+              block
+              icon={<RefreshIcon />}
+              disabled={!online}
+              onClick={analyse}
+              data-testid="scan-retry"
+            >
+              {t("error.retry")}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <input
+        ref={cameraInputRef}
+        className="wb-scan-file"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        capture="environment"
+        tabIndex={-1}
+        aria-label={t("capture.inputLabel")}
+        data-testid="scan-input"
+        onChange={handleFile}
+      />
+      <input
+        ref={galleryInputRef}
+        className="wb-scan-file"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        tabIndex={-1}
+        aria-label={t("capture.upload")}
+        onChange={handleFile}
+      />
     </div>
   );
 }

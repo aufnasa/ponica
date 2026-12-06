@@ -12,9 +12,10 @@ export interface FieldProps {
 }
 
 /**
- * Label + hint + error wrapper. Exposes stable ids (`${htmlFor}-hint`,
- * `${htmlFor}-error`) and wires `aria-describedby` / `aria-invalid` onto its single
- * child control unless the caller already set them explicitly.
+ * Finora field frame: `.field > .field-label` + the single control +
+ * `.field-hint` / `.field-error`, with stable `${htmlFor}-hint` / `${htmlFor}-error`
+ * ids. `aria-describedby` / `aria-invalid` are injected onto the single child
+ * control unless the caller already set them explicitly.
  */
 export function Field({ label, htmlFor, hint, error, children, className, ...rest }: FieldProps) {
   const hintId = `${htmlFor}-hint`;

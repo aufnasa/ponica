@@ -35,7 +35,6 @@
     "title": "Crops",
     "meta": "{{presets}} presets · {{custom}} custom",
     "create": "Add crop",
-    "editHint": "Tap a custom crop to edit or delete it.",
     "error": "Crops could not be loaded.",
     "empty": {
       "title": "No custom crops",

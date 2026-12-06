@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { HydroMethod } from "@ponica/shared";
+import "./product.css";
 
 export interface MethodIconProps {
   method: HydroMethod;
@@ -37,7 +38,7 @@ const PATHS: Record<HydroMethod, ReactNode> = {
   ),
 };
 
-/** 16 px line icon per hydroponic method (still water, bubbles, channel, wick). */
+/** 16 px identity glyph per hydroponic method (still water, bubbles, channel, wick). */
 export function MethodIcon({ method, size = 16 }: MethodIconProps) {
   return (
     <svg
@@ -46,7 +47,7 @@ export function MethodIcon({ method, size = 16 }: MethodIconProps) {
       height={size}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={1.8}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden="true"

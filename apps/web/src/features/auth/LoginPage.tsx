@@ -4,8 +4,9 @@
  * Ponica has no public registration after the first account. The screen therefore has two
  * shapes: first run (no users) registers the owner, and afterwards one calm card walks the
  * visitor through identify → password, or identify → create-password for an owner-provisioned
- * account. Visual language follows the Finora/Fiskal auth card; icons come from the shared
- * Tabler adapter (`@/components/ui/icons`).
+ * account. The card is Finora's auth composition one-to-one (`.auth-screen` > `.auth-card.card`
+ * > `.card-body.auth-body`, warm brand row, calm form density, shield privacy footnote); the
+ * three-step flow and every contract below stay Ponica's.
  */
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
@@ -13,16 +14,16 @@ import { useTranslation } from "react-i18next";
 import type { ApiErrorCode, Locale } from "@ponica/shared";
 import { identifySchema, setPasswordSchema, signInSchema, signUpSchema } from "@ponica/shared";
 import { ApiError } from "@/lib/api";
-import { Button, Field, IconButton, Input, Note, Segmented, Skeleton } from "@/components/ui";
+import { Segmented } from "@/components/ui";
+import { BrandMark, BrandWordmark } from "@/components/shell/BrandMark";
 import {
+  IconAlertTriangle,
   IconArrowLeft,
   IconArrowRight,
   IconCalendar,
   IconEye,
   IconEyeOff,
   IconInfo,
-  IconLock,
-  IconMail,
   IconShieldCheck,
   IconSystems,
   IconUserPlus,
@@ -335,109 +336,112 @@ export default function LoginPage() {
 
   return (
     <div className="auth-screen page-masuk" data-testid="page-masuk">
-      <section className="auth-card" aria-labelledby="auth-title">
-        <header className="auth-head">
-          <div className="auth-brand-row">
-            <span className="auth-brand">
-              <img
-                className="auth-brand-tile"
-                src="/icons/brand-tile.svg"
-                width={36}
-                height={36}
-                alt=""
-              />
-              <span className="auth-brand-word">ponica</span>
-            </span>
-            <div className="auth-lang">
-              <Segmented<Locale>
-                name="masuk-language"
-                label={t("language.label")}
-                value={locale}
-                options={[
-                  { value: "ms", label: t("language.msShort") },
-                  { value: "en", label: t("language.enShort") },
-                ]}
-                onChange={(next) => setLocale(next, { syncServer: false })}
-                data-testid="masuk-language"
-              />
+      {/*
+        `section`, not `main`: the shell already renders `<main id="main">` around this route,
+        and a document must only have one main landmark. The Finora class contract is unchanged.
+      */}
+      <section className="auth-card card" aria-labelledby="auth-title">
+        <div className="card-body auth-body">
+          <header className="auth-head">
+            <div className="auth-brand-row">
+              <span className="auth-brand">
+                <BrandMark />
+                <BrandWordmark className="auth-brand-word" />
+              </span>
+              <div className="auth-lang">
+                <Segmented<Locale>
+                  name="masuk-language"
+                  label={t("language.label")}
+                  value={locale}
+                  options={[
+                    { value: "ms", label: t("language.msShort") },
+                    { value: "en", label: t("language.enShort") },
+                  ]}
+                  onChange={(next) => setLocale(next, { syncServer: false })}
+                  data-testid="masuk-language"
+                />
+              </div>
             </div>
-          </div>
 
-          <h1 className="auth-title" id="auth-title">
-            {title}
-          </h1>
-          <p className="auth-sub">{subtitle}</p>
-        </header>
+            <h1 className="page-title auth-title" id="auth-title">
+              {title}
+            </h1>
+            <p className="page-sub">{subtitle}</p>
+          </header>
 
-        {firstRun ? (
-          <ul className="auth-steps" aria-label={t("firstRun.title")}>
-            <li>
-              <span className="auth-step-icon auth-step-icon--leaf" aria-hidden="true">
-                <IconUserPlus size={16} />
-              </span>
-              <span>{t("firstRun.steps.account")}</span>
-            </li>
-            <li>
-              <span className="auth-step-icon auth-step-icon--water" aria-hidden="true">
-                <IconSystems size={16} />
-              </span>
-              <span>{t("firstRun.steps.system")}</span>
-            </li>
-            <li>
-              <span className="auth-step-icon auth-step-icon--sun" aria-hidden="true">
-                <IconCalendar size={16} />
-              </span>
-              <span>{t("firstRun.steps.succession")}</span>
-            </li>
-          </ul>
-        ) : null}
+          {firstRun ? (
+            <ul className="auth-steps" aria-label={t("firstRun.title")}>
+              <li>
+                <span className="icon-tile icon-tile--sm tone-jade" aria-hidden="true">
+                  <IconUserPlus size={16} />
+                </span>
+                <span>{t("firstRun.steps.account")}</span>
+              </li>
+              <li>
+                <span className="icon-tile icon-tile--sm tone-blue" aria-hidden="true">
+                  <IconSystems size={16} />
+                </span>
+                <span>{t("firstRun.steps.system")}</span>
+              </li>
+              <li>
+                <span className="icon-tile icon-tile--sm tone-amber" aria-hidden="true">
+                  <IconCalendar size={16} />
+                </span>
+                <span>{t("firstRun.steps.succession")}</span>
+              </li>
+            </ul>
+          ) : null}
 
-        {inviteFlow && identity ? (
-          <div
-            className="auth-identity"
-            role="group"
-            aria-label={t("identity.label")}
-            data-testid="auth-identity"
-          >
-            <span className="auth-identity-main">
-              <span className="auth-identity-icon" aria-hidden="true">
-                <IconMail size={16} />
-              </span>
-              <span className="auth-identity-email">{identity.email}</span>
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="auth-change-email"
-              icon={<IconArrowLeft size={16} />}
-              onClick={backToEmail}
-              data-testid="auth-back"
+          {inviteFlow && identity ? (
+            <div
+              className="auth-identity"
+              role="group"
+              aria-label={t("identity.label")}
+              data-testid="auth-identity"
             >
-              {t("identity.changeEmail")}
-            </Button>
-          </div>
-        ) : null}
+              <div className="auth-identity-main">
+                <span className="auth-identity-label">{t("identity.label")}</span>
+                <span className="auth-identity-email">{identity.email}</span>
+              </div>
+              <button
+                type="button"
+                className="text-link auth-switch"
+                onClick={backToEmail}
+                disabled={pending}
+                data-testid="auth-back"
+              >
+                <IconArrowLeft aria-hidden="true" />
+                {t("identity.changeEmail")}
+              </button>
+            </div>
+          ) : null}
 
-        {hasUsers === undefined ? (
-          <div className="auth-loading">
-            <Skeleton lines={3} height="2.75rem" />
-          </div>
-        ) : (
-          <form className="auth-form" onSubmit={handleSubmit} noValidate aria-busy={pending}>
-            {serverError ? <Note tone="danger">{serverError}</Note> : null}
+          {serverError ? (
+            <div className="note note--danger auth-notice" role="alert">
+              <IconAlertTriangle className="note-icon" aria-hidden="true" />
+              <p className="note-text">{serverError}</p>
+            </div>
+          ) : null}
 
-            {firstRun || step === "email" ? (
-              <Field label={t("fields.email")} htmlFor="auth-email" error={fieldErrors.email}>
-                <div className="auth-control">
-                  <span className="auth-control-icon" aria-hidden="true">
-                    <IconMail size={18} />
-                  </span>
-                  <Input
+          {hasUsers === undefined ? (
+            <div className="auth-splash-skeleton" aria-hidden="true">
+              <span className="auth-splash-line auth-splash-line--title" />
+              <span className="auth-splash-line" />
+              <span className="auth-splash-line auth-splash-line--short" />
+            </div>
+          ) : (
+            <form className="auth-fields" onSubmit={handleSubmit} noValidate aria-busy={pending}>
+              {firstRun || step === "email" ? (
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-email">
+                    {t("fields.email")}
+                  </label>
+                  <input
                     id="auth-email"
                     data-testid="auth-email"
-                    className="auth-input"
+                    className="input"
                     type="email"
+                    name="email"
                     inputMode="email"
                     autoComplete="username"
                     enterKeyHint={firstRun ? "next" : "go"}
@@ -454,125 +458,162 @@ export default function LoginPage() {
                     disabled={pending}
                     required
                   />
+                  {fieldErrors.email ? (
+                    <p className="field-error" id="auth-email-error" role="alert">
+                      <IconAlertTriangle aria-hidden="true" />
+                      {fieldErrors.email}
+                    </p>
+                  ) : null}
                 </div>
-              </Field>
-            ) : null}
+              ) : null}
 
-            {firstRun || step === "password" || step === "setup" ? (
-              <Field
-                label={t("fields.password")}
-                htmlFor="auth-password"
-                hint={passwordHint}
-                error={fieldErrors.password}
-              >
-                <div className="auth-control">
-                  <span className="auth-control-icon" aria-hidden="true">
-                    <IconLock size={18} />
-                  </span>
-                  <Input
-                    id="auth-password"
-                    data-testid="auth-password"
-                    className="auth-input"
-                    type={showPassword ? "text" : "password"}
-                    autoComplete={inviteFlow && step === "password" ? "current-password" : "new-password"}
-                    enterKeyHint={firstRun || step === "setup" ? "next" : "go"}
-                    value={password}
-                    aria-invalid={fieldErrors.password ? true : undefined}
-                    aria-describedby={
-                      [
-                        passwordHint ? "auth-password-hint" : null,
-                        fieldErrors.password ? "auth-password-error" : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" ") || undefined
-                    }
-                    onChange={(event) => {
-                      setPassword(event.target.value);
-                      clearFieldError("password");
-                      if (firstRun || step === "setup") clearFieldError("confirmPassword");
-                    }}
-                    disabled={pending}
-                    required
-                  />
-                  <IconButton
-                    label={showPassword ? t("a11y.hidePassword") : t("a11y.showPassword")}
-                    className="auth-reveal"
-                    icon={showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-                    onClick={() => setShowPassword((previous) => !previous)}
-                    data-testid="auth-reveal-password"
-                  />
+              {firstRun || step === "password" || step === "setup" ? (
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-password">
+                    {t("fields.password")}
+                  </label>
+                  <div className="auth-password">
+                    <input
+                      id="auth-password"
+                      data-testid="auth-password"
+                      className="input"
+                      type={showPassword ? "text" : "password"}
+                      name="password"
+                      autoComplete={
+                        inviteFlow && step === "password" ? "current-password" : "new-password"
+                      }
+                      enterKeyHint={firstRun || step === "setup" ? "next" : "go"}
+                      value={password}
+                      aria-invalid={fieldErrors.password ? true : undefined}
+                      aria-describedby={
+                        [
+                          passwordHint ? "auth-password-hint" : null,
+                          fieldErrors.password ? "auth-password-error" : null,
+                        ]
+                          .filter(Boolean)
+                          .join(" ") || undefined
+                      }
+                      onChange={(event) => {
+                        setPassword(event.target.value);
+                        clearFieldError("password");
+                        if (firstRun || step === "setup") clearFieldError("confirmPassword");
+                      }}
+                      disabled={pending}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="icon-btn auth-reveal"
+                      aria-label={
+                        showPassword ? t("a11y.hidePassword") : t("a11y.showPassword")
+                      }
+                      aria-pressed={showPassword}
+                      onClick={() => setShowPassword((previous) => !previous)}
+                      disabled={pending}
+                      data-testid="auth-reveal-password"
+                    >
+                      {showPassword ? (
+                        <IconEyeOff aria-hidden="true" />
+                      ) : (
+                        <IconEye aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {passwordHint ? (
+                    <p className="field-hint" id="auth-password-hint">
+                      {passwordHint}
+                    </p>
+                  ) : null}
+                  {fieldErrors.password ? (
+                    <p className="field-error" id="auth-password-error" role="alert">
+                      <IconAlertTriangle aria-hidden="true" />
+                      {fieldErrors.password}
+                    </p>
+                  ) : null}
                 </div>
-              </Field>
-            ) : null}
+              ) : null}
 
-            {firstRun || step === "setup" ? (
-              <Field
-                label={t("fields.confirmPassword")}
-                htmlFor="auth-confirm-password"
-                error={fieldErrors.confirmPassword}
-              >
-                <div className="auth-control">
-                  <span className="auth-control-icon" aria-hidden="true">
-                    <IconLock size={18} />
-                  </span>
-                  <Input
-                    id="auth-confirm-password"
-                    data-testid="auth-confirm-password"
-                    className="auth-input"
-                    type={showConfirmPassword ? "text" : "password"}
-                    autoComplete="new-password"
-                    enterKeyHint="go"
-                    value={confirmPassword}
-                    aria-invalid={fieldErrors.confirmPassword ? true : undefined}
-                    aria-describedby={
-                      fieldErrors.confirmPassword ? "auth-confirm-password-error" : undefined
-                    }
-                    onChange={(event) => {
-                      setConfirmPassword(event.target.value);
-                      clearFieldError("confirmPassword");
-                    }}
-                    disabled={pending}
-                    required
-                  />
-                  <IconButton
-                    label={showConfirmPassword ? t("a11y.hidePassword") : t("a11y.showPassword")}
-                    className="auth-reveal"
-                    icon={showConfirmPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
-                    onClick={() => setShowConfirmPassword((previous) => !previous)}
-                    data-testid="auth-reveal-confirm"
-                  />
+              {firstRun || step === "setup" ? (
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-confirm-password">
+                    {t("fields.confirmPassword")}
+                  </label>
+                  <div className="auth-password">
+                    <input
+                      id="auth-confirm-password"
+                      data-testid="auth-confirm-password"
+                      className="input"
+                      type={showConfirmPassword ? "text" : "password"}
+                      name="confirm-password"
+                      autoComplete="new-password"
+                      enterKeyHint="done"
+                      value={confirmPassword}
+                      aria-invalid={fieldErrors.confirmPassword ? true : undefined}
+                      aria-describedby={
+                        fieldErrors.confirmPassword ? "auth-confirm-password-error" : undefined
+                      }
+                      onChange={(event) => {
+                        setConfirmPassword(event.target.value);
+                        clearFieldError("confirmPassword");
+                      }}
+                      disabled={pending}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="icon-btn auth-reveal"
+                      aria-label={
+                        showConfirmPassword
+                          ? t("a11y.hidePassword")
+                          : t("a11y.showPassword")
+                      }
+                      aria-pressed={showConfirmPassword}
+                      onClick={() => setShowConfirmPassword((previous) => !previous)}
+                      disabled={pending}
+                      data-testid="auth-reveal-confirm"
+                    >
+                      {showConfirmPassword ? (
+                        <IconEyeOff aria-hidden="true" />
+                      ) : (
+                        <IconEye aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                  {fieldErrors.confirmPassword ? (
+                    <p className="field-error" id="auth-confirm-password-error" role="alert">
+                      <IconAlertTriangle aria-hidden="true" />
+                      {fieldErrors.confirmPassword}
+                    </p>
+                  ) : null}
                 </div>
-              </Field>
-            ) : null}
+              ) : null}
 
-            <Button
-              type="submit"
-              className="auth-submit"
-              variant="primary"
-              size="lg"
-              block
-              loading={pending}
-              icon={submitIcon}
-              data-testid="auth-submit"
-            >
-              {pending ? submitPendingLabel : submitLabel}
-            </Button>
-          </form>
-        )}
+              <div className="auth-actions">
+                <button
+                  type="submit"
+                  className="btn btn--primary btn--lg btn--block"
+                  disabled={pending}
+                  aria-busy={pending || undefined}
+                  data-testid="auth-submit"
+                >
+                  {pending ? <span className="auth-spin" aria-hidden="true" /> : submitIcon}
+                  {pending ? submitPendingLabel : submitLabel}
+                </button>
+                <p className="auth-privacy">
+                  <IconShieldCheck aria-hidden="true" />
+                  {t("firstRun.selfHostedBody")}
+                </p>
+              </div>
+            </form>
+          )}
 
-        {inviteFlow && step === "email" ? (
-          <p className="auth-inline-note">
-            <IconInfo size={16} aria-hidden="true" />
-            <span>{t("identity.hint")}</span>
-          </p>
-        ) : null}
-
-        <footer className="auth-foot">
-          <p className="auth-privacy">
-            <IconShieldCheck size={16} aria-hidden="true" />
-            <span>{t("firstRun.selfHostedBody")}</span>
-          </p>
-        </footer>
+          {inviteFlow && step === "email" ? (
+            <div className="note note--inset auth-notice">
+              <IconInfo className="note-icon" aria-hidden="true" />
+              <p className="note-text">{t("identity.hint")}</p>
+            </div>
+          ) : null}
+        </div>
       </section>
     </div>
   );

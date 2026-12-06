@@ -10,6 +10,7 @@ import { useTranslation } from "@/lib/i18n";
 import { IconButton } from "./IconButton";
 import { cx } from "./cx";
 import { IconClose } from "./icons";
+import "./sheet.css";
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -509,13 +510,22 @@ export function Sheet({
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
-        className={cx("sheet", size === "lg" && "sheet--lg", className)}
+        className={cx(
+          "sheet",
+          size === "lg" && "sheet--lg",
+          footer !== undefined && "has-footer",
+          className,
+        )}
         data-testid={rest["data-testid"]}
         onPointerMove={handleDragMove}
         onPointerUp={handleDragEnd}
         onPointerCancel={handleDragCancel}
       >
-        <div className="sheet-grabber" aria-hidden="true" onPointerDown={handleDragStart}>
+        <div
+          className="sheet-grabber"
+          aria-hidden="true"
+          onPointerDown={handleDragStart}
+        >
           <span className="sheet-grabber-bar" />
         </div>
         <div className="sheet-head" onPointerDown={handleDragStart}>

@@ -1,39 +1,47 @@
-/* In-app photo lightbox. Tokens only; ink surface keeps the photo the only bright object. */
+/* In-app photo lightbox. Tokens only; the ink surface keeps the photo the only
+   bright object, and every control keeps a 44 px hit area with safe-area insets. */
 
 .photo-viewer {
   position: fixed;
   inset: 0;
-  z-index: 85;
+  z-index: 120;
   display: flex;
   align-items: center;
   justify-content: center;
   padding:
-    calc(env(safe-area-inset-top, 0px) + var(--space-10))
-    calc(env(safe-area-inset-right, 0px) + var(--space-4))
-    calc(env(safe-area-inset-bottom, 0px) + var(--space-6))
-    calc(env(safe-area-inset-left, 0px) + var(--space-4));
-  background: var(--ink); /* opaque ink: a media viewer, not a material panel */
+    calc(var(--safe-top) + var(--space-10))
+    calc(var(--safe-right) + var(--space-4))
+    calc(var(--safe-bottom) + var(--space-6))
+    calc(var(--safe-left) + var(--space-4));
+  background: var(--ink-surface); /* opaque ink: a media viewer, not a material panel */
   overscroll-behavior: contain;
-  touch-action: pinch-zoom; /* the platform's pinch gesture still owns zoom here */
-  animation: photo-viewer-in var(--dur-fast) var(--ease-out);
+  touch-action: pinch-zoom; /* the platform's own pinch gesture still owns zoom here */
+  animation: photo-viewer-in var(--dur-fast) var(--ease-out) backwards;
 }
 
 .photo-viewer-bar {
   position: absolute;
-  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
-  right: calc(env(safe-area-inset-right, 0px) + var(--space-3));
+  top: calc(var(--safe-top) + var(--space-3));
+  right: calc(var(--safe-right) + var(--space-3));
   display: flex;
   justify-content: flex-end;
 }
 
 .photo-viewer-close.icon-btn {
-  color: var(--canvas);
-  background: color-mix(in srgb, var(--ink-2) 78%, transparent);
+  color: var(--text-on-ink);
+  background: color-mix(in oklch, var(--ink-surface-2) 78%, transparent);
   border-radius: var(--r-pill);
 }
 
 .photo-viewer-close.icon-btn:active {
   transform: scale(0.94);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .photo-viewer-close.icon-btn:hover {
+    background: var(--ink-surface-2);
+    color: var(--text-on-ink);
+  }
 }
 
 .photo-viewer-img {
@@ -50,6 +58,7 @@
   from {
     opacity: 0;
   }
+
   to {
     opacity: 1;
   }
@@ -57,6 +66,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   .photo-viewer {
-    animation-duration: 0.01ms;
+    animation: none;
   }
 }

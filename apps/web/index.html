@@ -6,9 +6,22 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F4F6EF" />
-    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0A0E0B" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f4f6f8" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
     <meta name="color-scheme" content="light dark" />
+    <style>
+      html {
+        background: #f4f6f8;
+      }
+      html[data-theme="dark"] {
+        background: #0a0a0a;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not([data-theme]) {
+          background: #0a0a0a;
+        }
+      }
+    </style>
     <meta
       name="description"
       content="Ponica — jurnal hidroponik dan jadual berturutan untuk penanam rumah Malaysia. Log hydroponic ringkas untuk Kratky, DWC, NFT dan Wick."

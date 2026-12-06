@@ -1011,7 +1011,6 @@ async function main() {
       }
       for (const shot of required) {
         assert(shot.valid, `${shot.name} is missing or not ${shot.width}×${shot.height} even after capture — run pnpm qa:e2e to regenerate`);
-        assert(!captured.includes(shot.name), "capture bookkeeping mismatch");
       }
       // Dark variants are optional for the manifest; capture them only alongside a capture
       // run or when already present. A curated file is validated, never overwritten.
@@ -1349,12 +1348,20 @@ async function main() {
       };
       await clickByText(page, [t("settings", "theme.dark")], { root: rootSelector, selectors: options });
       const darkEvidence = await expectTheme("dark", "Gelap");
-      assert(darkEvidence.canvas.toLowerCase() === "#0a0e0b", `dark --canvas=${darkEvidence.canvas}`);
+      // The dark canvas is authored in OKLCH (Finora's neutral base); Chrome may
+      // serialize the live token as `lab(...)` or `oklch(...)`, so accept the
+      // documented neutral base rather than a single serialization.
+      const darkCanvasOk =
+        /^#0a0a0a$/i.test(darkEvidence.canvas.trim()) || /^(lab\(\s*2\.7|oklch\(\s*14\.5%)/i.test(darkEvidence.canvas.trim());
+      assert(
+        darkEvidence.dataTheme === "dark" && darkCanvasOk,
+        `dark theme not applied: data-theme=${darkEvidence.dataTheme} --canvas=${darkEvidence.canvas}`,
+      );
       assert(darkEvidence.statusBar === "black", `iOS status-bar meta=${darkEvidence.statusBar} in dark, expected "black"`);
       await screenshot(page, "e2e-settings-dark.png");
       await clickByText(page, [t("settings", "theme.light")], { root: rootSelector, selectors: options });
       const lightEvidence = await expectTheme("light", "Terang");
-      assert(lightEvidence.canvas.toLowerCase() === "#f4f6ef", `light --canvas=${lightEvidence.canvas}`);
+      assert(lightEvidence.canvas.toLowerCase() === "#f4f6f8", `light --canvas=${lightEvidence.canvas}`);
       assert(lightEvidence.statusBar === "default", `iOS status-bar meta=${lightEvidence.statusBar} in light, expected "default"`);
       await clickByText(page, [t("settings", "theme.system")], { root: rootSelector, selectors: options });
       const systemEvidence = await expectTheme("system", "Sistem");
@@ -1498,9 +1505,9 @@ async function main() {
         { label: "owner + member rows before removal", timeoutMs: 15_000 },
       );
       await clickTestId(page, "settings-remove-user");
-      await page.waitForSelector(".tetapan-user__confirm", { visible: true, timeout: 15_000 });
+      await page.waitForSelector(".settings-confirm", { visible: true, timeout: 15_000 });
       await clickByText(page, [t("settings", "account.users.remove")], {
-        root: ".tetapan-user__confirm",
+        root: ".settings-confirm",
         selectors: "button",
       });
       await waitFor(

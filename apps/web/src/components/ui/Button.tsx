@@ -2,13 +2,19 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cx, type TestIdProps } from "./cx";
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, TestIdProps {
-  variant?: "primary" | "secondary" | "ghost" | "danger";
+  variant?: "primary" | "secondary" | "ghost" | "danger" | "danger-solid";
   size?: "sm" | "md" | "lg";
   block?: boolean;
   loading?: boolean;
   icon?: ReactNode;
 }
 
+/**
+ * Finora button contract: `.btn` + `.btn--primary/.btn--secondary/.btn--ghost/
+ * .btn--danger` and the `--sm/--lg/--block` size modifiers. One 14 px label
+ * size system-wide; only height, padding and radius change per size.
+ */
+/** `danger` is the soft red destructive action; `danger-solid` the filled one. */
 export function Button({
   variant = "secondary",
   size = "md",

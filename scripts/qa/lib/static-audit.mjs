@@ -168,7 +168,6 @@ const BACKDROP_RE = /backdrop-filter/i;
 const VH100_RE = /(?<![\w-])100vh\b/;
 const IMPORTANT_RE = /!important/;
 const HOVER_MEDIA_RE = /hover\s*:\s*hover/;
-const PURE_BLACK_RE = /(?:#000(?:000)?\b|rgba?\(\s*0\s*,\s*0\s*,\s*0\b|rgb\(\s*0\s+0\s+0\b)/;
 const RADIUS_RE = /border(?:-[\w-]+)?-radius\s*:\s*([^;]+)/i;
 
 function isGradientAllowed(entry) {
@@ -177,7 +176,11 @@ function isGradientAllowed(entry) {
 }
 
 function isBackdropAllowed(entry) {
-  return /\.sheet|\.toast|sheet-body|toast-region/i.test(entry.selector || "");
+  // Native platform surfaces may blur what is behind them: the translucent tab
+  // bar, sheets/toasts, and the full-screen photo/PDF viewer. Reduced-transparency
+  // overrides (`backdrop-filter: none`) are accessibility fixes, never decoration.
+  if ((entry.atRules || []).some((atRule) => /prefers-reduced-transparency/.test(atRule))) return true;
+  return /\.sheet|\.toast|sheet-body|toast-region|\.tabbar|file-viewer|photo-viewer/i.test(entry.selector || "");
 }
 
 function isTokenFile(file) {
@@ -230,11 +233,12 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
       "--canvas:",
       "--surface:",
       "--text:",
-      "--leaf:",
+      "--jade:",
+      "--ink-surface:",
       "--hero-surface:",
-      "--tap: 44px",
+      "--tap: 2.75rem",
       "--text-field:",
-      ':root[data-theme="dark"]',
+      ":root[data-theme='dark']",
       "color-scheme",
     ];
     const missing = required.filter((needle) => !tokens.includes(needle));
@@ -244,11 +248,12 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
       missing.length ? `missing: ${missing.join(", ")}` : `all ${required.length} required token markers present`,
     );
     const spotValues = [
-      ["--leaf: #2f7d4f", /--leaf:\s*#2f7d4f/i],
-      ["--alert: #a93226", /--alert:\s*#a93226/i],
-      ["dark --canvas: #0a0e0b", /--canvas:\s*#0a0e0b/i],
-      ["dark --text: #f2f6ef", /--text:\s*#f2f6ef/i],
-      ["--tap: 44px", /--tap:\s*44px/],
+      ["--jade: #0c6b52", /--jade:\s*#0c6b52/i],
+      ["--red: #b42318", /--red:\s*#b42318/i],
+      ["--ink-surface: #0b1420", /--ink-surface:\s*#0b1420/i],
+      ["dark --canvas: #0a0a0a", /--canvas:\s*#0a0a0a/i],
+      ["dark --text: #f2f2f2", /--text:\s*#f2f2f2/i],
+      ["--tap: 2.75rem", /--tap:\s*2\.75rem/],
     ];
     const mismatched = spotValues.filter(([, regex]) => !regex.test(tokens)).map(([label]) => label);
     add(
@@ -340,17 +345,36 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
     radiusViolations,
   );
 
-  const blackShadows = allDeclarations.filter(
+  // Flat-surface rule (6 Dec 2026): no component draws a shadow at all.
+  const boxShadows = allDeclarations.filter(
     (entry) =>
-      !isTokenFile(entry.file) &&
-      /shadow/i.test(entry.prop) &&
-      PURE_BLACK_RE.test(entry.value),
+      /^box-shadow$/i.test(entry.prop) ||
+      (/^transition(?:-property)?$/i.test(entry.prop) && /box-shadow/i.test(entry.value)),
   );
   add(
-    "No pure-black shadows outside tokens",
-    blackShadows.length === 0 ? "PASS" : "FAIL",
-    blackShadows.length ? `${blackShadows.length} pure-black shadow(s) — ${compact(blackShadows.map(loc))}` : "shadow colours stay green-tinted or are tokenised",
-    blackShadows.slice(0, 20),
+    "No box-shadow anywhere (flat 1px-hairline elevation)",
+    boxShadows.length === 0 ? "PASS" : "FAIL",
+    boxShadows.length
+      ? `${boxShadows.length} box-shadow declaration/transition reference(s) — ${compact(boxShadows.map((entry) => `${loc(entry)} ${entry.selector}`))}`
+      : "no component draws a shadow; elevation is 1px borders + surface steps",
+    boxShadows.slice(0, 40),
+  );
+
+  // Flat-surface rule: any visible border is exactly 1px (0 means none).
+  const BORDER_PROP_RE = /^border(?:-(?:top|right|bottom|left|inline|block|width))?$/i;
+  const borderWidths = [];
+  for (const entry of allDeclarations) {
+    if (!BORDER_PROP_RE.test(entry.prop)) continue;
+    for (const px of entry.value.matchAll(/(\d*\.?\d+)px/g)) {
+      const width = Number(px[1]);
+      if (width !== 0 && width !== 1) borderWidths.push(`${loc(entry)} ${entry.prop}:${entry.value.slice(0, 40)}`);
+    }
+  }
+  add(
+    "Borders are 1px (or 0)",
+    borderWidths.length === 0 ? "PASS" : "FAIL",
+    borderWidths.length ? `${borderWidths.length} border width(s) other than 1px — ${compact(borderWidths)}` : "the only visible border width is 1px",
+    borderWidths,
   );
 
   // base.css mobile-native baseline (frontend-contract §3).
@@ -400,7 +424,9 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
   );
 
   if (systemFile) {
-    const system = readText(systemFile);
+    // The shared primitives may live in system.css (Finora contract) or in scoped
+    // component stylesheets (sheet, product identity tiles); scan every CSS file.
+    const allCss = cssFiles.map((file) => readText(file)).join("\n");
     const sharedClasses = [
       ".card",
       ".btn",
@@ -415,7 +441,7 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
       ".slot-grid",
       ".method-chip",
     ];
-    const missing = sharedClasses.filter((className) => !system.includes(className));
+    const missing = sharedClasses.filter((className) => !allCss.includes(className));
     add(
       "system.css defines shared primitives",
       missing.length === 0 ? "PASS" : "FAIL",

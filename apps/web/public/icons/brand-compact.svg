@@ -1,0 +1,8 @@
+
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="264" viewBox="124 131 264 264" fill="none">
+  
+    <path d="M238 360L238 300C240 285 254 268 273 252L299 252C284 270 272 288 274 300L274 360Z" fill="none" stroke="currentColor" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M274 275C238 245 190 230 158 238C186 270 226 295 262 303Z" fill="currentColor"/>
+    <path d="M268 262C252 215 294 166 319 145C390 186 340 238 292 262Z" fill="currentColor"/>
+    <path fill-rule="evenodd" d="M192 300H320V312H192Z M199 312H313L302 376Q300 382 294 382H218Q212 382 210 376Z" fill="currentColor"/>
+</svg>

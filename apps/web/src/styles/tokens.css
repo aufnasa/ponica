@@ -1,55 +1,147 @@
-/*
- * Ponica design tokens — verbatim from docs/design-system.md §14.
- * This is the only file allowed to contain raw colours, radii, shadows or font stacks.
- */
+/* ==========================================================================
+   Finora design tokens — "Financial cockpit" pass (27 Nov 2026)
+   --------------------------------------------------------------------------
+   Industry frame: personal-finance / tax-compliance software.
+   Two families of colour: neutral "paper" (canvas, surface, line) and one
+   brand family (jade) that only ever marks action, progress and selection.
+   Amber and red are reserved for cap state and destructive actions.
+
+   Every component reads these tokens. Never hard-code a hex value outside
+   this file, except inside an rgba() that is itself a token definition.
+   ========================================================================== */
+
 :root {
   color-scheme: light;
 
-  /* surfaces */
-  --canvas: #f4f6ef;
-  --canvas-2: #e9eee1;
-  --surface: #ffffff;
-  --surface-2: #f1f4ea;
-  --surface-3: #e4eadd;
-  --line: #d9e0cf;
-  --line-strong: #c3cdb8;
+  /* ---------- Paper ---------- */
+  --canvas: #f4f6f8; /* app background */
+  --canvas-2: #edf1f5; /* recessed background (search wells, code blocks) */
+  --surface: #ffffff; /* cards, sheets, bars */
+  --surface-2: #f6f8fa; /* inset rows, chips, tracks */
+  --surface-3: #eef2f6; /* pressed inset, avatars */
+  --line: #e3e8ef; /* hairlines and card borders */
+  --line-strong: #d2dae3; /* input borders, dividers that carry structure */
+  --scrim: rgba(9, 17, 28, 0.5); /* sheet backdrop */
 
-  /* text */
-  --text: #101a12;
-  --text-2: #4c5a4a;
-  --text-3: #646F60;
+  /* ---------- Ink (deep navy, not black) ---------- */
+  --ink-surface: #0b1420; /* sidebar, hero card */
+  --ink-surface-2: #14212f; /* raised block inside ink */
+  --ink-line: rgba(255, 255, 255, 0.1);
+  --ink-line-strong: rgba(255, 255, 255, 0.18);
+  --hero-surface: linear-gradient(162deg, #10263b 0%, #0b1420 54%, #0a1a22 100%);
+  --hero-glow: radial-gradient(circle, rgba(47, 191, 147, 0.3) 0%, rgba(47, 191, 147, 0) 68%);
 
-  /* identity */
-  --ink: #0e1f14;
-  --ink-2: #17301e;
-  --hero-surface: linear-gradient(160deg, #17351f, #0e2416 55%, #0a1a10);
+  /* ---------- Text ---------- */
+  --text: #0b1420;
+  --text-2: #526173;
+  --text-3: #5f6b7a;
+  --text-on-ink: #f5f8fb;
+  --text-on-ink-2: #a9b7c6;
+  --text-on-ink-3: #7e8d9e;
 
-  /* accent + state */
-  --leaf: #2f7d4f;
-  --leaf-strong: #1f5c39;
-  --leaf-soft: #e3f1e6;
-  --leaf-bright: #6fd695;
-  --sun: #8a5200;
-  --sun-soft: #fbf0d8;
-  --alert: #a93226;
-  --alert-soft: #fbeae6;
-  --water: #2c5f86;
-  --water-soft: #e5eff7;
+  /* ---------- Brand: jade ---------- */
+  --jade: #0c6b52;
+  --jade-strong: #084c3a; /* pressed */
+  --jade-soft: #e4f3ed; /* tinted surface */
+  --jade-bright: #2fbf93; /* on ink surfaces and charts */
+  --on-jade: #ffffff;
 
-  /* crop/method identity tints (never state) */
-  --tone-leaf-bg: #e3f1e6;  --tone-leaf-fg: #1f5c39;
-  --tone-water-bg: #e5eff7; --tone-water-fg: #2c5f86;
-  --tone-sun-bg: #fbf0d8;   --tone-sun-fg: #8a5200;
-  --tone-clay-bg: #f3e9e1;  --tone-clay-fg: #7a4a2a;
-  --tone-sky-bg: #e4f1f6;   --tone-sky-fg: #225e73;
-  --tone-plum-bg: #f0e8f1;  --tone-plum-fg: #6b3f6e;
-  --tone-slate-bg: #edf0ea; --tone-slate-fg: #4c5a4a;
+  /* ---------- Brand mark: The Frame ---------- */
+  --brand-forest: #1d5a43; /* icon field */
+  --brand-paper: #f7f4ea; /* frame strokes on forest */
+  --brand-amber: #b87824; /* focus point on light surfaces */
+  --brand-amber-bright: #e0a34a; /* focus point on forest/ink */
+  --brand-ink: #15251f; /* monochrome mark */
 
-  /* focus + scrim */
-  --focus: #2f7d4f;
-  --scrim: rgba(8, 16, 10, 0.55);
+  /* ---------- Support accents (semantic only, never decoration) ---------- */
+  --blue: #1d4ed8;
+  --blue-soft: #e9f0fe;
+  --amber: #9a5b00;
+  --amber-soft: #fdf1df;
+  --amber-bright: #f2b25c;
+  --red: #b42318;
+  --red-soft: #fdecea;
+  --red-bright: #f98a80;
+  --on-danger: #ffffff;
+  --violet: #6b3fd1;
+  --violet-soft: #f1ebff;
+  --rose: #c02d5a;
+  --rose-soft: #fdecf1;
+  --cyan: #0e7490;
+  --cyan-soft: #e3f5f9;
+  --slate: #475569;
+  --slate-soft: #eef2f7;
 
-  /* spacing */
+  /* Category tones: [soft background, foreground] */
+  --tone-jade-bg: #e4f3ed;
+  --tone-jade-fg: #0c6b52;
+  --tone-blue-bg: #e9f0fe;
+  --tone-blue-fg: #1d4ed8;
+  --tone-violet-bg: #f1ebff;
+  --tone-violet-fg: #6b3fd1;
+  --tone-amber-bg: #fdf1df;
+  --tone-amber-fg: #9a5b00;
+  --tone-rose-bg: #fdecf1;
+  --tone-rose-fg: #c02d5a;
+  --tone-cyan-bg: #e3f5f9;
+  --tone-cyan-fg: #0e7490;
+  --tone-slate-bg: #eef2f7;
+  --tone-slate-fg: #475569;
+
+  /* Status tokens */
+  --ok-bg: var(--jade-soft);
+  --ok-fg: var(--jade);
+  --warn-bg: var(--amber-soft);
+  --warn-fg: var(--amber);
+  --danger-bg: var(--red-soft);
+  --danger-fg: var(--red);
+  --info-bg: var(--blue-soft);
+  --info-fg: var(--blue);
+
+  /* ---------- Chrome ---------- */
+  --nav-surface: #0b1420;
+  --nav-border: rgba(255, 255, 255, 0.1);
+  --tabbar-surface: rgba(255, 255, 255, 0.92);
+  --nav-active: rgba(255, 255, 255, 0.08);
+  --focus: #0c6b52;
+  --highlight: var(--surface-2);
+
+  /* ---------- Type ----------
+     One family, three weights. Display figures use tabular numerals. */
+  --font-ui: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI',
+    Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-mono: ui-monospace, 'SF Mono', SFMono-Regular, Menlo, Consolas, 'Liberation Mono',
+    monospace;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  --text-display: clamp(2.25rem, 1.35rem + 4.2vw, 3.25rem); /* 36 → 52 */
+  --leading-display: 1.02;
+  --text-title: clamp(1.5rem, 1.2rem + 1.5vw, 2rem); /* 24 → 32 */
+  --leading-title: 1.15;
+  --text-h2: 1.375rem; /* 22 */
+  --leading-h2: 1.25;
+  --text-h3: 1.0625rem; /* 17 */
+  --leading-h3: 1.35;
+  --text-body: 0.9375rem; /* 15 */
+  --leading-body: 1.5;
+  --text-sm: 0.8125rem; /* 13 */
+  --leading-sm: 1.45;
+  --text-btn: 0.875rem; /* 14 — standard button label size, system-wide */
+  --leading-btn: 1.25;
+  --text-xs: 0.75rem; /* 12 */
+  --leading-xs: 1.4;
+  --text-2xs: 0.6875rem; /* 11 */
+  --leading-2xs: 1.35;
+  --text-field: 0.875rem; /* 14 px — standard field + placeholder text, system-wide */
+  --leading-field: 1.45;
+  --tracking-display: -0.03em;
+  --tracking-title: -0.02em;
+  --tracking-tight: -0.01em;
+
+  /* ---------- Space (4 px grid) ---------- */
   --space-1: 0.25rem;
   --space-2: 0.5rem;
   --space-3: 0.75rem;
@@ -61,95 +153,192 @@
   --space-10: 2.5rem;
   --space-12: 3rem;
   --space-16: 4rem;
-  --section-gap: 2rem;
-  --gutter: 1rem;
 
-  /* radii */
-  --r-xs: 8px;
-  --r-sm: 10px;
-  --r-md: 12px;
-  --r-lg: 16px;
-  --r-xl: 20px;
-  --r-2xl: 24px;
+  /* ---------- Radii ---------- */
+  --r-xs: 0.5rem;
+  --r-sm: 0.625rem;
+  --r-md: 0.75rem;
+  --r-lg: 1rem;
+  --r-xl: 1.25rem;
+  --r-2xl: 1.5rem;
   --r-pill: 999px;
 
-  /* type */
-  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: ui-monospace, "SFMono-Regular", Menlo, monospace;
-  --text-display: clamp(2.25rem, 6vw, 3rem);
-  --text-title: 1.75rem;
-  --text-h2: 1.375rem;
-  --text-h3: 1.0625rem;
-  --text-body: 0.9375rem;
-  --text-sm: 0.8125rem;
-  --text-btn: 0.875rem;
-  --text-field: 1rem;
-  --text-xs: 0.75rem;
-  --text-2xs: 0.6875rem;
+  /* ---------- Elevation: flat, 1 px hairlines only (no box-shadow) ---------- */
+  --ink-track: rgba(255, 255, 255, 0.14);
 
-  /* elevation */
-  --shadow-sm: 0 1px 2px rgba(14, 31, 20, 0.06), 0 1px 3px rgba(14, 31, 20, 0.04);
-  --shadow-md: 0 8px 24px rgba(14, 31, 20, 0.10);
-  --shadow-lg: 0 20px 48px rgba(14, 31, 20, 0.16);
-  --shadow-sheet: 0 -12px 40px rgba(14, 31, 20, 0.18);
-  --shadow-float: 0 10px 28px rgba(14, 31, 20, 0.22);
+  /* ---------- Layout ---------- */
+  --sidebar-w: 16.5rem;
+  --page-max: 76rem;
+  --page-narrow: 44rem;
+  --gutter: 1rem;
+  --section-gap: 1.75rem;
+  --topbar-h: 3.5rem;
+  --tabbar-h: 3.875rem;
+  --tap: 2.75rem;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 
-  /* motion */
+  /* ---------- Motion ---------- */
   --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 120ms;
-  --dur-base: 180ms;
-  --dur-slow: 280ms;
-
-  /* layout */
-  --tap: 44px;
-  --topbar-h: 56px;
-  --tabbar-h: 64px;
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
 }
 
-:root[data-theme="dark"] {
-  color-scheme: dark;
-  --canvas: #0a0e0b;
-  --canvas-2: #060907;
-  --surface: #131a14;
-  --surface-2: #1a231b;
-  --surface-3: #222d23;
-  --line: #2b362c;
-  --line-strong: #3a473b;
-  --text: #f2f6ef;
-  --text-2: #b6c2b2;
-  --text-3: #8e9c8a;
-  --ink: #050805;
-  --ink-2: #0f1710;
-  --hero-surface: linear-gradient(160deg, #101b12, #0b140d 55%, #070d08);
-  --leaf: #5fd08a;
-  --leaf-strong: #7be0a2;
-  --leaf-soft: rgba(95, 208, 138, 0.14);
-  --leaf-bright: #8ce9b0;
-  --sun: #e9b25f;
-  --sun-soft: rgba(233, 178, 95, 0.14);
-  --alert: #f08a7c;
-  --alert-soft: rgba(240, 138, 124, 0.14);
-  --water: #8cb8dd;
-  --water-soft: rgba(140, 184, 221, 0.14);
-  --tone-leaf-bg: rgba(95, 208, 138, 0.14); --tone-leaf-fg: #8ce9b0;
-  --tone-water-bg: rgba(140, 184, 221, 0.14); --tone-water-fg: #a9cdec;
-  --tone-sun-bg: rgba(233, 178, 95, 0.14); --tone-sun-fg: #f0c884;
-  --tone-clay-bg: rgba(206, 152, 113, 0.14); --tone-clay-fg: #e0b18d;
-  --tone-sky-bg: rgba(131, 196, 214, 0.14); --tone-sky-fg: #a7d7e4;
-  --tone-plum-bg: rgba(196, 151, 200, 0.14); --tone-plum-fg: #dcb3df;
-  --tone-slate-bg: rgba(182, 194, 178, 0.12); --tone-slate-fg: #c8d3c5;
-  --focus: #5fd08a;
-  --scrim: rgba(0, 0, 0, 0.68);
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 20px 48px rgba(0, 0, 0, 0.55);
-  --shadow-sheet: 0 -12px 40px rgba(0, 0, 0, 0.55);
-  --shadow-float: 0 10px 28px rgba(0, 0, 0, 0.6);
-}
-
-/* Desktop keeps the 15 px field text; touch keeps 16 px so iOS never zooms. */
-@media (hover: hover) and (pointer: fine) {
+@media (min-width: 56rem) {
   :root {
-    --text-field: 0.9375rem;
+    --gutter: 1.5rem;
+    --section-gap: 2rem;
+  }
+}
+
+@media (min-width: 75rem) {
+  :root {
+    --gutter: 2rem;
+  }
+}
+
+/* ==========================================================================
+   Dark theme — neutral ladder built around the base colour
+   `oklch(14.5% 0 none)` (canvas). The base is specified in OKLCH for intent;
+   every derived surface/border/text role below is the same neutral ladder
+   rendered to sRGB so browsers without OKLCH still get the identical colour.
+   No blue/navy tint remains in the dark substrate — colour is carried only by
+   the jade accent, the status roles and the category-identity tints.
+   ========================================================================== */
+/*
+ * Explicit choice: JS resolves `system` to light/dark and writes data-theme on
+ * <html>, so this attribute block also wins when the OS setting disagrees.
+ */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* neutral surfaces, oklch L ladder around the 14.5% base */
+  --canvas: #0a0a0a; /* oklch(14.5% 0 none) — requested base */
+  --canvas: oklch(14.5% 0 none);
+  --canvas-2: #050505; /* oklch(11.5% 0 none) */
+  --surface: #131313; /* oklch(18.5% 0 none) */
+  --surface-2: #191919; /* oklch(21.5% 0 none) */
+  --surface-3: #202020; /* oklch(24.5% 0 none) */
+  --line: #292929; /* oklch(28% 0 none) */
+  --line-strong: #353535; /* oklch(33% 0 none) */
+  --scrim: rgba(0, 0, 0, 0.68);
+
+  --ink-surface: #040404; /* oklch(11% 0 none) — sidebar / hero floor */
+  --ink-surface-2: #0f0f0f; /* oklch(17% 0 none) */
+  --ink-line: rgba(255, 255, 255, 0.09);
+  --ink-line-strong: rgba(255, 255, 255, 0.17);
+  --hero-surface: linear-gradient(162deg, #1a1a1a 0%, #101010 54%, #070707 100%);
+  --hero-glow: radial-gradient(circle, rgba(52, 199, 155, 0.22) 0%, rgba(52, 199, 155, 0) 68%);
+
+  /* text: neutral ladder, all AA on canvas and surface */
+  --text: #f2f2f2; /* oklch(96% 0 none) */
+  --text-2: #b1b1b1; /* oklch(76% 0 none) — 9.2:1 on canvas */
+  --text-3: #929292; /* oklch(66% 0 none) — 6.4:1 on canvas, 6.0:1 on surface */
+  --text-on-ink: #f2f2f2;
+  --text-on-ink-2: #b1b1b1;
+  --text-on-ink-3: #929292;
+
+  --jade: #34c79b;
+  --jade-strong: #22a87f;
+  --jade-soft: rgba(52, 199, 155, 0.14);
+  --jade-bright: #34c79b;
+  --on-jade: #04231a;
+
+  --blue: #8fb4ff;
+  --blue-soft: rgba(143, 180, 255, 0.14);
+  --amber: #f0b267;
+  --amber-soft: rgba(240, 178, 103, 0.14);
+  --amber-bright: #f0b267;
+  --red: #ff9588;
+  --red-soft: rgba(255, 149, 136, 0.14);
+  --red-bright: #ff9588;
+  --on-danger: #2a0a06;
+  --violet: #b79bff;
+  --violet-soft: rgba(183, 155, 255, 0.14);
+  --rose: #ff9db8;
+  --rose-soft: rgba(255, 157, 184, 0.14);
+  --cyan: #6ed0e4;
+  --cyan-soft: rgba(110, 208, 228, 0.14);
+  --slate: #a8b8ca;
+  --slate-soft: rgba(168, 184, 202, 0.12);
+
+  --tone-jade-bg: rgba(52, 199, 155, 0.14);
+  --tone-jade-fg: #4fd6ad;
+  --tone-blue-bg: rgba(143, 180, 255, 0.14);
+  --tone-blue-fg: #93b4ff;
+  --tone-violet-bg: rgba(183, 155, 255, 0.14);
+  --tone-violet-fg: #b79bff;
+  --tone-amber-bg: rgba(240, 178, 103, 0.14);
+  --tone-amber-fg: #f0b267;
+  --tone-rose-bg: rgba(255, 157, 184, 0.14);
+  --tone-rose-fg: #ff9db8;
+  --tone-cyan-bg: rgba(110, 208, 228, 0.14);
+  --tone-cyan-fg: #6ed0e4;
+  --tone-slate-bg: rgba(168, 184, 202, 0.12);
+  --tone-slate-fg: #a8b8ca;
+
+  --ok-bg: var(--jade-soft);
+  --ok-fg: var(--jade);
+  --warn-bg: var(--amber-soft);
+  --warn-fg: var(--amber);
+  --danger-bg: var(--red-soft);
+  --danger-fg: var(--red);
+  --info-bg: var(--blue-soft);
+  --info-fg: var(--blue);
+
+  --nav-surface: #050505; /* oklch(11.5% 0 none) — one step under canvas */
+  --nav-border: #2a2a2a;
+  --tabbar-surface: rgba(7, 7, 7, 0.92);
+  --nav-active: rgba(255, 255, 255, 0.06);
+  --focus: #34c79b;
+  --highlight: var(--surface-2);
+  --ink-track: rgba(255, 255, 255, 0.16);
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+/* Accessibility overrides ---------------------------------------------------- */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --tabbar-surface: var(--surface);
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --text-2: #3d4a5a;
+    --text-3: #56637a;
+    --line: #a9b3c0;
+    --line-strong: #8d99a8;
+    --jade: #075640;
+    --focus: #075640;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root[data-theme='dark'] {
+    --text-2: #c7d3e0;
+    --text-3: #a9b8c8;
+    --line: #3b4d61;
+    --line-strong: #51657c;
+    --jade: #57dbb5;
+    --focus: #57dbb5;
+  }
+}
+
+/* iOS Safari automatically zooms the page when a focused form control has a
+   computed font-size below 16px. Field typography stays the compact 14 px
+   standard everywhere else; on iOS (touch Safari) the shared field token is
+   raised to 16 px so focusing a field never zooms the viewport. This changes
+   only form controls, not buttons or body text. */
+@supports (-webkit-touch-callout: none) {
+  :root {
+    --text-field: 1rem;
   }
 }

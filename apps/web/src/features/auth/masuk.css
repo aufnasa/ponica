@@ -1,34 +1,49 @@
-/* Auth screens (Masuk) — Finora-style calm card on the canvas. Tokens only. */
+/* ==========================================================================
+   Auth (Masuk) — Finora auth layer ported onto the shared system contract.
+   --------------------------------------------------------------------------
+   Reference: finora/src/styles/components/auth.css. Everything below is scoped
+   to `.auth-*` / `.page-masuk`; shared surfaces (`.card`, `.btn`, `.field`,
+   `.input`, `.icon-btn`, `.note`, `.text-link`, `.segmented`) come from
+   system.css, so this file only carries the login composition.
+
+   Ponica keeps its invite-only flow (identify → password / create password),
+   so the Finora demo-account and local-fallback blocks are ported for contract
+   completeness but no markup renders them today — see the note before that
+   section. Every colour/spacing/type value is a token.
+   ========================================================================== */
+
+/* ---------- Screen frame ---------- */
 
 .auth-screen {
   display: grid;
   place-items: center;
   width: 100%;
-  min-height: 100dvh;
+  min-height: 100%;
   padding:
-    calc(env(safe-area-inset-top, 0px) + var(--space-6))
-    calc(env(safe-area-inset-right, 0px) + var(--gutter))
-    calc(env(safe-area-inset-bottom, 0px) + var(--space-6))
-    calc(env(safe-area-inset-left, 0px) + var(--gutter));
+    calc(var(--space-6) + var(--safe-top))
+    calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-6) + var(--safe-bottom))
+    calc(var(--space-4) + var(--safe-left));
   background: var(--canvas);
 }
 
+/* The shell renders `/masuk` inside `.page-wrap.is-auth` (an overflow-y auto
+   flex column). Its definite height makes `min-height: 100%` fill the scroller;
+   the dvh fallback keeps the frame full-height if that percentage cannot
+   resolve, and both still let the card scroll when it outgrows the viewport. */
+.page-wrap.is-auth .auth-screen {
+  min-height: 100dvh;
+}
+
 .auth-card {
+  width: min(25.5rem, 100%);
+}
+
+.auth-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
-  width: min(26rem, 100%);
-  padding: var(--space-5);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--r-2xl);
-  box-shadow: var(--shadow-sm);
-}
-
-@media (min-width: 30rem) {
-  .auth-card {
-    padding: var(--space-6);
-  }
+  padding: var(--space-6);
 }
 
 /* ---------- Head ---------- */
@@ -37,7 +52,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-width: 0;
 }
 
 .auth-brand-row {
@@ -49,67 +63,40 @@
 }
 
 .auth-brand {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.auth-brand-tile {
-  display: block;
-  border-radius: var(--r-sm);
-  flex: 0 0 auto;
+  gap: var(--space-3);
+  min-height: var(--tap);
 }
 
 .auth-brand-word {
-  font-size: var(--text-h2);
-  font-weight: 750;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-bold);
   letter-spacing: -0.02em;
-  line-height: 1;
   color: var(--text);
 }
 
+/* Bahasa control: compact labels, but each segment keeps the 44 px target. */
 .auth-lang {
-  flex: 0 0 auto;
-}
-
-.auth-lang .segmented {
-  width: auto;
+  flex-shrink: 0;
 }
 
 .auth-lang .segment {
-  padding-inline: var(--space-3);
+  min-width: var(--tap);
+  padding-inline: var(--space-2);
   font-size: var(--text-2xs);
-  font-weight: 650;
 }
 
 .auth-title {
-  margin: var(--space-3) 0 0;
+  margin-top: var(--space-2);
   font-size: var(--text-title);
-  font-weight: 750;
-  letter-spacing: -0.02em;
-  line-height: 1.12;
-  color: var(--text);
-  text-wrap: balance;
 }
 
-.auth-sub {
-  margin: 0;
-  font-size: var(--text-sm);
-  line-height: 1.5;
-  color: var(--text-2);
-  text-wrap: pretty;
-}
-
-/* ---------- Mode + first-run steps ---------- */
-
-.auth-mode {
-  margin-top: calc(var(--space-1) * -1);
-}
+/* ---------- First-run setup list (Ponica-only content) ---------- */
 
 .auth-steps {
   display: grid;
-  gap: var(--space-2);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -118,197 +105,326 @@
 .auth-steps li {
   display: flex;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   font-size: var(--text-sm);
-  line-height: 1.45;
+  line-height: var(--leading-sm);
   color: var(--text-2);
-}
-
-.auth-step-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 28px;
-  height: 28px;
-  border-radius: var(--r-xs);
-}
-
-.auth-step-icon svg {
-  width: 16px;
-  height: 16px;
-}
-
-.auth-step-icon--leaf {
-  background: var(--tone-leaf-bg);
-  color: var(--tone-leaf-fg);
-}
-
-.auth-step-icon--water {
-  background: var(--tone-water-bg);
-  color: var(--tone-water-fg);
-}
-
-.auth-step-icon--sun {
-  background: var(--tone-sun-bg);
-  color: var(--tone-sun-fg);
-}
-
-.auth-inline-note {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  padding: var(--space-3);
-  border-radius: var(--r-md);
-  background: var(--water-soft);
-  color: var(--water);
-  font-size: var(--text-sm);
-  line-height: 1.45;
-}
-
-.auth-inline-note svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
 }
 
 /* ---------- Form ---------- */
 
-.auth-form {
-  display: grid;
+.auth-fields {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-4);
-  min-width: 0;
 }
 
-.auth-control {
-  position: relative;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-}
-
-.auth-control-icon {
-  position: absolute;
-  left: var(--space-3);
-  display: grid;
-  place-items: center;
-  color: var(--text-3);
-  pointer-events: none;
-}
-
-.auth-control-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-.auth-input.input {
-  /* room for the leading icon and the trailing reveal button (≥44 px target) */
-  padding-left: calc(var(--space-3) + 18px + var(--space-2));
-  padding-right: calc(var(--tap) + var(--space-1));
-}
-
-.auth-control:focus-within .auth-control-icon {
-  color: var(--leaf-strong);
-}
-
-.auth-reveal.icon-btn {
-  position: absolute;
-  right: 2px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: var(--tap);
-  height: var(--tap);
-  color: var(--text-3);
-}
-
-.auth-reveal.icon-btn:active {
-  transform: translateY(-50%) scale(0.94);
-}
-
-.auth-submit {
-  margin-top: var(--space-1);
-}
-
-.auth-form-note {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--text-3);
-  font-size: var(--text-xs);
-  line-height: 1.4;
-}
-
-.auth-form-note svg {
-  flex: 0 0 auto;
-  color: var(--alert);
-}
-
-/* ---------- Foot ---------- */
-
-.auth-foot {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--line);
-}
-
-.auth-privacy {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  margin: 0;
-  color: var(--text-3);
-  font-size: var(--text-2xs);
-  line-height: 1.5;
-}
-
-.auth-privacy svg {
-  flex: 0 0 auto;
-  margin-top: 1px;
-  color: var(--leaf-strong);
-}
-
-/* ---------- Invite-only flow: identity row + loading ---------- */
-
+/* Selected account row (password/setup steps): e-mail + "Tukar e-mel". */
 .auth-identity {
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
   gap: var(--space-2);
-  min-width: 0;
-  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  padding: 8px 12px;
   border: 1px solid var(--line);
   border-radius: var(--r-md);
   background: var(--surface-2);
 }
 
 .auth-identity-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.auth-identity-label {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  letter-spacing: 0.02em;
+  color: var(--text-3);
+  text-transform: uppercase;
+}
+
+.auth-identity-email {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.auth-switch {
+  flex-shrink: 0;
+  font-size: var(--text-2xs);
+}
+
+/* Touch press feedback for the "ganti akaun" control (no hover on touch). */
+.auth-switch:active {
+  opacity: 0.72;
+}
+
+/* Native fields never zoom on focus: the base floor targets bare `input`, so the
+   shared `.input` class needs the same 16 px floor inside the auth card. */
+@media (pointer: coarse) {
+  .auth-screen .input {
+    font-size: 16px;
+  }
+}
+
+/* ---------- Password field ---------- */
+
+.auth-password {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.auth-password .input {
+  /* leaves the trailing 44 px reveal button clear of the value text */
+  padding-right: calc(var(--tap) + var(--space-2));
+}
+
+.auth-reveal {
+  position: absolute;
+  top: 50%;
+  right: 3px;
+  transform: translateY(-50%);
+  color: var(--text-3);
+}
+
+/* ---------- Actions + privacy footnote ---------- */
+
+.auth-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.auth-privacy {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 6px;
+  font-size: var(--text-2xs);
+  line-height: var(--leading-2xs);
+  color: var(--text-3);
+  text-align: center;
+  text-wrap: pretty;
+}
+
+.auth-privacy svg {
+  width: 0.875rem;
+  height: 0.875rem;
+  flex-shrink: 0;
+  color: var(--jade);
+}
+
+/* ---------- Spin (identify / sign-in / save in flight) ---------- */
+
+.auth-spin {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
+  border: 1px solid currentColor;
+  border-right-color: transparent;
+  border-radius: var(--r-pill);
+  animation: auth-spin calc(var(--dur-slow) * 3) linear infinite;
+}
+
+@keyframes auth-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- Notices (rate limit / invalid credentials / server) ---------- */
+
+.auth-notice {
+  align-items: flex-start;
+}
+
+.auth-retry {
+  margin-top: var(--space-1);
+}
+
+/* ---------- Session-boot skeleton ---------- */
+
+.auth-splash-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.auth-splash-line {
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  animation: auth-pulse 1.4s ease-in-out infinite;
+}
+
+.auth-splash-line--title {
+  width: 62%;
+  height: 1.75rem;
+}
+
+.auth-splash-line--short {
+  width: 42%;
+}
+
+@keyframes auth-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* ---------- Demo credentials (dev stack only) — ported, dormant ----------
+   Finora shows these only when the worker reports `demoMode`. Ponica's
+   invite-only instance has no demo signal and no `auth.demo.*` copy, so the
+   markup is intentionally not rendered; the visual block stays ported so the
+   auth layer remains a complete design-system port. */
+
+.auth-demo {
+  align-items: flex-start;
+}
+
+.auth-demo-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.auth-demo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: var(--space-1);
+}
+
+.auth-demo-account {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0 var(--space-2);
+  border-radius: var(--r-sm);
+  color: var(--text);
+  font-size: var(--text-sm);
+  text-align: left;
+}
+
+.auth-demo-id {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   min-width: 0;
-  font-size: var(--text-sm);
-  color: var(--text-2);
 }
 
-.auth-identity-icon {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
+.auth-demo-id svg {
+  width: 1rem;
+  height: 1rem;
+  flex-shrink: 0;
   color: var(--text-3);
 }
 
-.auth-identity-email {
-  min-width: 0;
+.auth-demo-email {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
-  font-weight: 650;
-  color: var(--text);
 }
 
-.auth-change-email {
-  flex: 0 0 auto;
+.auth-demo-action {
+  flex-shrink: 0;
+  color: var(--jade);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
 }
 
-.auth-loading {
-  display: grid;
-  min-width: 0;
+.auth-demo-note {
+  margin-top: var(--space-1);
+  color: var(--text-3);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .auth-demo-account:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* Narrow phones: the mono e-mail needs the full row width; the row itself is
+   already the tap target, so the decorative "Isi" hint can go. */
+@media (max-width: 22rem) {
+  .auth-demo {
+    padding-inline: var(--space-3);
+  }
+
+  .auth-demo-action {
+    display: none;
+  }
+
+  .auth-demo-account {
+    padding-inline: 0;
+  }
+
+  .auth-demo-id {
+    gap: var(--space-1);
+  }
+
+  .auth-demo-email,
+  .auth-identity-email {
+    font-size: var(--text-2xs);
+  }
+
+  .auth-identity {
+    padding-inline: var(--space-2);
+  }
+}
+
+/* ---------- Local fallback (dev only) — ported, dormant ----------
+   Finora's `allowLocalFallback` has no Ponica counterpart (the app is always
+   server-backed), so this block is not rendered; see the demo note above. */
+
+.auth-alt {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.auth-alt-text {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-2);
+  text-align: center;
+}
+
+.auth-alt-note {
+  font-size: var(--text-2xs);
+  color: var(--text-3);
+  text-align: center;
+}
+
+/* ---------- Reduced motion ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-spin {
+    animation: none;
+  }
+
+  .auth-splash-line {
+    animation: none;
+    opacity: 0.8;
+  }
 }

@@ -6,6 +6,10 @@ export interface SpinnerProps extends TestIdProps {
   className?: string;
 }
 
+/**
+ * Indeterminate loading ring (`.spinner`, token-only, collapses under reduced
+ * motion). `role="status"` announces the visible or supplied label.
+ */
 export function Spinner({ label, className, ...rest }: SpinnerProps) {
   const { t } = useTranslation();
   const text = label ?? t("a11y.loading");

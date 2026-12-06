@@ -239,10 +239,23 @@ export function buildStates(fixture) {
     },
     {
       id: "tanam",
-      label: "Tanam (batches + crops)",
+      label: "Tanam — batch tab",
       path: "/tanam",
       waitFor: '[data-testid="page-tanam"]',
       screenshot: true,
+    },
+    {
+      id: "tanam-crops",
+      label: "Tanam — Tanaman tab",
+      path: "/tanam",
+      waitFor: '[data-testid="page-tanam"]',
+      screenshot: true,
+      reach: async (page) => {
+        await page.waitForSelector('[data-testid="tanam-view"]', { visible: true, timeout: 10_000 });
+        await page.click('[data-testid="tanam-view"] [data-value="crops"]');
+        await waitForMarker(page, "crop-list");
+        return "crop-list";
+      },
     },
     {
       id: "tetapan",

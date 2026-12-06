@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Outlet, useRouterState } from "@tanstack/react-router";
+import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useTranslation, applyLocale, getLocale } from "@/lib/i18n";
 import { useDashboard, useSession, queryClient } from "@/lib/hooks";
 import { flushQueue, initOfflineSync } from "@/lib/offline";
@@ -16,6 +16,16 @@ interface RouteStaticData {
   titleKey?: string;
 }
 
+/** Pushed screens get Finora's top-bar back control; tab roots keep the brand. */
+function backTargetFor(pathname: string): { to: string; labelKey: string } | null {
+  const scan = /^\/batch\/([^/]+)\/scan$/.exec(pathname);
+  if (scan?.[1]) return { to: `/batch/${scan[1]}`, labelKey: "nav.batch" };
+  if (/^\/batch\/[^/]+$/.test(pathname)) return { to: "/", labelKey: "nav.hariIni" };
+  if (/^\/sistem\/[^/]+$/.test(pathname)) return { to: "/sistem", labelKey: "nav.sistem" };
+  if (pathname === "/tanam/baharu") return { to: "/tanam", labelKey: "nav.tanam" };
+  return null;
+}
+
 function usePageTitleKey(): string {
   return useRouterState({
     select: (state) => {
@@ -26,6 +36,7 @@ function usePageTitleKey(): string {
   });
 }
 
+/** Bare chrome for `/masuk`: the auth screen owns the whole viewport. */
 function LoginShell() {
   const { t, i18n } = useTranslation();
   useEffect(() => {
@@ -39,20 +50,13 @@ function LoginShell() {
   }, []);
   return (
     <ToastProvider>
-      <div className="app">
+      <div className="auth-root" data-testid="auth-shell">
         <a className="skip-link" href="#main" data-testid="skip-link">
           {t("nav.skipToContent")}
         </a>
-        <div className="app-main">
-          <main
-            id="main"
-            className="page-wrap is-auth"
-            tabIndex={-1}
-            data-scroll-region="app-main"
-          >
-            <Outlet />
-          </main>
-        </div>
+        <main id="main" className="page-wrap is-auth" tabIndex={-1} data-scroll-region="app-main">
+          <Outlet />
+        </main>
       </div>
     </ToastProvider>
   );
@@ -62,6 +66,7 @@ function AuthenticatedShell() {
   const { t, i18n } = useTranslation();
   const titleKey = usePageTitleKey();
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
   const session = useSession();
   const settings = session.data?.settings ?? null;
   const { preference, setPreference } = useTheme();
@@ -136,6 +141,8 @@ function AuthenticatedShell() {
     };
   }, [i18n]);
 
+  const back = backTargetFor(pathname);
+
   return (
     <ToastProvider>
       <div className="app" data-testid="app-shell">
@@ -144,7 +151,12 @@ function AuthenticatedShell() {
         </a>
         <Sidebar onQuickAdd={() => setQuickAddOpen(true)} />
         <div className="app-main">
-          <Topbar titleKey={titleKey} elevated={elevated} />
+          <Topbar
+            titleKey={titleKey}
+            elevated={elevated}
+            backLabel={back ? t(back.labelKey) : undefined}
+            onBack={back ? () => void navigate({ to: back.to as never }) : undefined}
+          />
           <main
             id="main"
             ref={mainRef}
@@ -152,8 +164,10 @@ function AuthenticatedShell() {
             tabIndex={-1}
             data-scroll-region="app-main"
           >
-            <UpdateBanner />
-            <OfflineBanner />
+            <div className="shell-notices">
+              <UpdateBanner />
+              <OfflineBanner />
+            </div>
             {/* Keyed so each navigation mounts with the short native enter transition. */}
             <div className="route-enter" key={pathname}>
               <Outlet />

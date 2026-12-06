@@ -7,3 +7,4 @@ export { OverlapTimeline, type OverlapTimelineProps } from "./OverlapTimeline";
 export { PushPrompt, type PushPromptProps } from "./PushPrompt";
 export { SlotGrid, type SlotGridBatch, type SlotGridProps } from "./SlotGrid";
 export { StageStepper, type StageStepperProps } from "./StageStepper";
+export { toneClass, toneFamily, type ProductTone } from "./tone";

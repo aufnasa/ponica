@@ -1,14 +1,9 @@
 
-<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" fill="none">
   
-    <g fill="none" stroke="#F4F6EF" stroke-width="2.6" stroke-linecap="round">
-      <circle cx="20" cy="32" r="7.4"/>
-      <circle cx="20" cy="54" r="7.4"/>
-      <circle cx="46" cy="54" r="7.4"/>
-      <path d="M46 32 V15.5"/>
-    </g>
-    <circle cx="46" cy="32" r="7.4" fill="#F4F6EF"/>
-    <path d="M46 18.6 C40.8 18.6 36.6 15.2 35.4 10.2 C40.6 10.2 45 13.4 46 18.6 Z" fill="#F4F6EF"/>
-    <path d="M46 14.2 C51.2 14.2 55.4 10.8 56.6 5.8 C51.4 5.8 47 9 46 14.2 Z" fill="#F4F6EF"/>
-  
+    <path d="M112 204V112h92M308 112h92v92M400 308v92h-92M204 400h-92v-92" fill="none" stroke="#f7f4ea" stroke-width="36" stroke-linecap="square"/>
+    <path d="M238 360L238 300C240 285 254 268 273 252L299 252C284 270 272 288 274 300L274 360Z" fill="none" stroke="#f7f4ea" stroke-width="36" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M274 275C238 245 190 230 158 238C186 270 226 295 262 303Z" fill="#f7f4ea"/>
+    <path d="M268 262C252 215 294 166 319 145C390 186 340 238 292 262Z" fill="#f7f4ea"/>
+    <path fill-rule="evenodd" d="M192 300H320V312H192Z M199 312H313L302 376Q300 382 294 382H218Q212 382 210 376Z M218 336a6 6 0 0 1 12 0v20a6 6 0 0 1 -12 0Z M250 338a6 6 0 0 1 12 0v18a6 6 0 0 1 -12 0Z M282 336a6 6 0 0 1 12 0v20a6 6 0 0 1 -12 0Z" fill="#f7f4ea"/>
 </svg>

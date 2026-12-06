@@ -10,15 +10,18 @@ export interface EmptyStateProps extends TestIdProps {
   className?: string;
 }
 
-/** First-class empty state: icon tile, one sentence, one action. Never a blank card. */
+/**
+ * Finora empty state: `.empty` > `.empty-icon` + `h2.empty-title` +
+ * `p.empty-text` + `.empty-action`. One sentence, one action — never a blank card.
+ */
 export function EmptyState({ icon, title, description, action, className, ...rest }: EmptyStateProps) {
   return (
     <div className={cx("empty", className)} data-testid={rest["data-testid"]}>
       <span className="empty-icon" aria-hidden="true">
-        {icon ?? <IconLeaf />}
+        {icon ?? <IconLeaf size={24} />}
       </span>
-      <p className="empty-title">{title}</p>
-      {description ? <p className="empty-desc">{description}</p> : null}
+      <h2 className="empty-title">{title}</h2>
+      {description ? <p className="empty-text">{description}</p> : null}
       {action ? <div className="empty-action">{action}</div> : null}
     </div>
   );
