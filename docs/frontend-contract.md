@@ -1,0 +1,361 @@
+# Ponica frontend contract (v1)
+
+Hard interface contract for parallel work on `apps/web`. **Implement these exports and file paths
+exactly**; if a change is unavoidable, message the Lead first. Read
+[`design-system.md`](design-system.md) for visuals and [`api-contract.md`](api-contract.md) for data.
+
+## 1. Ownership map (write scopes)
+
+| Owner | Files |
+|---|---|
+| **Lead** | root config, `apps/web/index.html`, `apps/web/vite.config.ts`, `public/icons/*`, docs, CI, `scripts/generate-icons.mjs` |
+| **web-shell** | `src/main.tsx`, `src/router.tsx`, `src/styles/{tokens,base,system}.css`, `src/components/ui/*`, `src/components/shell/*`, `src/components/product/{CropIcon,CropTile,CropIcon,MethodChip,MethodIcon,StageStepper,OverlapTimeline,SlotGrid,BatchRow,PushPrompt}.tsx`, `src/lib/{api,hooks,format,theme,i18n,push,image,offline,toast}.ts(x)`, `src/i18n/resources/{en,ms}/common.json`, `src/sw.ts`, `src/test/setup.ts`, `src/pwa.ts` if needed |
+| **web-dashboard** | `src/features/dashboard/*`, `src/features/systems/*`, `src/i18n/resources/{en,ms}/{dashboard,systems}.json` |
+| **web-batch** | `src/features/batches/*`, `src/i18n/resources/{en,ms}/{batch,scan}.json` |
+| **web-misc** | `src/features/crops/*`, `src/features/settings/*`, `src/features/auth/*`, `src/i18n/resources/{en,ms}/{tanam,settings,auth}.json` |
+| **backend** | `apps/worker/**` |
+| **qa** | `scripts/qa/**`, `apps/web/public/screenshots/*`, `docs/qa-report.md` |
+
+Never edit another owner's files. Never run `pnpm install`, `vite build` (except web-shell), a dev
+server, or git write commands. Typecheck your scope with
+`pnpm --filter @ponica/web exec tsc --noEmit` after the shell foundation lands.
+
+## 2. Routes and page components
+
+`src/router.tsx` owns the route tree. Each page is a **default export** named exactly as below and
+receives no props; read route params through the shell helpers.
+
+| Path | Component (default export) | Owner | Notes |
+|---|---|---|---|
+| `/` | `src/features/dashboard/HariIniPage.tsx` → `HariIniPage` | web-dashboard | Hari Ini |
+| `/sistem` | `src/features/systems/SystemsPage.tsx` → `SystemsPage` | web-dashboard | System list |
+| `/sistem/$systemId` | `src/features/systems/SystemDetailPage.tsx` → `SystemDetailPage` | web-dashboard | |
+| `/batch/$batchId` | `src/features/batches/BatchDetailPage.tsx` → `BatchDetailPage` | web-batch | |
+| `/batch/$batchId/scan` | `src/features/batches/ScanPage.tsx` → `ScanPage` | web-batch | Imbas AI |
+| `/tanam` | `src/features/crops/TanamPage.tsx` → `TanamPage` | web-misc | Batch ledger + crops |
+| `/tanam/baharu` | `src/features/batches/AddBatchPage.tsx` → `AddBatchPage` | web-batch | 3-step sheet flow |
+| `/tetapan` | `src/features/settings/SettingsPage.tsx` → `SettingsPage` | web-misc | |
+| `/masuk` | `src/features/auth/LoginPage.tsx` → `LoginPage` | web-misc | Sign in / first-run |
+
+Shell helpers exported from `@/router.tsx`:
+```ts
+export function useBatchId(): string;   // throws if used outside /batch/$batchId
+export function useSystemId(): string;  // throws if used outside /sistem/$systemId
+export function navigateTo(path: string): void;
+```
+
+The shell renders: skip link, desktop sidebar (≥56rem), mobile top bar, `<main id="main">`, mobile
+bottom tab bar, quick-add sheet, toasts, update banner and offline banner. Pages render
+`<PageHead …>` then their sections inside the page container; the shell owns `<h1>`? **No** — each
+page renders its own `<h1>` exactly once via `<PageHead title=…>`.
+
+## 3. Foundation CSS + mobile-native baseline (web-shell)
+
+`styles/tokens.css` is the appendix of `design-system.md` **verbatim** (`:root` light,
+`:root[data-theme="dark"]`, field-size media query). No component may hardcode a hex colour, a
+literal radius ≥ 24 px, a shadow, or a font stack outside this file.
+
+`styles/base.css` must implement the mobile-native baseline:
+
+```css
+html {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
+}
+body { overscroll-behavior: none; }
+.app { height: 100dvh; }                    /* app shell, never 100vh */
+.hero { min-height: 100svh; }               /* only if a hero ever fills the viewport */
+input, textarea, select { font-size: 16px; } /* touch minimum — prevents iOS zoom */
+@media (pointer: coarse) { input, textarea, select, .input { font-size: 16px; } }
+button, a, [role="button"], .chip, .tab, .segment {
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+@media (hover: hover) and (pointer: fine) { /* every :hover rule lives in here */ }
+.topbar { padding-top: env(safe-area-inset-top, 0px); }
+.tabbar, .sticky-foot { padding-bottom: env(safe-area-inset-bottom, 0px); }
+.sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
+.sheet-body { overscroll-behavior: contain; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+```
+Viewport meta, theme-color tags and apple meta tags are already in `index.html` (Lead-owned). The
+ThemeProvider updates both `theme-color` meta contents to the resolved top-bar colour and sets
+`<html data-theme>` + `<html lang>`.
+
+`styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`, `.badge`, `.btn`,
+`.field`, `.input`, `.sheet`, `.note`, `.empty`, `.stat`, `.chip`, `.list--divided`, `.page-head`,
+`.topbar`, `.tabbar`, `.site-nav`, `.update-banner`, `.push-prompt`, `.offline-banner`, `.toast`,
+`.stage-stepper`, `.overlap-timeline`, `.slot-grid`, `.method-chip`, `.crop-icon`, `.task-card`,
+`.batch-row`, `.health-badge`, `.log-timeline`, `.ab-due-row`, …). Feature CSS files are scoped by
+their page root class (`.page-hari-ini`, `.page-sistem`, `.page-batch`, `.page-add-batch`,
+`.page-scan`, `.page-tanam`, `.page-tetapan`, `.page-masuk`) and use tokens only.
+
+## 4. API client — `@/lib/api`
+
+```ts
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: ApiErrorCode;
+  readonly retryAfterSeconds?: number;
+}
+
+export const api: {
+  session(): Promise<SessionResponse>;
+  signUp(input: SignUpInput): Promise<AuthResponse>;
+  signIn(input: SignInInput): Promise<AuthResponse>;
+  signOut(): Promise<void>;
+  dashboard(): Promise<DashboardResponse>;
+  systems(): Promise<SystemsResponse>;
+  system(id: string): Promise<SystemDetailResponse>;
+  createSystem(input: CreateSystemInput): Promise<SystemResponse>;
+  updateSystem(id: string, input: UpdateSystemInput): Promise<SystemResponse>;
+  deleteSystem(id: string): Promise<void>;
+  crops(): Promise<CropsResponse>;
+  createCrop(input: CreateCropInput): Promise<CropResponse>;
+  updateCrop(id: string, input: UpdateCropInput): Promise<CropResponse>;
+  deleteCrop(id: string): Promise<void>;
+  batches(status?: "active" | "ready" | "completed" | "all"): Promise<BatchesResponse>;
+  batch(id: string): Promise<BatchResponse>;
+  createBatch(input: CreateBatchInput): Promise<BatchResponse>;
+  updateBatch(id: string, input: UpdateBatchInput): Promise<BatchResponse>;
+  startNursery(id: string, input: StartNurseryInput): Promise<StartNurseryResponse>;
+  advanceStage(id: string, input: AdvanceStageInput): Promise<BatchMutationResponse>;
+  abTopUp(id: string, input: AbTopUpInput): Promise<BatchMutationResponse>;
+  addNote(id: string, input: NoteInput): Promise<LogResponse>;
+  logs(id: string): Promise<LogsResponse>;
+  aiScan(id: string, file: Blob, locale: Locale): Promise<ScanResponse>;
+  vapidPublicKey(): Promise<VapidKeyResponse>;
+  subscribePush(input: SubscribeInput): Promise<SubscribeResponse>;
+  unsubscribePush(endpoint: string): Promise<void>;
+  testPush(): Promise<TestPushResponse>;
+  version(): Promise<VersionResponse>;
+  settings(): Promise<SettingsResponse>;
+  updateSettings(input: UpdateSettingsInput): Promise<SettingsResponse>;
+  deleteAccount(confirm: "DELETE"): Promise<void>;
+};
+```
+`ApiError` must carry `error.code` for localized handling. Network failure (no HTTP response) throws
+`ApiError` with `code: "INTERNAL"` and `status: 0`.
+
+## 5. Data hooks — `@/lib/hooks`
+
+TanStack Query v5 wrappers. Queries:
+
+| Hook | Returns |
+|---|---|
+| `useSession()` | `UseQueryResult<SessionResponse>` (staleTime ∞, invalidated on sign in/out) |
+| `useDashboard()` | `UseQueryResult<DashboardResponse>` |
+| `useSystems()` | `UseQueryResult<SystemsResponse>` |
+| `useSystem(id: string)` | `UseQueryResult<SystemDetailResponse>` |
+| `useCrops()` | `UseQueryResult<CropsResponse>` |
+| `useBatches(status?: "active" \| "ready" \| "completed" \| "all")` | `UseQueryResult<BatchesResponse>` |
+| `useBatch(id: string)` | `UseQueryResult<BatchResponse>` |
+| `useLogs(id: string)` | `UseQueryResult<LogsResponse>` |
+| `useVersion()` | `UseQueryResult<VersionResponse>` (staleTime 1 h) |
+
+Mutations (TanStack `useMutation`; they invalidate the affected queries and show error toasts
+themselves — pages do not need to duplicate that):
+
+| Hook | Variables |
+|---|---|
+| `useSignIn()` | `SignInInput` |
+| `useSignUp()` | `SignUpInput` |
+| `useSignOut()` | `void` |
+| `useCreateSystem()` | `CreateSystemInput` |
+| `useUpdateSystem()` | `{ id: string } & UpdateSystemInput` |
+| `useDeleteSystem()` | `{ id: string }` |
+| `useCreateCrop()` | `CreateCropInput` |
+| `useUpdateCrop()` | `{ id: string } & UpdateCropInput` |
+| `useDeleteCrop()` | `{ id: string }` |
+| `useCreateBatch()` | `CreateBatchInput` |
+| `useUpdateBatch()` | `{ batchId: string } & UpdateBatchInput` |
+| `useStartNursery()` | `{ batchId: string } & StartNurseryInput` (success toast + navigate to new batch is caller's choice; hook stores it in `onSuccess` result) |
+| `useAdvanceStage()` | `{ batchId: string } & AdvanceStageInput` |
+| `useAbTopUp()` | `{ batchId: string } & AbTopUpInput` |
+| `useAddNote()` | `{ batchId: string } & NoteInput` |
+| `useAiScan()` | `{ batchId: string; file: Blob }` (locale from i18n) |
+| `useUpdateSettings()` | `UpdateSettingsInput` |
+
+Offline behaviour (shell-owned): `useAdvanceStage`, `useAbTopUp`, `useAddNote`, and `useCreateBatch`
+fall back to the IndexedDB queue when `navigator.onLine === false` or a network error occurs:
+the mutation resolves successfully with the optimistic payload, a toast says the entry is saved on
+the device, queries are invalidated, and the queue flushes on `online`. Set
+`meta.suppressOfflineToast` on the mutation options to opt out. Everything else surfaces `ApiError`.
+
+## 6. Formatting — `@/lib/format`
+
+All dates go through these helpers (never call `toLocaleDateString` from a page):
+
+```ts
+export function useNow(intervalMs?: number): number;                  // default 60_000
+export function formatDate(ts: number, locale: Locale): string;       // "12 Jan 2027"
+export function formatDateShort(ts: number, locale: Locale): string;  // "12 Jan"
+export function formatWeekdayDate(ts: number, locale: Locale): string;// "Sabtu, 12 Jan 2027"
+export function formatRelativeDay(ts: number, locale: Locale, now?: number): string;
+// "Hari ini" | "Esok" | "Semalam" | "3 hari lagi" | "Lewat 2 hari" (BM) / EN mirror
+export function formatDays(days: number, locale: Locale): string;     // "25 hari" / "25 days"
+export function formatDateTime(ts: number, locale: Locale): string;   // "12 Jan 2027, 20:00"
+export function formatSlotCount(used: number, total: number, locale: Locale): string; // "2/6 slot"
+```
+
+Relative strings come from `common.json` (`relative.*`), including overdue handling.
+
+## 7. Providers — main.tsx (web-shell)
+
+`main.tsx` imports `@fontsource-variable/manrope` then `styles/tokens.css`, `styles/base.css`,
+`styles/system.css`; boots i18n synchronously from `ponica.lang` (fallback `ms`);
+wraps `<ThemeProvider><QueryClientProvider><RouterProvider router={router} /></QueryClientProvider></ThemeProvider>`
+with `<ToastProvider>` and `<SheetHost/>` managed inside the shell layout. Registers the service
+worker via `virtual:pwa-register` (`registerSW({ immediate: true, onNeedRefresh })`) and exposes the
+update state to the shell.
+
+## 8. UI primitives — `src/components/ui/*` (web-shell)
+
+All accept `className?: string` and forward `data-testid`. Common shapes:
+
+```ts
+Button: { variant?: "primary"|"secondary"|"ghost"|"danger"; size?: "sm"|"md"|"lg"; block?: boolean; loading?: boolean; icon?: ReactNode } & ButtonHTMLAttributes
+IconButton: { label: string; icon: ReactNode; variant?: "ghost"|"secondary" } & ButtonHTMLAttributes
+TextLink: { to?: string; href?: string; children: ReactNode } (router Link when `to`)
+Card: { ink?: boolean; flush?: boolean; children: ReactNode } & HTMLAttributes
+Section: { title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode; id?: string }
+Badge: { tone?: "ok"|"warn"|"danger"|"info"|"leaf"|"neutral"; dot?: boolean; children: ReactNode }
+StatusBadge: { state: "ok"|"due"|"overdue"|"done"|"active"|"draft"|"needs_action"|"critical" }
+TaskKindBadge: { kind: "germinate"|"ab_topup"|"harvest" }
+Row: { as?: "button"|"link"|"div"; to?: string; onClick?; tile?: ReactNode; title: ReactNode; sub?: ReactNode; value?: ReactNode; note?: ReactNode; chevron?: boolean }
+Field: { label: ReactNode; htmlFor: string; hint?: ReactNode; error?: ReactNode; children: ReactNode }
+Input / Textarea / Select: native props with `.input` / `.textarea` / `.select` classes
+DateField: { id: string; value: string /* YYYY-MM-DD */; onChange(value: string): void; label?: ReactNode; error?: ReactNode; max?: string; min?: string }
+Stepper: { id: string; value: number; min: number; max: number; onChange(value: number): void; label: string; suffix?: string }
+Segmented<T extends string>: { name: string; value: T; options: { value: T; label: ReactNode }[]; onChange(value: T): void; label?: string }
+Switch: { id: string; checked: boolean; onChange(checked: boolean): void; label: ReactNode; description?: ReactNode }
+Sheet: { open: boolean; onClose(): void; title: string; description?: string; children: ReactNode; footer?: ReactNode; size?: "md"|"lg" }
+PageHead: { title: ReactNode; sub?: ReactNode; backTo?: string; action?: ReactNode }   // renders the page's single <h1>
+Note: { tone?: "leaf"|"warn"|"danger"|"info"|"inset"; title?: ReactNode; children: ReactNode }
+EmptyState: { icon?: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode }
+ErrorState: { error: unknown; onRetry?(): void; title?: ReactNode }
+Skeleton: { lines?: number; height?: string }
+Stat: { label: ReactNode; value: ReactNode; hint?: ReactNode }
+Chip: { selected?: boolean; tone?: "leaf"|"water"|"sun"|"clay"|"sky"|"plum"|"slate"; children: ReactNode } & ButtonHTMLAttributes
+Disclosure: { summary: ReactNode; children: ReactNode; defaultOpen?: boolean }
+Progress: { value: number; max: number; label: string }
+Spinner: { label?: string }
+```
+
+## 9. Product components (web-shell)
+
+```ts
+CropIcon: { crop: CropRef | Crop; size?: number }                  // SVG identity icon by crop id/tone
+CropTile: { crop: Crop; selected?: boolean; onSelect?(crop: Crop): void; meta?: boolean }
+MethodIcon: { method: HydroMethod; size?: number }
+MethodChip: { method: HydroMethod }
+StageStepper: { stage: Stage; stageChangedAt?: number | null; compact?: boolean }
+OverlapTimeline: {
+  current: { crop: CropRef; startAt: number; harvestAt: number };
+  next?: { crop: CropRef; germinateAt: number; harvestAt: number } | null;
+  now?: number; variant?: "preview" | "full"; onViewFull?(): void;
+}
+SlotGrid: { totalSlots: number; batches: { id: string; crop: CropRef; slotsUsed: number }[]; size?: "sm"|"md"; interactive?: boolean; onEmptySlot?(): void; label?: string }
+BatchRow: { batch: BatchView; showSystem?: boolean }               // links to /batch/$batchId itself
+PushPrompt: { variant?: "card" | "compact" }                       // self-contained; may render null
+```
+`OverlapTimeline` renders an `aria-hidden` chart plus a real text summary (component i18n: common
+namespace) and never allows horizontal scrolling inside its card at 320–430 px.
+
+## 10. i18n
+
+- One namespace per workstream: `common` (web-shell), `dashboard`, `systems` (web-dashboard),
+  `batch`, `scan` (web-batch), `tanam`, `settings`, `auth` (web-misc).
+- Files: `src/i18n/resources/en/<ns>.json`, `src/i18n/resources/ms/<ns>.json` — **both languages,
+  every key**, BM primary copy, EN mirror. `ms` is the default; no fallback inside EN.
+- Namespaces are discovered with `import.meta.glob("../i18n/resources/*/*.json", { eager: true })`.
+  Use `useTranslation("<ns>")`; pages may read `common` keys for shared labels.
+- `common.json` keys guaranteed by web-shell:
+  `nav.{hariIni,sistem,tanam,tetapan,rekod}`, `actions.{save,cancel,delete,edit,close,back,retry,dismiss,reload,confirm,add,viewAll,seeAll}`,
+  `status.{ok,due,overdue,done,active,cancelled,draft,needsAction,critical}`,
+  `stages.{germination,seedling,vegetative,readyToHarvest,harvested}`,
+  `methods.{kratky,dwc,nft,wick}`, `health.{healthy,needsAttention,critical}`,
+  `relative.{today,tomorrow,yesterday,inDays,overdueDays,daysAgo}`,
+  `units.{days,day,slots,liter,ml,cm}`, `a11y.{loading,close,openMenu,moreActions}`,
+  `errors.{generic,network,required,invalid,rateLimited,aiLimit,signupsLocked,invalidCredentials}`,
+  `app.tagline`, `pwa.{updateTitle,updateBody,reload,offline,pushPromptTitle,…}`.
+  Other shared-component copy (timeline lanes, push prompt, quick add) also lives in `common`.
+- Never concatenate translated fragments; use interpolation (`{{count}} hari`).
+- `setLocale(locale)` from `@/lib/i18n` updates i18next, `<html lang>`, `ponica.lang`, and PATCHes
+  server settings when signed in.
+
+## 11. test ids (QA contract)
+
+Required `data-testid` values:
+
+- shell: `app-shell`, `skip-link`, `topbar`, `tabbar`, `tab-hari-ini`, `tab-sistem`, `tab-tanam`,
+  `tab-tetapan`, `quick-add`, `quick-add-sheet`, `update-banner`, `update-reload`, `offline-banner`,
+  `toast`
+- dashboard: `page-hari-ini`, `task-list`, `task-card`, `task-action`, `zero-gap-card`,
+  `zero-gap-start`, `batch-list`, `activity-list`, `push-prompt`
+- systems: `page-sistem`, `system-list`, `system-row`, `system-create`, `page-system-detail`,
+  `slot-grid`, `system-batch-list`, `system-edit`, `system-delete`
+- batch: `page-batch`, `stage-stepper`, `overlap-timeline`, `ab-topup`, `ai-scan`, `log-timeline`,
+  `batch-menu`, `harvest-confirm`
+- add batch: `page-add-batch`, `add-step-1`, `add-step-2`, `add-step-3`, `add-next`, `add-back`,
+  `add-plant`, `add-date`, `add-submit`
+- scan: `page-scan`, `scan-input`, `scan-analyzing`, `scan-result`, `scan-update-stage`,
+  `scan-save`
+- tanam: `page-tanam`, `batch-filter`, `crop-list`, `crop-create`, `crop-form`
+- settings: `page-tetapan`, `settings-language`, `settings-theme`, `settings-push`,
+  `settings-signups`, `settings-version`, `settings-signout`
+- auth: `page-masuk`, `auth-email`, `auth-password`, `auth-submit`, `auth-mode-toggle`
+
+## 12. Page requirements (summary — full visual detail in design-system §8)
+
+Each page ships: loading skeleton, empty state, error state (`ErrorState`), and its full interaction
+path in **both languages**. All interactive targets ≥ 44×44 px effective, visible focus ring, labels
+wired with `htmlFor`/`aria-describedby`, one `<h1>`. No page may hardcode user-facing English/BM
+strings; no fabricated numbers (dates come from the API/shared scheduler).
+
+- **Hari Ini**: greeting + real date; task cards (overdue first, up to 3, one primary action each);
+  quiet "Tiada tindakan hari ini" state; zero-gap deep-green `.card--ink` hero with next germination
+  date, days remaining, overlap timeline preview and 1-tap `Mulakan semaian` when due; active batch
+  rows (2–4); 3 newest activity entries; first-run empty state (no systems) with CTA. Mobile one
+  column; ≥75rem two columns. `PushPrompt` appears here only after the first batch exists.
+- **Sistem list**: cards/rows with method chip, slots used/total, next due, small SlotGrid preview,
+  create button, empty state explaining the four methods in one line each.
+- **Sistem detail**: name + method + edit; SlotGrid; batches; method guidance card from shared
+  `METHOD_PRESETS` (never invented); AB due; add batch; delete with inline confirm naming affected
+  batches.
+- **Batch detail**: crop + method + system + slot count; StageStepper; dates block (semai, pindah
+  tanam, jangkaan tuai, semaian seterusnya, AB due); overlap timeline when a next crop exists; log
+  timeline; sticky footer `Top-up AB` + `Imbas AI`; menu for stage change/harvest/cancel; harvest
+  confirm explains what it frees and the next germination date.
+- **Tambah batch**: 3 steps within one page (`Sistem & slot` → `Tanaman` → `Tarikh`), inline
+  validation, review step shows computed harvest + next germination before saving via
+  `computeBatchDates` (import from `@ponica/shared`), past date allowed with the note that it starts
+  at `Semai`. No hidden calculations.
+- **Imbas AI**: choose/capture photo → compressed preview (≤1024 px WebP ~80% via
+  `compressImage`) → analysing state with cancel → `ScanResultCard` → log saved by the mutation;
+  stage-diff chip applies `useAdvanceStage`. Failure states: permission/upload fallback, offline,
+  daily limit (fixed localized copy from spec §6.4), generic AI unavailable. Footnote
+  `Cadangan AI, bukan diagnosis.` on every result.
+- **Tanam**: segmented `Batch` / `Tanaman`; filterable ledger (Aktif, Sedia tuai, Selesai); crop
+  grid with presets + custom crops (total days, AB interval); custom crop form with BM/EN names,
+  day fields, AB interval, inline validation (total ≤ 365).
+- **Tetapan**: cards for Bahasa (instant), Paparan (System/Light/Dark), Peringatan (permission state,
+  test notification, per-type switches), Sistem (manage), Akaun (owner, sign-ups lock toggle,
+  sign out), Data (delete all with inline confirm), Perihal (version, update check, self-hosted
+  note), destructive Log keluar row at the very bottom.
+- **Masuk**: email + password; sign-in / create-owner-account modes; first-run explains the
+  three-step setup in one sentence and shows that this is a self-hosted instance; inline specific
+  errors (wrong password, locked sign-ups, rate limit with retry); no social login; BM primary,
+  language switch available before auth.
+
+## 13. Definition of done per workstream
+
+1. `pnpm --filter @ponica/web exec tsc --noEmit` clean (whole app, at integration time).
+2. Both locale files complete, no `t()` key missing in either language.
+3. All page states implemented (loading/empty/error) and reachable; no `console.error`.
+4. Test ids present; 44 px targets; keyboard-operable; ARIA labels on icon-only controls.
+5. Feature CSS uses tokens only; no raw hex, no gradients outside the hero card, no emoji.
+6. Report back to Lead: files created, checks run and their output, deviations, open questions.

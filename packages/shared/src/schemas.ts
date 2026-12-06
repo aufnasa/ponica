@@ -90,6 +90,13 @@ export const harvestSchema = z.object({
   clientId: z.string().uuid().optional(),
 });
 
+export const startNurserySchema = z.object({
+  cropId: z.string().min(1).max(64).optional(),
+  slotsUsed: z.number().int().min(1).max(200).optional(),
+  startedAt: z.number().int().positive().optional(),
+  note: z.string().trim().max(300).optional(),
+});
+
 export const updateBatchSchema = z.object({
   nextCropId: z.string().min(1).max(64).nullish(),
   slotsUsed: z.number().int().min(1).max(200).optional(),
@@ -141,6 +148,7 @@ export type AbTopUpInput = z.infer<typeof abTopUpSchema>;
 export type NoteInput = z.infer<typeof noteSchema>;
 export type HarvestInput = z.infer<typeof harvestSchema>;
 export type UpdateBatchInput = z.infer<typeof updateBatchSchema>;
+export type StartNurseryInput = z.infer<typeof startNurserySchema>;
 export type AiScanResultInput = z.infer<typeof aiScanResultSchema>;
 export type SubscribeInput = z.infer<typeof subscribeSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;

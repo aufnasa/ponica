@@ -236,6 +236,48 @@ export interface AuthResponse {
   settings: UserSettings;
 }
 
+export interface SessionResponse {
+  authenticated: boolean;
+  user: User | null;
+  settings: UserSettings | null;
+  hasUsers: boolean;
+}
+
+export interface SystemResponse {
+  system: SystemView;
+}
+
+export interface SystemDetailResponse {
+  system: SystemView;
+  batches: BatchView[];
+}
+
+export interface CropResponse {
+  crop: Crop;
+}
+
+export interface BatchMutationResponse {
+  batch: BatchView;
+  log: LogView;
+}
+
+export interface LogResponse {
+  log: LogView;
+}
+
+export interface StartNurseryResponse {
+  batch: BatchView;
+  parent: BatchView;
+}
+
+export interface SettingsResponse {
+  settings: UserSettings;
+}
+
+export interface TestPushResponse {
+  sent: number;
+}
+
 export interface MeResponse extends AuthResponse {
   hasUsers: boolean;
 }

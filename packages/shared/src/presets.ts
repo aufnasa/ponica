@@ -248,3 +248,14 @@ export const STAGE_ORDER: Stage[] = [
 export function cropTone(tone: Tone | undefined, isPreset = true): Tone {
   return tone ?? (isPreset ? "leaf" : CUSTOM_CROP_TONE);
 }
+
+/** Defaults for a fresh account. BM leads; theme follows the OS; reminders on. */
+export const DEFAULT_LOCALE: Locale = "ms";
+export const DEFAULT_USER_SETTINGS = {
+  language: DEFAULT_LOCALE,
+  theme: "system",
+  signupsOpen: true,
+  pushGerminate: true,
+  pushAb: true,
+  pushHarvest: true,
+} as const satisfies import("./types.js").UserSettings;

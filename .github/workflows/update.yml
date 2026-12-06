@@ -1,0 +1,87 @@
+name: Update from upstream
+
+# 1-click self-hosted update (technical-spec §8.3).
+# Merges the latest upstream release into this fork while preserving the owner's
+# apps/worker/wrangler.jsonc (real D1/R2/KV ids), then pushes to main, which triggers
+# Cloudflare Workers Builds -> `pnpm deploy`.
+#
+# No Git CLI needed by the grower: Actions tab -> "Update from upstream" -> Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      upstream_ref:
+        description: "Upstream branch or tag to merge (leave empty for the latest release, then main)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Merge upstream into main
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out this fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Resolve upstream repository and ref
+        id: resolve
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_VAR: ${{ vars.PONICA_UPSTREAM_REPO }}
+          INPUT_REF: ${{ inputs.upstream_ref }}
+          THIS_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          UPSTREAM="${REPO_VAR:-$THIS_REPO}"
+          REF="${INPUT_REF}"
+          if [ -z "$REF" ]; then
+            REF="$(curl -fsSL \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/$UPSTREAM/releases/latest" \
+              | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' || true)"
+          fi
+          if [ -z "$REF" ]; then REF="main"; fi
+          echo "upstream=$UPSTREAM" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "Updating from $UPSTREAM@$REF"
+
+      - name: Merge while preserving wrangler.jsonc
+        env:
+          UPSTREAM: ${{ steps.resolve.outputs.upstream }}
+          REF: ${{ steps.resolve.outputs.ref }}
+        run: |
+          set -euo pipefail
+          git config user.name "ponica-updater"
+          git config user.email "ponica-updater@users.noreply.github.com"
+          git remote add upstream "https://github.com/$UPSTREAM.git" 2>/dev/null || git remote set-url upstream "https://github.com/$UPSTREAM.git"
+          git fetch --no-tags upstream "$REF"
+          cp apps/worker/wrangler.jsonc /tmp/ponica-wrangler.jsonc
+          if ! git merge --no-edit FETCH_HEAD -m "chore: update from upstream $UPSTREAM@$REF"; then
+            git merge --abort || true
+            echo "::error::Upstream merge conflicted. Keep your wrangler.jsonc safe: resolve the conflict locally or open an issue upstream."
+            exit 1
+          fi
+          # The owner's Cloudflare resource ids must survive every update.
+          cp /tmp/ponica-wrangler.jsonc apps/worker/wrangler.jsonc
+          git add apps/worker/wrangler.jsonc
+          if ! git diff --cached --quiet; then
+            git commit --amend --no-edit
+          fi
+          git push origin HEAD
+
+      - name: Summary
+        run: |
+          echo "### Ponica updated" >> "$GITHUB_STEP_SUMMARY"
+          echo "Merged \`${{ steps.resolve.outputs.upstream }}@${{ steps.resolve.outputs.ref }}\`." >> "$GITHUB_STEP_SUMMARY"
+          echo "Your \`apps/worker/wrangler.jsonc\` was preserved." >> "$GITHUB_STEP_SUMMARY"
+          echo "Cloudflare Workers Builds will now rebuild the PWA, apply D1 migrations and redeploy." >> "$GITHUB_STEP_SUMMARY"
