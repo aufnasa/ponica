@@ -53,7 +53,7 @@ import type { LucideIcon } from "lucide-react";
 
 /**
  * Ponica UI icon set — [Lucide](https://lucide.dev/icons) wrapped once here so
- * the whole app shares one glyph language (the same family Finora uses) and
+ * the whole app shares one glyph language (a single family across the app) and
  * swapping the library stays a one-file change. Icons are decorative:
  * `aria-hidden` is always set, labels live on the owning control.
  *

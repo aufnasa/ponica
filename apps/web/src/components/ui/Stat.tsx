@@ -8,7 +8,7 @@ export interface StatProps extends TestIdProps {
   className?: string;
 }
 
-/** Finora stat: `.stat` > `.stat-label` + `.stat-value` + `.stat-sub` (hint). */
+/** The stat: `.stat` > `.stat-label` + `.stat-value` + `.stat-sub` (hint). */
 export function Stat({ label, value, hint, className, ...rest }: StatProps) {
   return (
     <div className={cx("stat", className)} data-testid={rest["data-testid"]}>

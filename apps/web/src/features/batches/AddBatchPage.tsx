@@ -53,7 +53,7 @@ const STEP_TITLE_KEYS: Record<WizardStep, string> = {
 };
 
 /**
- * Tambah batch (§8.4): Finora form language in a three-step page — Sistem & slot → Tanaman →
+ * Tambah batch (§8.4): form language in a three-step page — Sistem & slot → Tanaman →
  * Tarikh. Slot capacity is validated inline; the review shows the computed harvest AND the
  * next germination date from `computeBatchDates` before anything is saved. The action bar is
  * a safe-area-aware sticky footer above the mobile tab bar.

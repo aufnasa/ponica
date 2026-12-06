@@ -12,7 +12,7 @@ export interface SectionProps {
 }
 
 /**
- * Finora section: `.section` > `.section-head` (`.section-title`, optional
+ * The section: `.section` > `.section-head` (`.section-title`, optional
  * `.section-meta` and `.section-action`) followed by the section body. The
  * action slot receives the caller's ready-made control (typically a
  * `TextLink`/`Button` already carrying `.section-action`).

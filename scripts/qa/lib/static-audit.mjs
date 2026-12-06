@@ -424,7 +424,7 @@ export function auditCssSources({ root = REPO_ROOT } = {}) {
   );
 
   if (systemFile) {
-    // The shared primitives may live in system.css (Finora contract) or in scoped
+    // The shared primitives may live in system.css (shared contract) or in scoped
     // component stylesheets (sheet, product identity tiles); scan every CSS file.
     const allCss = cssFiles.map((file) => readText(file)).join("\n");
     const sharedClasses = [

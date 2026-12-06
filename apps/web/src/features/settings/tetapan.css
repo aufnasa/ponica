@@ -1,7 +1,7 @@
 /* ==========================================================================
-   Tetapan — Finora settings layer.
+   Tetapan — settings layer.
    --------------------------------------------------------------------------
-   Mirrors `finora/src/styles/views/reports.css` (`.view-settings` block),
+   Scoped to the settings view,
    rescoped to Ponica's page root. Shared primitives (.section, .card, .row,
    .pair, .badge, .note, .switch, .segmented, .btn, .icon-btn, .page-note) are
    consumed from system.css and never restyled globally. Tokens only.

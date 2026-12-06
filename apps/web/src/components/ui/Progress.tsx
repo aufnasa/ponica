@@ -9,11 +9,11 @@ export interface ProgressProps extends TestIdProps {
 }
 
 /**
- * Finora progress: `.progress > .progress-fill` driven by the inline `--value`
+ * The progress: `.progress > .progress-fill` driven by the inline `--value`
  * custom property, with the visible text in `.progress-caption` (state is never
  * colour alone). Ponica keeps the live `role="progressbar"` semantics on the
  * track: aria-valuenow is the real clamped value, the printed percentage may
- * exceed 100 for over-full caps exactly like Finora's contract.
+ * exceed 100 for over-full caps exactly like the shared contract.
  */
 export function Progress({ value, max, label, className, ...rest }: ProgressProps) {
   const safeMax = max > 0 ? max : 1;

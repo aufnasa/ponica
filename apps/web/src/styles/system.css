@@ -2654,7 +2654,7 @@
 /* ==========================================================================
    Ponica shell adaptation — scrolling mechanics only
    --------------------------------------------------------------------------
-   Everything above this line is Finora's system.css verbatim. Ponica renders
+   Everything above this line is the shared stylesheet verbatim. Ponica renders
    the same shell (desktop sidebar / mobile top bar + tab bar) but keeps the
    page region as its own scroll container instead of scrolling the document:
    the native route transition, sheet scroll-lock, scroll restoration and the
@@ -2856,7 +2856,7 @@
 
 /* Auth screens are outside the app shell: the bare chrome is a single full-height
    scroll region (no sidebar grid, no top/tab bar), so the auth card centres in the
-   viewport exactly as it does in Finora. */
+   viewport exactly as the shared shell does. */
 .auth-root {
   display: flex;
   flex-direction: column;
@@ -2869,8 +2869,7 @@
   width: 100%;
 }
 
-/* Ponica renders several Finora row/button patterns as router anchors (<a>) instead
-   of Finora's <button>s. The base hover underline is prose behaviour, not control
+/* Ponica renders several row/button patterns as router anchors (<a>) instead of `<button>`s. The base hover underline is prose behaviour, not control
    behaviour, so control-shaped anchors never underline. */
 a:where(
     .row,

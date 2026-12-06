@@ -8,9 +8,9 @@ export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>
 }
 
 /**
- * Finora icon action: a 44 px `.icon-btn` with a mandatory `aria-label`.
+ * The icon action: a 44 px `.icon-btn` with a mandatory `aria-label`.
  * `variant="secondary"` is the bordered control (`.icon-btn--bordered`);
- * the default is the quiet ghost action.
+ * The default is the quiet ghost action.
  */
 export function IconButton({
   label,

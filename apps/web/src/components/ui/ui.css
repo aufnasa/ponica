@@ -1,17 +1,17 @@
 /* ==========================================================================
-   UI kit — primitive styling that Finora's system.css does not define.
+   UI kit — primitive styling that the shared `system.css` does not define.
    --------------------------------------------------------------------------
-   Everything here speaks the Finora visual language (tokens only: no raw
+   Everything here speaks the shared visual language (tokens only: no raw
    colour, no gradient, no pure-black shadow, no !important outside the
    reduced-motion block, no literal radius >= 24px). Shared classes that
-   Finora already owns (.btn, .card, .row, .badge, .note, .empty, .progress,
+   the shared stylesheet already owns (.btn, .card, .row, .badge, .note, .empty, .progress,
    .stat, .segmented, .switch, .field, .input, .select, .textarea, .icon-tile,
    .sheet*) are never reset here; only the missing helpers live in this file.
    Imported once via `cx.ts` so every primitive that imports `cx` has it.
    ========================================================================== */
 
 /* ==========================================================================
-   Progress — Finora track + caption stack
+   Progress — progress track + caption stack
    ========================================================================== */
 
 /* `.progress` is the track itself; the optional caption sits under it. */
@@ -214,7 +214,7 @@
 /* ==========================================================================
    Mobile-native press feedback
    --------------------------------------------------------------------------
-   Finora's shared classes only carry hover styling, and touch has no hover:
+   the shared classes only carry hover styling, and touch has no hover:
    every interactive surface the kit renders gets a visible `:active` state on
    pointer-down, and hover stays inside the fine-pointer media query.
    ========================================================================== */

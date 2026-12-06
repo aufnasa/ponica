@@ -5,7 +5,7 @@
 }
 
 /* Batch ledger rows are anchors; keep the shell's fine-pointer link underline
-   out of instrument rows (Finora's own rows are buttons). */
+   out of instrument rows (the upstream rows are buttons). */
 .page-tanam .page-back,
 .page-tanam .row {
   text-decoration: none;

@@ -33,7 +33,7 @@ export interface TextLinkProps extends Omit<AnchorHTMLAttributes<HTMLAnchorEleme
   children: ReactNode;
 }
 
-/** Finora inline action: `.text-link` (44 px hit area, jade, semibold). */
+/** The inline action: `.text-link` (44 px hit area, jade, semibold). */
 export function TextLink({ to, href, children, className, ...rest }: TextLinkProps) {
   if (to) {
     return (

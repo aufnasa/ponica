@@ -12,7 +12,7 @@ export interface FieldProps {
 }
 
 /**
- * Finora field frame: `.field > .field-label` + the single control +
+ * field frame: `.field > .field-label` + the single control +
  * `.field-hint` / `.field-error`, with stable `${htmlFor}-hint` / `${htmlFor}-error`
  * ids. `aria-describedby` / `aria-invalid` are injected onto the single child
  * control unless the caller already set them explicitly.

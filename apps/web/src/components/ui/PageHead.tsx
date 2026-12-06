@@ -14,7 +14,7 @@ export interface PageHeadProps {
 }
 
 /**
- * Finora page header: `.page-head` > `.page-head-main` (desktop-only `.page-back`
+ * The page header: `.page-head` > `.page-head-main` (desktop-only `.page-back`
  * label + the single `h1.page-title` + `p.page-sub`) and `.page-head-side` for
  * the trailing control (segmented control, primary action).
  */

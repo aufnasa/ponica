@@ -1,6 +1,6 @@
 /* ==========================================================================
    Sistem detail — ownership: systems-dev.
-   Scoped under .page-system-detail; tokens only. Mirrors Finora's
+   Scoped under .page-system-detail; tokens only. Mirrors the
    .view-folder-detail: identity page head, summary instrument card with a stat
    grid + aggregate cap track, then section cards for the live parts of the
    system and a destructive zone with an inline confirmation.
@@ -10,7 +10,7 @@
   min-width: 0;
 }
 
-/* Links inside instrument rows and the desktop back link stay quiet: Finora
+/* Links inside instrument rows and the desktop back link stay quiet: the shared stylesheet
    renders its rows/back control as buttons, so the shell's link underline
    never appears there. Feature CSS restores that intent for anchors. */
 .page-system-detail .page-back,

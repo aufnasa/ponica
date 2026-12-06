@@ -213,10 +213,10 @@ No Git CLI is required for either step.
 
 ## Design, accessibility and quality bar
 
-The UI follows the sibling **Finora** app's design system **one-to-one** — both apps share one visual
-language: the same deep-navy + jade "financial cockpit" identity, Plus Jakarta Sans, token roles,
-component class contract and shell (SiteNav sidebar / TopBar + TabBar, both themes) — applied to
-Ponica's content and flows. Ponica ships a strict written design contract in
+The UI is built on one shared design-system contract: a deep-navy + jade "instrument cockpit"
+identity, Plus Jakarta Sans, token roles, a component class contract and a shell (SiteNav sidebar /
+TopBar + TabBar, both themes), applied to Ponica's content and flows. Ponica ships a strict written
+design contract in
 [`docs/design-system.md`](docs/design-system.md): one jade accent, real data only, text-not-colour-only
 state, 44 px targets, WCAG 2.2 AA both themes, reduced motion, complete BM + EN copy, and a mobile-native
 platform layer (safe areas, `100dvh`, 16 px touch fields, transparent tap highlight, gated hover,

@@ -10,7 +10,7 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement>, Te
 }
 
 /**
- * Finora button contract: `.btn` + `.btn--primary/.btn--secondary/.btn--ghost/
+ * The button contract: `.btn` + `.btn--primary/.btn--secondary/.btn--ghost/
  * .btn--danger` and the `--sm/--lg/--block` size modifiers. One 14 px label
  * size system-wide; only height, padding and radius change per size.
  */

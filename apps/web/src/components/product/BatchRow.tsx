@@ -16,7 +16,7 @@ export interface BatchRowProps extends TestIdProps {
 }
 
 /**
- * A batch in any ledger: Finora `.row` — crop identity tile, title + method/slot
+ * A batch in any ledger: the `.row` — crop identity tile, title + method/slot
  * meta, days-to-harvest figure, chevron.
  */
 export function BatchRow({ batch, showSystem = false, className, ...rest }: BatchRowProps) {

@@ -18,7 +18,7 @@ interface ScanResultCardProps {
 }
 
 /**
- * Non-destructive AI result card (Finora instrument-card composition). Never auto-advances
+ * Non-destructive AI result card (the instrument-card composition). Never auto-advances
  * the stage: the "Kemas kini peringkat" action only offers the batch's actual next stage, and
  * only when the AI estimate matches it. The AI-suggestion disclaimer is always a `.note`.
  */

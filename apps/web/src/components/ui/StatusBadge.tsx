@@ -11,7 +11,7 @@ export type StatusState =
   | "needs_action"
   | "critical";
 
-/** Finora badge tones: jade = positive, amber = near/due, red = over/critical. */
+/** badge tones: jade = positive, amber = near/due, red = over/critical. */
 const STATE_CLASS: Record<StatusState, string> = {
   ok: "is-ok",
   due: "is-warn",

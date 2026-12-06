@@ -1,13 +1,13 @@
 /* ==========================================================================
-   Auth (Masuk) — Finora auth layer ported onto the shared system contract.
+   Auth (Masuk) — auth layer on the shared contract.
    --------------------------------------------------------------------------
-   Reference: finora/src/styles/components/auth.css. Everything below is scoped
+   Everything below is scoped
    to `.auth-*` / `.page-masuk`; shared surfaces (`.card`, `.btn`, `.field`,
    `.input`, `.icon-btn`, `.note`, `.text-link`, `.segmented`) come from
    system.css, so this file only carries the login composition.
 
    Ponica keeps its invite-only flow (identify → password / create password),
-   so the Finora demo-account and local-fallback blocks are ported for contract
+   so the demo-account and local-fallback blocks are kept for contract
    completeness but no markup renders them today — see the note before that
    section. Every colour/spacing/type value is a token.
    ========================================================================== */
@@ -285,10 +285,10 @@
   }
 }
 
-/* ---------- Demo credentials (dev stack only) — ported, dormant ----------
-   Finora shows these only when the worker reports `demoMode`. Ponica's
+/* ---------- Demo credentials (dev stack only) — dormant ----------
+   These show only when the worker reports `demoMode`. Ponica's
    invite-only instance has no demo signal and no `auth.demo.*` copy, so the
-   markup is intentionally not rendered; the visual block stays ported so the
+   markup is intentionally not rendered; the visual block stays so the
    auth layer remains a complete design-system port. */
 
 .auth-demo {
@@ -391,8 +391,8 @@
   }
 }
 
-/* ---------- Local fallback (dev only) — ported, dormant ----------
-   Finora's `allowLocalFallback` has no Ponica counterpart (the app is always
+/* ---------- Local fallback (dev only) — dormant ----------
+   The local-fallback hook has no Ponica counterpart (the app is always
    server-backed), so this block is not rendered; see the demo note above. */
 
 .auth-alt {

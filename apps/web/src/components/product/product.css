@@ -1,14 +1,14 @@
 /* ==========================================================================
-   Product primitives — Ponica's garden components on the Finora contract.
+   Product primitives — Ponica's garden components on the shared contract.
    --------------------------------------------------------------------------
    Every class here is scoped to a product component root; none of it restyles
-   a shell class. Tokens only (Finora role names), no raw colours, no gradients
+   a shell class. Tokens only (token role names), no raw colours, no gradients
    outside the hero token, no pure-black shadows. Hover is always gated behind a
    fine pointer; touch feedback comes from :active. Targets are 44 px (--tap).
    ========================================================================== */
 
 /* ==========================================================================
-   1. Crop identity icon — Finora `.icon-tile` in the crop's tone family
+   1. Crop identity icon — the `.icon-tile` in the crop's tone family
    ========================================================================== */
 
 .icon-tile.crop-icon {
@@ -28,7 +28,7 @@
 }
 
 /* ==========================================================================
-   2. Method identity chip — Finora `.chip` in the method's tone family
+   2. Method identity chip — the `.chip` in the method's tone family
    ========================================================================== */
 
 .chip.method-chip {
@@ -188,7 +188,7 @@
 }
 
 /* ==========================================================================
-   4. Batch row — Finora `.row` with identity tile + method/slot meta
+   4. Batch row — the `.row` with identity tile + method/slot meta
    ========================================================================== */
 
 .batch-row .row-sub {
@@ -613,7 +613,7 @@
 }
 
 /* ==========================================================================
-   8. Push prompt — Finora card composition (head + chips + actions)
+   8. Push prompt — card composition (head + chips + actions)
    ========================================================================== */
 
 .card.push-prompt {

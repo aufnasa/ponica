@@ -566,7 +566,7 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
   const resolvedTheme = raw.mobileNative.theme;
   const htmlTheme = resolvedTheme.htmlDataTheme;
   const canvas = (resolvedTheme.canvas || "").trim().toLowerCase();
-  // Finora token --canvas (light #f4f6f8, dark #0a0a0a).
+  // The shared token `--canvas` (light #f4f6f8, dark #0a0a0a).
   const expectedCanvas = theme === "dark" ? "#0a0a0a" : "#f4f6f8";
   const canvasMatches = canvas === expectedCanvas;
   const themeOk =
@@ -670,7 +670,7 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
     } else {
       const tabbarBottomDelta = tabbar?.visible ? Math.abs(tabbar.rect.bottom - raw.mobileNative.innerHeight) : null;
       // Ponica keeps the tab-bar clearance on the shell's scroll region
-      // (#main.page-wrap, the internal-scroll variant of Finora's document scroll),
+      // (#main.page-wrap, the internal-scroll variant of the shared document scroll),
       // so a page that does not own a sticky footer can legitimately report 0 on
       // .page while the scroller itself pads the bar. Take the larger of both.
       const pagePadding = Math.max(

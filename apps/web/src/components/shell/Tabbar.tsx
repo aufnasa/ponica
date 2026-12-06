@@ -28,7 +28,7 @@ function scrollActiveTabToTop(event: MouseEvent<HTMLAnchorElement>): void {
 }
 
 /**
- * Mobile bottom bar (< 56rem), following Finora's TabBar: four destinations plus
+ * Mobile bottom bar (< 56rem), following the shared shell's TabBar: four destinations plus
  * the raised centre action. The add button is the only primary action on phones
  * and sits in the thumb zone.
  */

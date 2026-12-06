@@ -116,7 +116,7 @@ export default function SystemsPage() {
       .map((batch) => ({ id: batch.id, crop: batch.crop, slotsUsed: batch.slotsUsed }));
   }
 
-  /** Next due for a system, formatted like Finora's folder-row meta. */
+  /** Next due for a system, formatted like the folder-row meta. */
   function nextDueLabel(nextDueAt: number | null): string {
     if (nextDueAt === null) return t("list.noDue");
     return t("list.nextDue", { relative: formatRelativeDay(nextDueAt, locale, now) });

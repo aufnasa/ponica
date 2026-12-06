@@ -9,7 +9,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 
 - **Monorepo:** pnpm workspaces → `@ponica/shared`, `@ponica/web`, `@ponica/worker`.
 - **Web:** Vite 8 + React 19 + TypeScript strict, TanStack Router (code-based route tree) +
-  TanStack Query, i18next/react-i18next, own CSS (Finora tokens + base + Finora `system.css` verbatim +
+  TanStack Query, i18next/react-i18next, own CSS (shared tokens + base + `system.css` +
   the shell-scroll adaptation block + `ui`/`sheet`/product/feature CSS), Workbox `injectManifest` service
   worker via `vite-plugin-pwa`, self-hosted Plus Jakarta Sans variable font, Lucide icon adapter.
 - **Worker:** Hono 4 on a single Cloudflare Worker. D1 (Drizzle ORM for queries, hand-written SQL
@@ -37,7 +37,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 | D12 | Photos are private: `GET /api/photos/:key{.+}` requires a session and a key prefixed `photos/{userId}/`. R2 has no public URL. | Spec §9. |
 | D13 | The web app reads `APP_VERSION` and upstream release info from `GET /api/version`; the update banner is in-flow and never auto-reloads mid-form. | Spec §8.3 + design-system §8.9. |
 | D14 | The dashboard's "start nursery" action is a dedicated `POST /api/batches/:id/start-nursery` endpoint in addition to the spec's route list. | Encapsulates the linked-child batch + planned crop in one atomic call, keeps the UI to one tap. |
-| D15 | **The UI is Finora's design system ported one-to-one.** `tokens.css` is Finora's token file (deep-navy + jade, neutral OKLCH dark, Plus Jakarta Sans), `base.css` is Finora's base + a Ponica-native element layer, and `system.css` is Finora's stylesheet verbatim followed by one clearly-marked shell-scroll adaptation block. Screens follow the Finora pattern mapped in design-system §8; product content, copy and flows stay Ponica's. During the staged port a temporary legacy-token alias block in `tokens.css` kept not-yet-ported CSS compiling; it was removed when the port completed, so the token file is now exactly Finora's. | The product owner asked for the Ponica UI to follow the sibling Finora app one-to-one: one visual language and one component contract across both apps, while Ponica keeps its own product and data. Sharing the exact token/class contract removes per-screen design drift and makes the QA checks (tokens, classes, AA bar) reusable. |
+| D15 | **The UI uses one shared design-system contract.** `tokens.css` is the single token file (deep-navy + jade, neutral OKLCH dark, Plus Jakarta Sans), `base.css` is the shared base + a Ponica-native element layer, and `system.css` is the shared stylesheet followed by one clearly-marked shell-scroll adaptation block. Screens follow the pattern mapped in design-system §8; product content, copy and flows stay Ponica's. During the staged adoption a temporary legacy-token alias block in `tokens.css` kept not-yet-migrated CSS compiling; it was removed when the adoption completed. | One visual language and one component contract remove per-screen design drift and make the QA checks (tokens, classes, AA bar) reusable, while Ponica keeps its own product and data. |
 
 ## 3. Commands
 
@@ -89,16 +89,16 @@ must boot without optional vars: defaults are documented in the file.
 
 ## 6. Design and mobile-native baseline
 
-- The token roles from design-system §14 (Finora's, now byte-for-byte) are the only source of
-  colour/radius/type: `styles/tokens.css` is Finora's token file exactly (no aliases) plus the flat-surface
+- The token roles from design-system §14 are the only source of
+  colour/radius/type: `styles/tokens.css` is the single token file (no aliases) plus the flat-surface
   amendment below (the `--shadow-*` roles were retired on 6 December 2026),
-  `styles/system.css` is Finora's stylesheet verbatim — two retired-token value fixes in the file viewer and
-  every hover rule capability-gated — plus the marked shell-scroll block, and CSS that Finora does not own
+  `styles/system.css` is the shared stylesheet verbatim — two retired-token value fixes in the file viewer and
+  every hover rule capability-gated — plus the marked shell-scroll block, and CSS the shared stylesheet does not own
   (`components/ui/ui.css` + `sheet.css`, `components/product/product.css`, feature CSS) uses the same
   tokens. QA fails the build if a feature CSS file contains a raw hex colour, a gradient outside the
   hero/token layer, any `box-shadow` (flat rule), a non-1 px border width, or a `backdrop-filter` outside the
   sanctioned sheet/tab-bar/file viewer surfaces.
-- Mobile-native baseline is applied in `styles/base.css` (Finora's base + the marked "Ponica native layer";
+- Mobile-native baseline is applied in `styles/base.css` (the shared base + the marked "Ponica native layer";
   see frontend contract §3): viewport `viewport-fit=cover` + `interactive-widget=resizes-content`, light/dark
   `theme-color` synced from the explicit `THEME_COLORS` map in `lib/theme.tsx` (`#f4f6f8` / `#0a0a0a`, also
   pinned by the pre-paint background in `index.html`), transparent tap highlight, `overscroll-behavior:
@@ -106,7 +106,7 @@ must boot without optional vars: defaults are documented in the file.
   class-based fields never stay at the 14 px desktop size), `touch-action: manipulation`, `user-select` only
   on controls, `100dvh`, safe-area padding on the top bar, tab bar, sheet and sticky footers, hover rules
   behind `(hover: hover) and (pointer: fine)`, reduced-motion collapse.
-- The shell keeps Finora's visual composition but scrolls the internal `.page-wrap` region instead of the
+- The shell keeps the shared visual composition but scrolls the internal `.page-wrap` region instead of the
   document (system.css "Ponica shell adaptation" block): `.app` internal-scroll flex/grid layout, sticky
   `.sticky-foot` parked above the tab bar on phones, `.shell-notices` for the two `.note` banners, control
   router anchors without the prose hover underline, and `/masuk` on the bare `.auth-root` shell with no
@@ -129,11 +129,11 @@ The first build already carried the mobile-native baseline (viewport/theme-color
 - **Route transitions & scroll behaviour**: new screens start at the top, and content enters with a 180 ms
   fade + 4 px rise. Re-tapping the active tab scrolls that screen back to the top (platform gesture).
 - **Top-bar scroll edge effect**: elevation appears only when content is scrolled beneath it; pushed
-  screens (system detail, batch detail, scan, add batch) show Finora's back control in the top bar instead
+  screens (system detail, batch detail, scan, add batch) show the shared back control in the top bar instead
   of the brand, with the inline title fading in once the page title scrolls away.
-- **Shell notices + quick-add**: the update and offline banners are compact Finora `.note` notices inside
+- **Shell notices + quick-add**: the update and offline banners are compact `.note` notices inside
   `.shell-notices` (text-link action + icon-button dismiss, never blocking the page); the `+ Rekod` sheet
-  is a Finora `.row` list of quick actions (*Batch baharu*, *Top-up AB*, *Imbas AI*, *Nota*) followed by
+  is a shared `.row` list of quick actions (*Batch baharu*, *Top-up AB*, *Imbas AI*, *Nota*) followed by
   the same `.field`/`.input` contract for the inline amount/note forms.
 - **Photo viewing**: R2 photos open in an in-app ink lightbox (Escape, backdrop tap, focus restore,
   pinch-zoom allowed) instead of a new browser tab.
@@ -144,17 +144,17 @@ The first build already carried the mobile-native baseline (viewport/theme-color
   `index.html`; dark mode also flips the iOS standalone `apple-mobile-web-app-status-bar-style` meta from
   `default` to `black`, so installed status-bar glyphs stay legible in both themes.
 - **Icon system**: one adapter (`src/components/ui/icons.tsx`) wraps **Lucide** (`lucide-react`, the
-  same icon family Finora uses) and keeps the app-wide glyph language (`aria-hidden` always,
+  same icon family as the rest of the app) and keeps the app-wide glyph language (`aria-hidden` always,
   `currentColor`, shared stroke conventions). Feature icon modules re-export through it, so the whole UI
   (shell, screens, toasts) shares one icon language; swapping the library is a one-file change. Brand
   mark, crop glyphs and hydroponic method glyphs remain hand-drawn identity assets.
-- **Auth screen**: follows the Finora Login design one-to-one — one centred `.auth-card.card` on the
+- **Auth screen**: follows the shared Login design — one centred `.auth-card.card` on the
   canvas inside the bare `.auth-root` shell, brand mark + wordmark row with the BM/EN segmented control,
   `.field`/`.input` form contract, 44 px `.icon-btn.auth-reveal` password reveal, one primary CTA and a
   shield privacy footnote. First run (0 users) is the owner-registration card (e-mail + password + confirm
   + three first-run steps). Once accounts exist it is an identify flow: e-mail → password, or
   create-password for an owner-provisioned member; there is no registration affordance. Ponica keeps the
-  flow and copy; the visual layer is Finora's (see §6d).
+  flow and copy; the visual layer is shared (see §6d).
 - **Sign-out is a full navigation**: after clearing the session the shell replaces to `/masuk` with a full
   page load, so no still-mounted query can refetch with the dead cookie (console-clean boot, in-memory data
   dropped). Account deletion re-applies the accurate anonymous session before the route guard runs.
@@ -191,7 +191,7 @@ Ponica is a single-household self-hosted app, so accounts and data are separate 
 - **Reminders** are computed once per household batch and fanned out to every active member's devices,
   each with their own preferences and locale.
 
-## 6d. Finora design port (6 December 2026)
+## 6d. Design-system adoption (6 December 2026)
 
 **Flat-surface amendment (6 December 2026).** The owner removed elevation shadows and standardised every
 component border on the 1 px hairline. All `box-shadow` declarations were deleted (cards, buttons, sheets,
@@ -201,19 +201,19 @@ the scrim. Wrapper focus rings that used to be box-shadow glows (`.search:focus-
 `.input-group:focus-within`) are now real `outline: 2px solid var(--focus)` rings, so keyboard focus stays
 visible; every border width is 1 px (0 means none). The design-QA static audit enforces both rules.
 
-Decision D15: the UI was ported one-to-one onto the sibling Finora app's design system; the old Ponica
-green palette, previous typeface and older component contract are retired. The port is **complete**.
+Decision D15: the UI now follows one shared design-system contract; the old Ponica
+green palette, previous typeface and older component contract are retired. The adoption is **complete**.
 
-- **Token layer:** `styles/tokens.css` is Finora's token file **exactly** (358 lines, no alias block) —
+- **Token layer:** `styles/tokens.css` is the token file (358 lines, no alias block) —
   paper/ink/jade roles, neutral OKLCH dark ladder (dark `--canvas` authored as `#0a0a0a` then
   `oklch(14.5% 0 none)`), Plus Jakarta Sans, radius/space/motion/layout roles, brand-mark tokens,
   reduced-transparency/contrast and iOS field overrides. The temporary legacy-name aliases used during the
-  staged port were deleted when the port completed.
-- **Base layer:** `styles/base.css` is Finora's base verbatim plus a clearly-marked **"Ponica native
+  staged adoption were deleted when the contract was adopted.
+- **Base layer:** `styles/base.css` is the shared base plus a clearly-marked **"Ponica native
   layer"** (`#root` viewport height/isolation, `[hidden]`, `img { object-fit: cover }`, control
   `user-select`/`touch-callout`/`touch-action`, and the coarse-pointer block that raises `--text-field` to
   16 px and sets 16 px on `input, textarea, select, .input, .select, .textarea`).
-- **System layer:** `styles/system.css` is Finora's stylesheet verbatim with two retired-token value fixes
+- **System layer:** `styles/system.css` is the shared stylesheet verbatim with two retired-token value fixes
   in the file viewer (backdrop `var(--ink-surface)`, preview canvas `var(--surface)`) and **every hover rule
   capability-gated** behind `(hover: hover) and (pointer: fine)`, followed by the clearly-marked "Ponica
   shell adaptation — scrolling mechanics only" block: `.app` internal-scroll flex/grid layout, `.app-main`,
@@ -222,35 +222,35 @@ green palette, previous typeface and older component contract are retired. The p
   on phones, flush on desktop), `.topbar.is-elevated`, route-enter keyframes, control-shaped anchor links
   without the prose underline (hover-gated too), quick-add rows,
   reduced-transparency opaque tab bar and `.sheet-grab`.
-- **Shell:** Finora's SiteNav/TopBar/TabBar composition and classes (`components/shell/*`). Sidebar = brand
+- **Shell:** the SiteNav/TopBar/TabBar composition and classes (`components/shell/*`). Sidebar = brand
   wordmark + amber dot + the bilingual `nav.brandSub` subtitle, Rekod CTA, nav items, today instrument card,
   privacy line. Top bar shows the pushed-route back control (system detail, batch detail, scan, add batch)
   via `backTargetFor()`, otherwise brand + inline title with `.is-condensed`/`.is-elevated`. Tab bar = four
-  tabs + raised add. The quick-add sheet uses Finora `.row` list markup; the update/offline banners are
-  compact Finora `.note` notices in `.shell-notices`. `/masuk` renders the bare `.auth-root` shell.
-- **Primitives:** `components/ui/**` emit the Finora class contract (`.btn`, `.card`, `.row`, `.badge`,
+  tabs + raised add. The quick-add sheet uses `.row` list markup; the update/offline banners are
+  compact `.note` notices in `.shell-notices`. `/masuk` renders the bare `.auth-root` shell.
+- **Primitives:** `components/ui/**` emit the shared class contract (`.btn`, `.card`, `.row`, `.badge`,
   `.note`, `.field`, `.sheet`, …). Badge/Note legacy `leaf` maps internally to the jade family, Chip renders
-  Finora's `.filter`, Row carries a complete `.icon-tile tone-*`, Progress uses
-  `.progress` + `.progress-fill` (`--value`) + `.progress-caption`, Stat hint is `.stat-sub`. Finora-less
-  primitives live in `ui.css`; the sheet chrome (including the `body:has(.sheet-backdrop) .page-wrap` scroll
-  lock) lives in `sheet.css`. Icons are Lucide with all old export names kept.
+  the `.filter` contract, Row carries a complete `.icon-tile tone-*`, Progress uses
+  `.progress` + `.progress-fill` (`--value`) + `.progress-caption`, Stat hint is `.stat-sub`. Primitives the
+  shared stylesheet does not define live in `ui.css`; the sheet chrome (including the
+  `body:has(.sheet-backdrop) .page-wrap` scroll lock) lives in `sheet.css`. Icons are Lucide with all old export names kept.
 - **Product components:** `components/product/` + `product.css` with `tone.ts` mapping Ponica identity tones
-  to Finora's seven families (`leaf→cyan, water→blue, sun→amber, clay→rose, sky→slate, plum→violet,
+  to the seven identity families (`leaf→cyan, water→blue, sun→amber, clay→rose, sky→slate, plum→violet,
   slate→slate`); jade stays reserved for action/progress/selection.
-- **Screens:** each screen follows the Finora pattern mapped in design-system §8 (Hari Ini → Ringkasan
+- **Screens:** each screen follows the pattern mapped in design-system §8 (Hari Ini → Ringkasan
   cockpit, Masuk → Login, Sistem → Folder list/detail, Tanam → Folder list, Batch detail → Folder detail,
   Tambah batch → add form, Imbas AI → scanner, Tetapan → Tetapan) while keeping Ponica's content, copy,
   flows and signature instruments.
 - **Theme + PWA chrome:** `lib/theme.tsx` syncs both `theme-color` metas from an explicit `THEME_COLORS` map
   (light `#f4f6f8`, dark `#0a0a0a`); `index.html` pins the pre-paint background and the apple/PWA meta; the
-  manifest keeps Finora's brand install identity (`theme_color` `#1d5a43`, `background_color` `#f7f4ea`).
-- **i18n:** one bilingual key pair was added during the port — `common.nav.brandSub` ("Jurnal hidroponik" /
+  manifest keeps the brand install identity (`theme_color` `#1d5a43`, `background_color` `#f7f4ea`).
+- **i18n:** one bilingual key pair was added during the design-system adoption — `common.nav.brandSub` ("Jurnal hidroponik" /
   "Hydroponic log") for the sidebar brand subtitle; nothing else changed.
 - **Removed dependencies:** the previous font-source package (Plus Jakarta Sans is self-hosted in
   `src/assets/fonts` and loaded by `@font-face`) and the previous icon package (replaced by `lucide-react`
   through the one adapter).
 - **Evidence:** the final `pnpm qa` / `pnpm qa:e2e` runs regenerate [`qa-report.md`](qa-report.md) and the
-  install screenshots against the ported tree; no measurement numbers are hand-written.
+  install screenshots against the current tree; no measurement numbers are hand-written.
 
 ## 7. Testing strategy
 

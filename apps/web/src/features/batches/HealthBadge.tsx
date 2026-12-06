@@ -10,7 +10,7 @@ interface HealthBadgeProps {
 }
 
 /**
- * AI health result only: Finora `.badge` tone + icon + text, never colour alone.
+ * AI health result only: the `.badge` tone + icon + text, never colour alone.
  * Tones map to the shared status roles: healthy = jade, needs attention = amber, critical = red.
  */
 export function HealthBadge({ status, className }: HealthBadgeProps) {

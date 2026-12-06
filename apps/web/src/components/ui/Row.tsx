@@ -22,7 +22,7 @@ export interface RowProps {
 const TILE_CLASS_RE = /\b(icon-tile|avatar|crop-icon)\b/;
 
 /**
- * The row's first grid column is the identity tile itself (Finora passes the
+ * The row's first grid column is the identity tile itself (the shared pattern passes the
  * complete `.icon-tile`/`.avatar` element). A caller that hands over a bare
  * DOM node or plain content gets it wrapped in a neutral `.icon-tile`; a
  * component that renders its own tile (e.g. CropIcon) is rendered as-is so the
@@ -50,7 +50,7 @@ function renderTile(tile: ReactNode): ReactNode {
 }
 
 /**
- * Finora list row: `.row` = identity tile -> `.row-text` (`.row-title`/`.row-sub`)
+ * The list row: `.row` = identity tile -> `.row-text` (`.row-title`/`.row-sub`)
  * -> `.row-figure` (`.row-value`/`.row-note`) -> `.row-chevron`. Without a tile the
  * row uses `.row--bare`'s three columns.
  */

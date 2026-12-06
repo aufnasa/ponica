@@ -16,7 +16,7 @@ function readDismissedKey(): string | null {
 }
 
 /**
- * In-flow update notice (Finora `.note` pattern): the waiting service-worker
+ * In-flow update notice (the `.note` pattern): the waiting service-worker
  * update and/or a newer upstream release from `/api/version`. One text action
  * "Muat semula" + dismiss; never auto-reloads.
  */

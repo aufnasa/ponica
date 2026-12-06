@@ -4,7 +4,7 @@ import { IconAlertCircle, IconAlertTriangle, IconCheckCircle, IconInfo } from ".
 
 export type NoteTone = "leaf" | "warn" | "danger" | "info" | "inset" | "jade";
 
-/** Legacy Ponica tone names map onto Finora's note variants. */
+/** Legacy Ponica tone names map onto the note variants. */
 const TONE_CLASS: Record<NoteTone, string> = {
   leaf: "note--jade",
   jade: "note--jade",
@@ -30,7 +30,7 @@ export interface NoteProps extends TestIdProps {
   className?: string;
 }
 
-/** Finora notice: `.note` + variant `.note-icon + .note-body (.note-title/.note-text)`. */
+/** The notice: `.note` + variant `.note-icon + .note-body (.note-title/.note-text)`. */
 export function Note({ tone = "inset", title, children, className, ...rest }: NoteProps) {
   return (
     <div

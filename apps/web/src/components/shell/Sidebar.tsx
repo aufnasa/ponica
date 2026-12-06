@@ -28,7 +28,7 @@ const NAV_ITEMS = [
 ] as const;
 
 /**
- * Desktop navigation rail (≥ 56rem), following Finora's SiteNav:
+ * Desktop navigation rail (≥ 56rem), following the shared shell's SiteNav:
  * deep-navy surface, brand + one primary action, the primary destinations, the
  * current day summary as an instrument card, and the self-hosted privacy line.
  */

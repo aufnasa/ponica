@@ -82,7 +82,7 @@ function useOnline(): boolean {
 }
 
 /**
- * Imbas AI (§8.5): Finora scanner composition — an ink camera stage (full-bleed, thumb-zone
+ * Imbas AI (§8.5): scanner composition — an ink camera stage (full-bleed, thumb-zone
  * capture in a safe-area-aware sticky action bar) → compressed preview → analysing with
  * cancel → non-destructive result card. The stage photo is not clickable; the result photo
  * opens the opaque in-app lightbox. The stage diff chip is the only write, and it is explicit.

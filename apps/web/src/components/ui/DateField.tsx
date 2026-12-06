@@ -16,7 +16,7 @@ export interface DateFieldProps {
 }
 
 /**
- * Native date input inside the Finora field anatomy, with a visible calendar
+ * Native date input inside the field anatomy, with a visible calendar
  * affordance (`.date-field` in ui.css) and the platform picker on touch.
  */
 export function DateField({

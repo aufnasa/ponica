@@ -1,6 +1,6 @@
 /* ==========================================================================
    Ponica — Batch detail (.page-batch)
-   Finora folder-detail composition: identity header, ink summary instrument,
+   the folder-detail composition: identity header, ink summary instrument,
    stage stepper, AB row, overlap timeline and ledger log.
    Scoped to the view root and token-only: no raw colour, no gradients outside
    the ink card token, no shadows outside the elevation roles.
@@ -25,7 +25,7 @@
   }
 }
 
-/* ---------- Identity header (Finora folder-detail pattern) ---------- */
+/* ---------- Identity header (the folder-detail pattern) ---------- */
 
 .wb-batch-head {
   min-width: 0;

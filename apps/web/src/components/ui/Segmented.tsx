@@ -17,7 +17,7 @@ export interface SegmentedProps<T extends string> {
 }
 
 /**
- * Finora segmented control: `.segmented > .segment(.is-active)`, wrapped in a
+ * The segmented control: `.segmented > .segment(.is-active)`, wrapped in a
  * radio-group with roving tabindex and arrow-key navigation (Enter/Space
  * activate through the native button, never through hover).
  */

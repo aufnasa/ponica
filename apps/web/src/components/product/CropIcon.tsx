@@ -103,7 +103,7 @@ export interface CropIconProps extends TestIdProps {
 }
 
 /**
- * Crop identity tile: Finora `.icon-tile` in the crop's identity family. The
+ * Crop identity tile: the `.icon-tile` in the crop's identity family. The
  * crop glyph sits inside the tile; the tint is identity, never state.
  */
 export function CropIcon({ crop, size, className, ...rest }: CropIconProps) {

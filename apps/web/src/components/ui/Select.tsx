@@ -4,7 +4,7 @@ import { IconChevronDown } from "./icons";
 
 export type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & TestIdProps;
 
-/** Finora select: `.select-wrap > .select` + the decorative chevron glyph. */
+/** The select: `.select-wrap > .select` + the decorative chevron glyph. */
 export function Select({ className, children, ...rest }: SelectProps) {
   return (
     <span className="select-wrap">

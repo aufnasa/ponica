@@ -38,7 +38,7 @@ export interface PushPromptProps extends TestIdProps {
 }
 
 /**
- * Self-contained morning-reminder opt-in. Finora card composition: identity
+ * Self-contained morning-reminder opt-in. Card composition: identity
  * tile + card head, three reminder chips, then the primary/secondary actions.
  * Explains the reminders before the browser prompt and never triggers it on load;
  * dismissal is persisted.

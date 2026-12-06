@@ -7,7 +7,7 @@ export interface CardProps extends HTMLAttributes<HTMLDivElement>, TestIdProps {
   children: ReactNode;
 }
 
-/** Finora card: white instrument surface (`.card`), or the navy `.card--ink`. */
+/** Card: white instrument surface (`.card`), or the navy `.card--ink`. */
 export function Card({ ink = false, flush = false, className, children, ...rest }: CardProps) {
   return (
     <div className={cx("card", ink && "card--ink", flush && "card--flush", className)} {...rest}>

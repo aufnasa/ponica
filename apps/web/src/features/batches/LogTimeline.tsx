@@ -39,7 +39,7 @@ interface LogTimelineProps {
 }
 
 /**
- * Chronological batch ledger, newest first (Finora `.list--divided` + `.row` contract).
+ * Chronological batch ledger, newest first (the `.list--divided` + `.row` contract).
  * Long lists (> 8 entries) are grouped by MYT day; AI entries carry the stored health badge
  * and a photo thumbnail link.
  */

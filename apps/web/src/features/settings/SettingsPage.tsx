@@ -1,7 +1,7 @@
 /**
- * Tetapan — Finora settings card stack (design-system §8.5).
+ * Tetapan — settings card stack (design-system §8.5).
  *
- * Composition mirrors `/Users/ahmadauf/Documents/GitHub/finora/src/views/Settings.tsx`:
+ * Composition:
  * PageHead → section stack (`.section` + `.section-head` + `.card`/`.list--divided`/
  * `.row`/`.pair`) → a standalone destructive Log keluar row at the very bottom.
  * Feature content stays Ponica's: household accounts, theme, language, push
@@ -83,7 +83,7 @@ const THEME_ICONS: Record<ThemePreference, ReactNode> = {
 };
 type PushTone = "ok" | "warn" | "danger" | "neutral";
 
-/** Finora avatars carry one bold monogram; derive it without inventing a new name. */
+/** avatars carry one bold monogram; derive it without inventing a new name. */
 function initialsFor(member: User): string {
   const source = (member.name?.trim() || member.email).trim();
   return source.length > 0 ? source.charAt(0).toUpperCase() : "?";

@@ -11,7 +11,7 @@ export interface MethodChipProps extends TestIdProps {
   className?: string;
 }
 
-/** Method identity chip — Finora `.chip` in the method's identity family. */
+/** Method identity chip — the `.chip` in the method's identity family. */
 export function MethodChip({ method, className, ...rest }: MethodChipProps) {
   const { t } = useTranslation();
   const preset = METHOD_PRESETS[method];

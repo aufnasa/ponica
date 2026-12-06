@@ -8,7 +8,7 @@ export interface SkeletonProps extends TestIdProps {
 }
 
 /**
- * Quiet loading placeholder in the Finora surface language. Keeps the shared
+ * Quiet loading placeholder in the surface language. Keeps the shared
  * `.skeleton` / `.skeleton-line` class names because the QA harness waits for
  * those selectors to disappear before auditing a page.
  */

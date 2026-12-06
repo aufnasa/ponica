@@ -20,7 +20,7 @@ function clamp(value: number, min: number, max: number): number {
 
 /**
  * Number field with 44 px minus/plus controls and a live value. Follows the
- * Finora field anatomy (`.field` label + control) with a token-only `.stepper`
+ * field anatomy (`.field` label + control) with a token-only `.stepper`
  * control defined in ui.css; buttons expose descriptive aria-labels.
  */
 export function Stepper({

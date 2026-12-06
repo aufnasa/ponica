@@ -4,7 +4,7 @@ import { cx, type TestIdProps } from "./cx";
 export type BadgeTone = "ok" | "warn" | "danger" | "info" | "leaf" | "neutral" | "jade";
 
 /**
- * Legacy Ponica tone names map onto Finora's badge state classes; jade is the
+ * Legacy Ponica tone names map onto the badge state classes; jade is the
  * one positive/action family, so `leaf` (the old Ponica positive tone) is the
  * jade badge. State is always printed as text too — never colour alone.
  */

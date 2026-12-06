@@ -10,7 +10,7 @@ export interface DisclosureProps extends TestIdProps {
 }
 
 /**
- * Finora disclosure: native `details.disclosure > summary` (44 px+ hit area,
+ * The disclosure: native `details.disclosure > summary` (44 px+ hit area,
  * keyboard-operable by the platform) + `.disclosure-body`; the chevron rotates
  * from `[open]` state. No hover-only affordance.
  */

@@ -33,7 +33,7 @@ const MAX_TASKS = 3;
 const MAX_BATCHES = 4;
 const MAX_ACTIVITY = 3;
 
-/** Ring gauge geometry (same construction as the Finora cap gauge). */
+/** Ring gauge geometry (same construction as the cap gauge). */
 const GAUGE_RADIUS = 42;
 const GAUGE_CIRCUMFERENCE = 2 * Math.PI * GAUGE_RADIUS;
 

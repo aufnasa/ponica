@@ -283,8 +283,8 @@ textarea {
 }
 
 /* ==========================================================================
-   Ponica native layer — element-level additions on top of the Finora base.
-   (The visual system itself is Finora's; these only keep the installed-app
+   Ponica native layer — element-level additions on top of the shared base.
+   (The visual system itself is shared; these only keep the installed-app
    feel: exact viewport root, hidden-element semantics, touch text behaviour.)
    ========================================================================== */
 

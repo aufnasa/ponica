@@ -15,7 +15,7 @@ interface ABDueRowProps {
 
 /**
  * "Larutan AB" instrument row: identity tile + last top-up + next due (relative + absolute)
- * + the Top-up action. Finora `.row` contract; state is always text + colour via `.badge`.
+ * + the Top-up action. The `.row` contract; state is always text + colour via `.badge`.
  */
 export function ABDueRow({ nextAbDueAt, lastTopUpAt, now, onTopUp }: ABDueRowProps) {
   const { t } = useTranslation("batch");

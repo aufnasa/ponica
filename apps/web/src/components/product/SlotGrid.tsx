@@ -25,7 +25,7 @@ export interface SlotGridProps extends TestIdProps {
 /**
  * A system's net-pot holes. Occupied holes are small identity tiles in the
  * crop's tone family, empty holes are dashed; interactive grids make every
- * empty hole a 44 px button (Finora --tap) with its own label.
+ * empty hole a 44 px button (44 px `--tap`) with its own label.
  */
 export function SlotGrid({
   totalSlots,

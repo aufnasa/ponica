@@ -1,7 +1,7 @@
 /**
  * Ponica brand mark — the compact cut: a net pot with a two-leaf sprout.
  *
- * The full mark (Finora frame + pot + sprout) is the 96 px-and-up master in
+ * The full mark (the four-corner frame + pot + sprout) is the 96 px-and-up master in
  * `apps/web/public/icons/brand-mark.svg` and `scripts/generate-icons.mjs`. At the
  * in-app sizes (2.25 rem in the sidebar/auth card, 2 rem in the mobile top bar) the
  * frame collapses into four heavy corners, so the shell uses this compact crop:

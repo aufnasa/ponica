@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 
 export type TaskKind = "germinate" | "ab_topup" | "harvest";
 
-/** Finora tone families: seed = jade, AB top-up = blue, harvest = amber. */
+/** The tone families: seed = jade, AB top-up = blue, harvest = amber. */
 const KIND_CLASS: Record<TaskKind, string> = {
   germinate: "is-jade",
   ab_topup: "is-info",

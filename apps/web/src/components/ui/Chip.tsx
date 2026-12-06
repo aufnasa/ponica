@@ -3,7 +3,7 @@ import { cx, type TestIdProps } from "./cx";
 
 export type ChipTone = "leaf" | "water" | "sun" | "clay" | "sky" | "plum" | "slate" | "jade";
 
-/** Legacy identity tone names map onto Finora's seven tone families. */
+/** Legacy identity tone names map onto the seven tone families. */
 const TONE_FAMILY: Record<ChipTone, string> = {
   leaf: "jade",
   jade: "jade",
@@ -22,7 +22,7 @@ export interface ChipProps extends ButtonHTMLAttributes<HTMLButtonElement>, Test
 }
 
 /**
- * Selectable filter chip — the interactive half of Finora's `.filters` contract
+ * Selectable filter chip — the interactive half of the `.filters` contract
  * (`.filter` + `.is-active` for the current value). Renders as a 44 px button
  * with `aria-pressed`; identity tones are tint only, never state.
  */

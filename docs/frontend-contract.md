@@ -4,10 +4,9 @@ Hard interface contract for parallel work on `apps/web`. **Implement these expor
 exactly**; if a change is unavoidable, message the Lead first. Read
 [`design-system.md`](design-system.md) for visuals and [`api-contract.md`](api-contract.md) for data.
 
-> **Finora port:** the UI was ported one-to-one onto the sibling Finora app's design system (design-system
-> §15). Routes, page components, hooks, providers and test ids below are unchanged; the token names, class
-> contract and provider/font wiring are the Finora ones described in §3, §7 and §8. Product data and flows
-> are still Ponica's.
+> **Design-system contract:** the UI follows one shared design-system contract (design-system §15). Routes,
+> page components, hooks, providers and test ids below are unchanged; the token names, class contract and
+> provider/font wiring are described in §3, §7 and §8. Product data and flows are Ponica's.
 
 ## 1. Ownership map (write scopes)
 
@@ -58,24 +57,24 @@ once via `<PageHead title=…>`.
 
 ## 3. Foundation CSS + mobile-native baseline (Lead-owned / web-shell)
 
-The UI follows the sibling Finora app's design system **one-to-one** (see design-system §15). Three
+The UI follows one shared design-system contract (see design-system §15). Three
 foundation files are the only source of visual primitives:
 
-- `styles/tokens.css` — **Finora's token file exactly** (light `:root`, neutral OKLCH dark ladder under
+- `styles/tokens.css` — **the single token source** (light `:root`, neutral OKLCH dark ladder under
   `:root[data-theme='dark']` with the dark `--canvas` authored as `#0a0a0a` then `oklch(14.5% 0 none)`,
   brand-mark tokens, reduced-transparency/contrast overrides, the iOS field override): paper/ink/jade roles,
   Plus Jakarta Sans, radius/space/motion/layout roles. No component may hardcode a hex colour, a literal
   radius ≥ 24 px, any `box-shadow` or a font stack outside this file. The flat-surface amendment (6
   December 2026) makes every component border exactly 1 px and forbids shadows entirely — elevation is the
   1 px hairline plus the surface ladder; do not add a shadow to a new component. The temporary legacy-name
-  aliases used during the staged port were removed when the port completed; new code uses only the Finora
+  aliases used during the staged adoption were removed when the contract was adopted; new code uses only the shared
   roles.
-- `styles/base.css` — **Finora's base verbatim** plus a clearly-marked "Ponica native layer"
+- `styles/base.css` — **the shared base** plus a clearly-marked "Ponica native layer"
   (`#root` viewport height/isolation, `[hidden]`, `img { object-fit: cover }`, control
   `user-select`/`touch-callout`/`touch-action`, and the coarse-pointer 16 px field floor). It loads the
   self-hosted Plus Jakarta Sans variable woff2 (`src/assets/fonts/`) by `@font-face` and owns the
   mobile-native baseline below.
-- `styles/system.css` — **Finora's stylesheet verbatim** (with two retired-token value fixes in the file
+- `styles/system.css` — **the shared stylesheet** (with two retired-token value fixes in the file
   viewer — backdrop `var(--ink-surface)`, preview canvas `var(--surface)` — and every hover rule
   capability-gated behind `(hover: hover) and (pointer: fine)`), followed by one clearly-marked
   "Ponica shell adaptation — scrolling mechanics only" block: `.app` internal-scroll flex/grid at
@@ -87,7 +86,7 @@ foundation files are the only source of visual primitives:
   underline, quick-add rows, reduced-transparency tab bar and `.sheet-grab`
   touch-action. It never changes the visual language.
 
-Primitives Finora's stylesheet does not define live in `components/ui/ui.css` (spinner, skeleton, date
+Primitives the shared stylesheet does not define live in `components/ui/ui.css` (spinner, skeleton, date
 field, stepper, error state, press feedback); the sheet chrome — `.sheet*`, the drag layers and the
 `body:has(.sheet-backdrop) .page-wrap` scroll lock — lives in `components/ui/sheet.css`; product components
 own `components/product/product.css`. All of it is token-only.
@@ -133,7 +132,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 ```
 
 Viewport meta, the light/dark `theme-color` tags (`#f4f6f8` / `#0a0a0a`) and the apple meta tags live in
-`index.html` (Lead-owned); the manifest keeps Finora's brand install identity (`theme_color` #1d5a43,
+`index.html` (Lead-owned); the manifest keeps the brand install identity (`theme_color` #1d5a43,
 `background_color` #f7f4ea) for install/splash only. `lib/theme.tsx` syncs both `theme-color` metas from an
 explicit `THEME_COLORS` map (light `#f4f6f8`, dark `#0a0a0a`), sets `<html data-theme>` and keeps
 `<html lang>` in sync. Safe-area padding on the top bar, tab bar, sheet and sticky footer comes from the
@@ -144,7 +143,7 @@ Reduced motion is not the same as no feedback: under `reduce` the shell removes 
 collapse to ~0 ms. `styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`,
 `.badge`, `.btn`, `.field`, `.input`, `.sheet`, `.note`, `.empty`, `.stat`, `.chip`, `.list--divided`,
 `.page-head`, `.page`, `.topbar`, `.tabbar`, `.site-nav`, `.toast`, `.segmented`, `.filters`, `.switch`,
-`.search`, `.progress`, `.icon-tile`, `.tone-*`, …); `ui.css`/`sheet.css` add the primitives Finora's
+`.search`, `.progress`, `.icon-tile`, `.tone-*`, …); `ui.css`/`sheet.css` add the primitives the shared
 stylesheet does not define; the two PWA banners are plain `.note` notices in `.shell-notices` (the
 `update-banner` / `offline-banner` test ids stay). Feature CSS files are scoped by their page root class
 (`.page-hari-ini`, `.page-sistem`, `.page-system-detail`, `.page-batch`, `.page-add-batch`, `.page-scan`,
@@ -282,13 +281,13 @@ boots i18n synchronously from `ponica.lang` (fallback `ms`); wraps
 top/tab bars and the in-flow PWA notices. Registers the service worker via `./pwa`
 (`virtual:pwa-register` under the hood) and exposes the update state to the shell. The ThemeProvider owns
 `<html data-theme>`, both `theme-color` meta contents from the explicit `THEME_COLORS` map
-(light `#f4f6f8`, dark `#0a0a0a`) and the iOS status-bar meta; the manifest keeps Finora's brand install
+(light `#f4f6f8`, dark `#0a0a0a`) and the iOS status-bar meta; the manifest keeps the brand install
 identity (`#1d5a43` / `#f7f4ea`).
 
 ## 8. UI primitives — `src/components/ui/*` (web-shell)
 
-Every primitive emits Finora's `system.css` class contract (plus `ui.css`/`sheet.css` for the pieces
-Finora's stylesheet does not define) and never hardcodes a colour. All accept `className?: string` and
+Every primitive emits the shared `system.css` class contract (plus `ui.css`/`sheet.css` for the pieces the shared
+stylesheet does not define) and never hardcodes a colour. All accept `className?: string` and
 forward `data-testid`. UI icons come from the one Lucide adapter (`./icons.tsx`, `aria-hidden` always,
 named exports preserved). Common shapes:
 
@@ -297,7 +296,7 @@ Button: { variant?: "primary"|"secondary"|"ghost"|"danger"; size?: "sm"|"md"|"lg
 IconButton: { label: string; icon: ReactNode; variant?: "ghost"|"secondary" } & ButtonHTMLAttributes
 TextLink / AppLink: { to?: string; href?: string; children: ReactNode } (router Link when `to`)
 Card: { ink?: boolean; flush?: boolean; children: ReactNode } & HTMLAttributes
-CardHead / CardBody / CardFoot: Finora `.card-head` / `.card-body`(`--flush`) / `.card-foot`
+CardHead / CardBody / CardFoot: the `.card-head` / `.card-body`(`--flush`) / `.card-foot`
 Section: { title: ReactNode; meta?: ReactNode; action?: ReactNode; children: ReactNode; id?: string }
 Badge: { tone?: "ok"|"warn"|"danger"|"info"|"leaf"|"jade"|"neutral"; dot?: boolean; children: ReactNode }
 StatusBadge: { state: "ok"|"due"|"overdue"|"done"|"active"|"draft"|"needs_action"|"critical" }
@@ -325,16 +324,16 @@ PhotoViewer: { open: boolean; src: string; label: string; onClose(): void }
 
 **Legacy tone names are mapped internally, not exposed visually.** The retired Ponica tone names
 (`leaf`, `water`, `sun`, `clay`, `sky`, `plum`, `slate`) still appear in product data and existing page
-props; `Badge`/`Note`/`Chip` map them onto Finora's state classes and seven identity families
-(design-system §3.3) so pages keep compiling unchanged. New code uses Finora names (`jade`, `warn`,
+props; `Badge`/`Note`/`Chip` map them onto the state classes and seven identity families
+(design-system §3.3) so pages keep compiling unchanged. New code uses the shared names (`jade`, `warn`,
 `danger`, `info`; identity families `jade/blue/violet/amber/rose/cyan/slate`) and never treats identity
 tones as state.
 
 ## 9. Product components (web-shell)
 
-Built on the Finora contract (`.row`, `.icon-tile.tone-*`, `.chip`, `.card`, `.progress`, `.note`) and
+Built on the shared contract (`.row`, `.icon-tile.tone-*`, `.chip`, `.card`, `.progress`, `.note`) and
 styled in `components/product/product.css`; geometry that is Ponica's signature is kept (the chart and
-grids are instruments, not Finora copies), but surfaces, type and colour roles are Finora's.
+grids are instruments, not copied layouts), but surfaces, type and colour roles follow the shared contract.
 
 ```ts
 CropIcon: { crop: CropRef | Crop; size?: number }                  // SVG identity glyph by crop id/tone
@@ -359,7 +358,7 @@ SlotGrid: { totalSlots: number; batches: { id: string; crop: CropRef; slotsUsed:
 BatchRow: { batch: BatchView; showSystem?: boolean }               // links to /batch/$batchId itself
 PushPrompt: { variant?: "card" | "compact" }                       // self-contained; may render null
 toneFamily(tone, isPreset?) / toneClass(tone, isPreset?): ProductTone
-  // Ponica crop/method tone → Finora identity family (jade/blue/violet/amber/rose/cyan/slate)
+  // Ponica crop/method tone → identity family (jade/blue/violet/amber/rose/cyan/slate)
 ```
 `OverlapTimeline` renders an `aria-hidden` chart plus a real text summary (component i18n: common
 namespace) and never allows horizontal scrolling inside its card at 320–430 px. Identity tones are
@@ -431,54 +430,54 @@ legitimately render null, and `absent` ids must not render in that state.
 
 ## 12. Page requirements (summary — full visual detail in design-system §8)
 
-Each page reuses the Finora pattern mapped to it in design-system §8 (visual detail and the component
+Each page reuses the pattern mapped to it in design-system §8 (visual detail and the component
 contract are in design-system §7), and each ships: loading skeleton, empty state, error state
 (`ErrorState`), and its full interaction path in **both languages**. All interactive targets ≥ 44×44 px
 effective, visible focus ring, labels wired with `htmlFor`/`aria-describedby`, one `<h1>`. No page may
 hardcode user-facing English/BM strings; no fabricated numbers (dates come from the API/shared
 scheduler).
 
-- **Hari Ini** (Finora **Ringkasan cockpit**): `.page-hari-ini` with `PageHead` greeting + real date; the
+- **Hari Ini** (**Ringkasan cockpit**): `.page-hari-ini` with `PageHead` greeting + real date; the
   ink `.card--ink.dash-hero` (`.hero-glow`, `.hero-label`, `.hero-value`, `.hero-caption`, slot-usage
   `.gauge`, `.stat.on-ink` tiles) and a due/overdue `.note`; task cards (`.card.task-list`, overdue first,
   up to 3, one `.task-action` each) with a quiet "Tiada tindakan hari ini" `.empty-inline` state; active
   batch rows (2–4) and the zero-gap instrument card with `Mulakan semaian` when due; 3 newest activity
   entries; first-run empty state (no systems) with CTA. Mobile one column; ≥75rem two columns.
   `PushPrompt` appears here only after the first batch exists.
-- **Sistem list** (Finora **Folder list**): page head + primary create; `.card.system-card` rows
+- **Sistem list** (**Folder list**): page head + primary create; `.card.system-card` rows
   (`.row-metric.system-row`) with method identity tile, slots used/total figures and a progress track, plus
   a compact SlotGrid preview; empty state explaining the four methods in one line each.
-- **Sistem detail** (Finora **Folder detail**): page head with desktop back + name + method + edit;
+- **Sistem detail** (**Folder detail**): page head with desktop back + name + method + edit;
   SlotGrid; batches; method guidance card from shared `METHOD_PRESETS` (never invented); AB due; add
   batch; delete with inline confirm naming affected batches.
-- **Batch detail** (Finora **Folder detail**): crop + method + system + slot count; StageStepper; dates
+- **Batch detail** (**Folder detail**): crop + method + system + slot count; StageStepper; dates
   block (semai, pindah tanam, jangkaan tuai, semaian seterusnya, AB due); overlap timeline when a next
   crop exists; log timeline; sticky footer `Top-up AB` + `Imbas AI`; menu for stage change/harvest/cancel;
   harvest confirm explains what it frees and the next germination date.
-- **Tambah batch** (Finora **add form**): 3 steps within one page (`Sistem & slot` → `Tanaman` →
+- **Tambah batch** (**add form**): 3 steps within one page (`Sistem & slot` → `Tanaman` →
   `Tarikh`), inline validation, sticky action footer, review step shows computed harvest + next
   germination before saving via `computeBatchDates` (import from `@ponica/shared`), past date allowed
   with the note that it starts at `Semai`. No hidden calculations.
-- **Imbas AI** (Finora **scanner**): choose/capture photo → compressed preview (≤1024 px WebP ~80% via
+- **Imbas AI** (**scanner**): choose/capture photo → compressed preview (≤1024 px WebP ~80% via
   `compressImage`) → analysing state with cancel → `ScanResultCard` → log saved by the mutation;
   stage-diff chip applies `useAdvanceStage`. Failure states: permission/upload fallback, offline,
   daily limit (fixed localized copy from spec §6.4), generic AI unavailable. Footnote
   `Cadangan AI, bukan diagnosis.` on every result.
-- **Tanam** (Finora **Folder list pattern**): segmented `Batch` / `Tanaman`; each tab renders only its own
+- **Tanam** (shared **Folder-list pattern**): segmented `Batch` / `Tanaman`; each tab renders only its own
   section; the page-head primary CTA is tab-aware — `Tambah batch` on Batch, `Tambah tanaman`
   (`crop-create`, opens the crop sheet) on Tanaman — and is hidden while that tab's empty state is
   showing (the empty-state button carries the same id); filterable batch ledger (Aktif, Sedia tuai,
   Selesai); the crop library is the shared `.crop-list` hairline card of `CropTile` rows with
   presets + custom crops (total days, AB interval); custom crop form
   with BM/EN names, day fields, AB interval, inline validation (total ≤ 365).
-- **Tetapan** (Finora **card stack**, `.page--narrow`): sections in landed order — **Akaun** (owner:
+- **Tetapan** (**card stack**, `.page--narrow`): sections in landed order — **Akaun** (owner:
   household member list with role/status, add member by e-mail + optional name, remove member with inline
   confirm; member: own account + owner-managed note), **Paparan** (full-width icon-only System/Light/Dark segmented — monitor / sun / moon
   with localized `sr-only` names, 44 px segments, raised selection pill + `aria-checked`),
   **Bahasa** (instant segmented), **Peringatan** (permission state, test notification, per-type switches),
   **Sistem** (manage), **Data** (delete account with inline confirm), **Perihal** (version, update check,
   self-hosted note), destructive Log keluar row at the very bottom.
-- **Masuk** (Finora **Login**): no public registration, one centred auth card on the canvas. First run
+- **Masuk** (**Login**): no public registration, one centred auth card on the canvas. First run
   (0 users) shows owner registration (e-mail + password + confirm, three first-run steps, self-hosted
   privacy footnote). Once accounts exist it is a 3-step card: e-mail → `useIdentify` → password
   (`useSignIn`) or create-password (`useSetPassword`, password + confirm); identity row with "Tukar

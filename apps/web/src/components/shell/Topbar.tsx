@@ -7,13 +7,13 @@ export interface TopbarProps {
   titleKey: string;
   /** True once the page content has scrolled beneath the bar (scroll edge effect). */
   elevated?: boolean;
-  /** Pushed screens show Finora's back control instead of the brand. */
+  /** Pushed screens show the top-bar back control instead of the brand. */
   backLabel?: string;
   onBack?(): void;
 }
 
 /**
- * Mobile top bar (< 56rem), following Finora's TopBar: the brand (or a back
+ * Mobile top bar (< 56rem), following the shared shell's TopBar: the brand (or a back
  * control on pushed screens) and an inline title that fades in once the page
  * title scrolls away. Due work is surfaced by the Hari Ini tab and the
  * dashboard itself — there is no notification centre, so there is no bell.

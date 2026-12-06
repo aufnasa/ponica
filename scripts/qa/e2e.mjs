@@ -1348,7 +1348,7 @@ async function main() {
       };
       await clickByText(page, [t("settings", "theme.dark")], { root: rootSelector, selectors: options });
       const darkEvidence = await expectTheme("dark", "Gelap");
-      // The dark canvas is authored in OKLCH (Finora's neutral base); Chrome may
+      // The dark canvas is authored in OKLCH (the shared neutral base); Chrome may
       // serialize the live token as `lab(...)` or `oklch(...)`, so accept the
       // documented neutral base rather than a single serialization.
       const darkCanvasOk =
@@ -1540,7 +1540,7 @@ async function main() {
       const state = capture.state;
       // Expected, deliberate noise (not app defects):
       //  - POST /api/auth/identify → 404 for the removed-member probe (asserts account gone);
-      //    the browser logs a "failed to load resource" console line for it.
+      //    The browser logs a "failed to load resource" console line for it.
       const isExpectedIdentify = (item) =>
         String(item.url || "").includes("/api/auth/identify") ||
         String(item.text || "").includes("/api/auth/identify");

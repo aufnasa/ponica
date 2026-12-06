@@ -4,7 +4,7 @@
  * Ponica has no public registration after the first account. The screen therefore has two
  * shapes: first run (no users) registers the owner, and afterwards one calm card walks the
  * visitor through identify → password, or identify → create-password for an owner-provisioned
- * account. The card is Finora's auth composition one-to-one (`.auth-screen` > `.auth-card.card`
+ * account. The card is the shared auth composition (`.auth-screen` > `.auth-card.card`
  * > `.card-body.auth-body`, warm brand row, calm form density, shield privacy footnote); the
  * three-step flow and every contract below stay Ponica's.
  */
@@ -338,7 +338,7 @@ export default function LoginPage() {
     <div className="auth-screen page-masuk" data-testid="page-masuk">
       {/*
         `section`, not `main`: the shell already renders `<main id="main">` around this route,
-        and a document must only have one main landmark. The Finora class contract is unchanged.
+        and a document must only have one main landmark. The class contract is unchanged.
       */}
       <section className="auth-card card" aria-labelledby="auth-title">
         <div className="card-body auth-body">

@@ -20,7 +20,7 @@ function errorMessage(error: unknown): string | null {
 }
 
 /**
- * Destructive notice with a retry action. Finora has no dedicated error
+ * Destructive notice with a retry action. There is no dedicated error
  * primitive, so it composes the shared `.note note--danger` anatomy
  * (`.note-icon` + `.note-body`) with the `.error-state` hook for layout.
  */

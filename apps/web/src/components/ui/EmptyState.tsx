@@ -11,7 +11,7 @@ export interface EmptyStateProps extends TestIdProps {
 }
 
 /**
- * Finora empty state: `.empty` > `.empty-icon` + `h2.empty-title` +
+ * The empty state: `.empty` > `.empty-icon` + `h2.empty-title` +
  * `p.empty-text` + `.empty-action`. One sentence, one action — never a blank card.
  */
 export function EmptyState({ icon, title, description, action, className, ...rest }: EmptyStateProps) {

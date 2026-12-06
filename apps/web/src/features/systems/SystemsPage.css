@@ -1,6 +1,6 @@
 /* ==========================================================================
    Sistem — list screen. Ownership: systems-dev.
-   Scoped under .page-sistem; tokens only. Mirrors Finora's .view-folders
+   Scoped under .page-sistem; tokens only. Mirrors the .view-folders
    (search/filter-free): one divided instrument card on mobile, a two-column
    card grid from 56rem, FolderRow-style metric rows with a cap track.
    ========================================================================== */
@@ -16,7 +16,7 @@
   min-width: 0;
 }
 
-/* Rows and the desktop back link are anchors here; Finora's rows are buttons,
+/* Rows and the desktop back link are anchors here; the upstream rows are buttons,
    so keep the shell's fine-pointer link underline out of instrument UI. */
 .page-sistem .page-back,
 .page-sistem .system-row {

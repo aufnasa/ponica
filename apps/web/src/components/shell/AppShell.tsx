@@ -16,7 +16,7 @@ interface RouteStaticData {
   titleKey?: string;
 }
 
-/** Pushed screens get Finora's top-bar back control; tab roots keep the brand. */
+/** Pushed screens get the shared top-bar back control; tab roots keep the brand. */
 function backTargetFor(pathname: string): { to: string; labelKey: string } | null {
   const scan = /^\/batch\/([^/]+)\/scan$/.exec(pathname);
   if (scan?.[1]) return { to: `/batch/${scan[1]}`, labelKey: "nav.batch" };

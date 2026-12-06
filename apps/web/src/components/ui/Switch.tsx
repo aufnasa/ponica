@@ -12,7 +12,7 @@ export interface SwitchProps {
 }
 
 /**
- * Finora switch row: `label.switch > .switch-text (.switch-title + .switch-sub) +
+ * The switch row: `label.switch > .switch-text (.switch-title + .switch-sub) +
  * .switch-control > .switch-input + .switch-track`. The whole row is the hit
  * area (>= 56 px tall); the native checkbox keeps keyboard and AT semantics.
  */

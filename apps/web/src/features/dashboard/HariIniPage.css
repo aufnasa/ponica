@@ -1,6 +1,6 @@
 /* ==========================================================================
-   Hari Ini (dashboard) — Finora "Ringkasan" cockpit for the garden.
-   Owner: dashboard. Scoped under .page-hari-ini; tokens only (Finora role
+   Hari Ini (dashboard) — the "Ringkasan" cockpit for the garden.
+   Owner: dashboard. Scoped under .page-hari-ini; tokens only (token role
    names), no raw colours, no gradients outside the hero token. Hover is gated
    behind a fine pointer; touch feedback comes from :active.
    ========================================================================== */
@@ -17,7 +17,7 @@
 }
 
 /* Mobile: one column, sections in cockpit order. ≥75rem: two columns like
-   Finora Ringkasan (hero/alerts/actions left; batches/timeline/activity right). */
+   Ringkasan (hero/alerts/actions left; batches/timeline/activity right). */
 .page-hari-ini .dash-grid {
   display: flex;
   flex-direction: column;
@@ -163,7 +163,7 @@
   margin-left: auto;
 }
 
-/* ---------- Slot-usage ring (Finora cap-gauge construction) ---------- */
+/* ---------- Slot-usage ring (cap-gauge construction) ---------- */
 
 .page-hari-ini .dash-hero .gauge {
   position: relative;
