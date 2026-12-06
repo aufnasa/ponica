@@ -96,10 +96,10 @@ must boot without optional vars: defaults are documented in the file.
   single-use even under concurrency; invalid/expired/replayed claims share a generic `404`.
 - **Audit trail:** `audit_events` records auth/membership/account events (best effort — an audit write
   failure never fails the request). It never stores passwords, tokens, session ids or e-mail bodies.
-- **Security headers:** every `/api/*` response sets `nosniff`, `Referrer-Policy: no-referrer`,
+- **Security headers:** every `/api/*` JSON response sets `nosniff`, `Referrer-Policy: no-referrer`,
   `X-Frame-Options: DENY` + `CSP: default-src 'none'; frame-ancestors 'none'`, `Cache-Control: no-store`
-  (photo GET overrides to private/immutable) and HSTS on HTTPS. The built web app ships a static
-  `_headers` policy for the assets.
+  and HSTS on HTTPS; the photo proxy sets its own content-type/cache/ETag headers. The built web app
+  ships a static `_headers` policy for the assets.
 - **Outbound egress:** the GitHub release check (`api.github.com`, cached 24 h in KV), Web Push
   deliveries to the allowlisted official push services, and Workers AI inference through the platform
   binding. Web Push is a second outbound path — the earlier "only outbound request is the update

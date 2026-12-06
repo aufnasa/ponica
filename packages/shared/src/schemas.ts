@@ -189,6 +189,7 @@ export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
 export type IdentifyInput = z.infer<typeof identifySchema>;
 export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
 export type CreateUserInput = z.infer<typeof createUserSchema>;
+export type DeleteMemberInput = z.infer<typeof deleteMemberSchema>;
 
 /** Map-friendly labels used by the UI for the three task kinds. */
 export const TASK_KINDS = ["germinate", "ab_topup", "harvest"] as const;

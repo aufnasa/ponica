@@ -45,10 +45,15 @@ export function setSessionCookie(c: AppContext, token: string): void {
 }
 
 export function clearSessionCookie(c: AppContext): void {
-  // Clear both names: the HTTPS prefix changes with the transport, and a stale cookie
-  // from the other name must not keep authenticating the browser after sign-out.
-  deleteCookie(c, SESSION_COOKIE_HOST, { path: "/" });
-  deleteCookie(c, SESSION_COOKIE, { path: "/" });
+  // Clear the transport-matching cookie. The `__Host-` prefix is only valid with
+  // `Secure`, so over plain HTTP we must not emit a `__Host-` delete at all (Hono
+  // throws); over HTTPS both names are cleared so a stale unprefixed cookie from an
+  // older deployment cannot keep authenticating the browser after sign-out.
+  const secure = isSecureRequest(c);
+  if (secure) {
+    deleteCookie(c, SESSION_COOKIE_HOST, { path: "/", secure: true });
+  }
+  deleteCookie(c, SESSION_COOKIE, { path: "/", secure });
 }
 
 /** Best-effort client IP for rate limiting. */

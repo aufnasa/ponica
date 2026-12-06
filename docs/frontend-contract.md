@@ -188,11 +188,11 @@ export const api: {
   signUp(input: SignUpInput): Promise<AuthResponse>;
   signIn(input: SignInInput): Promise<AuthResponse>;
   signOut(): Promise<void>;
-  identify(input: IdentifyInput): Promise<IdentifyResponse>;
-  setPassword(input: SetPasswordInput): Promise<AuthResponse>;
+  identify(input: IdentifyInput): Promise<IdentifyResponse>; // status only, no display name
+  setPassword(input: SetPasswordInput): Promise<AuthResponse>; // requires the one-time inviteToken
   users(): Promise<UsersResponse>;
-  addUser(input: CreateUserInput): Promise<UserResponse>;
-  removeUser(id: string): Promise<void>;
+  addUser(input: CreateUserInput): Promise<CreateUserResponse>; // response carries inviteToken/inviteExpiresAt once
+  removeUser(id: string, input: DeleteMemberInput): Promise<void>; // { confirm: "DELETE" }
   dashboard(): Promise<DashboardResponse>;
   systems(): Promise<SystemsResponse>;
   system(id: string): Promise<SystemDetailResponse>;

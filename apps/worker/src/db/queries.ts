@@ -77,12 +77,24 @@ export const R2_DELETE_CHUNK_SIZE = 100;
 /** `list` page size while walking a photo prefix. */
 export const R2_LIST_PAGE_SIZE = 1_000;
 
+export interface R2DeletePrefixOptions {
+  /**
+   * Optional key filter (e.g. only the photo keys of the batches being deleted). Keys are
+   * filtered before the delete chunks are built, so deleted batch sizes stay bounded.
+   */
+  shouldDelete?: (key: string) => boolean;
+}
+
 /**
  * Delete every R2 object under `prefix`, walking list pages and deleting keys in bounded
  * chunks so photo cleanup never buffers an unbounded key list or exceeds R2 request
  * limits. Throws on storage failure; callers decide whether that is fatal.
  */
-export async function deleteR2Prefix(photos: R2Bucket, prefix: string): Promise<number> {
+export async function deleteR2Prefix(
+  photos: R2Bucket,
+  prefix: string,
+  options: R2DeletePrefixOptions = {},
+): Promise<number> {
   let cursor: string | undefined;
   let deleted = 0;
   do {
@@ -91,7 +103,9 @@ export async function deleteR2Prefix(photos: R2Bucket, prefix: string): Promise<
       limit: R2_LIST_PAGE_SIZE,
       ...(cursor ? { cursor } : {}),
     });
-    const keys = page.objects.map((object) => object.key);
+    const keys = page.objects
+      .map((object) => object.key)
+      .filter((key) => options.shouldDelete?.(key) ?? true);
     for (const chunk of chunkValues(keys, R2_DELETE_CHUNK_SIZE)) {
       await photos.delete(chunk);
       deleted += chunk.length;
@@ -115,6 +129,34 @@ export async function deletePhotoPrefixesBestEffort(
       await deleteR2Prefix(photos, prefix);
     } catch (error) {
       console.error(`${label}: failed to purge R2 photo prefix ${prefix}`, error);
+    }
+  }
+}
+
+/**
+ * Purge the photos of the batches being deleted. One list walk per owning household (the
+ * keys are `photos/{ownerId}/{batchId}/…`, so the batch id is the third path segment),
+ * which keeps the R2 subrequest count low on a large system. Best-effort like the rest of
+ * the cascade cleanup.
+ */
+export async function deleteBatchPhotoPrefixesBestEffort(
+  photos: R2Bucket,
+  label: string,
+  batchRows: Array<{ batchId: string; userId: string }>,
+): Promise<void> {
+  const idsByOwner = new Map<string, Set<string>>();
+  for (const row of batchRows) {
+    const ids = idsByOwner.get(row.userId) ?? new Set<string>();
+    ids.add(row.batchId);
+    idsByOwner.set(row.userId, ids);
+  }
+  for (const [ownerId, batchIds] of idsByOwner) {
+    try {
+      await deleteR2Prefix(photos, `photos/${ownerId}/`, {
+        shouldDelete: (key) => batchIds.has(key.split("/")[2] ?? ""),
+      });
+    } catch (error) {
+      console.error(`${label}: failed to purge R2 photos for deleted batches of ${ownerId}`, error);
     }
   }
 }
@@ -565,11 +607,10 @@ export async function deleteSystemCascade(
   }
   await db.delete(hydroSystems).where(eq(hydroSystems.id, systemId));
   if (photos && batchRows.length > 0) {
-    // Keys are `photos/{dataUserId}/{batchId}/{timestamp}.{ext}`, one prefix per batch.
-    await deletePhotoPrefixesBestEffort(
+    await deleteBatchPhotoPrefixesBestEffort(
       photos,
       "system delete",
-      batchRows.map((row) => `photos/${row.userId}/${row.id}/`),
+      batchRows.map((row) => ({ batchId: row.id, userId: row.userId })),
     );
   }
 }

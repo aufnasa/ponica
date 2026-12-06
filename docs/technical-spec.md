@@ -389,7 +389,7 @@ Uses the **D1 binding name (`DB`)** so migrations succeed even if the user renam
 
 ## 10. Suggested v1 Implementation Milestones
 
-1. **Milestone 1 — Monorepo & One-Click Deploy Skeleton:** Set up `pnpm` monorepo, Hono + Workers Static Assets, Drizzle D1 migrations, Better Auth, and verify the **"Deploy to Cloudflare"** button + `update.yml` workflow end-to-end.
+1. **Milestone 1 — Monorepo & One-Click Deploy Skeleton:** Set up `pnpm` monorepo, Hono + Workers Static Assets, Drizzle D1 migrations, the Worker's own session auth, and verify the **"Deploy to Cloudflare"** button + `update.yml` workflow end-to-end.
 2. **Milestone 2 — Core Hydroponic Tracker & Zero-Gap Scheduler:** Implement hydroponic methods, local crop presets + custom crops, batch lifecycle, stage & AB top-up logging, and the overlap timeline UI (BM + EN).
 3. **Milestone 3 — Web Push Reminders:** Implement auto-generated VAPID keys in KV, PWA Service Worker push subscription UI, and the daily Cloudflare Cron trigger.
 4. **Milestone 4 — AI Photo Health Scanner:** Implement client-side image compression, R2 upload, Workers AI structured JSON analysis, auto-logging, and `429` daily-limit handling.

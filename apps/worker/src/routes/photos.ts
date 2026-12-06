@@ -21,9 +21,21 @@ photoRoutes.get("/:key{.+}", async (c) => {
   if (!object?.body) {
     throw new ApiError("NOT_FOUND", "Photo not found.", 404);
   }
+  // This route returns a raw Response, which bypasses the Hono middleware header map,
+  // so it must set the API security headers itself (the shared middleware still covers
+  // every JSON/error response).
+  const forwardedProto = (c.req.header("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase();
+  const secure = forwardedProto === "https" || c.req.url.startsWith("https:");
   const headers = new Headers();
   headers.set("content-type", object.httpMetadata?.contentType ?? "application/octet-stream");
   headers.set("cache-control", "private, max-age=31536000, immutable");
   headers.set("etag", object.httpEtag);
+  headers.set("x-content-type-options", "nosniff");
+  headers.set("referrer-policy", "no-referrer");
+  headers.set("x-frame-options", "DENY");
+  headers.set("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  if (secure) {
+    headers.set("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
   return new Response(object.body, { status: 200, headers });
 });

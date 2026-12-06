@@ -73,8 +73,9 @@ pnpm deploy
 2. Skrin **Masuk** muncul dalam Bahasa Melayu.
 3. Pilih **Cipta akaun** — akaun pertama menjadi **pemilik** instance. Selepas itu tiada
    pendaftaran awam: pemilik menambah ahli keluarga di **Tetapan → Akaun**. Aplikasi memaparkan
-   **pautan/token jemputan sekali sahaja** (sah 7 hari) — salin dan berikan kepada ahli melalui
-   saluran peribadi. Ahli membuka pautan itu (atau memasukkan token pada skrin masuk) dan
+   **pautan/token jemputan sekali sahaja** (sah 7 hari; berbentuk
+   `https://<domain>/masuk?email=…&invite=…`) — salin dan berikan kepada ahli melalui saluran
+   peribadi. Ahli membuka pautan itu (atau memasukkan token pada skrin masuk) dan
    menetapkan kata laluan sendiri. Jika token tamat atau sudah digunakan, buang ahli itu dan
    tambah semula untuk menjana token baharu.
 4. Masukkan emel + kata laluan (minimum **12 aksara**) dan masuk.
@@ -121,10 +122,18 @@ lama seperti berikut.
      "SELECT id, parent_batch_id, status, created_at FROM batches WHERE parent_batch_id = '<id-induk>';"
    ```
 
-   Selesaikan pendua sebelum deploy — sama ada padam anak berlebihan (`DELETE FROM batches WHERE id =
-   '<id-anak>';`, berserta log dan gambarnya) atau lepaskan pautannya (`UPDATE batches SET
-   parent_batch_id = NULL WHERE id = '<id-anak>';`, menjadikannya batch biasa). Jangan edit data secara
-   manual tanpa sandaran.
+   Selesaikan pendua sebelum deploy. Cara paling selamat ialah **lepaskan pautan** anak berlebihan
+   supaya ia kekal sebagai batch biasa:
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "UPDATE batches SET parent_batch_id = NULL WHERE id = '<id-anak>';";
+   ```
+
+   Jika anda benar-benar mahu memadam anak itu, `DELETE FROM batches WHERE id = '<id-anak>';` — log
+   berkaitan dipadam melalui *foreign-key cascade*, tetapi objek R2 batch itu tidak dipadam oleh SQL
+   (aplikasi hanya membersihkan R2 semasa padam sistem/akaun). Jangan edit data secara manual tanpa
+   sandaran.
 
 3. **Deploy seperti biasa** — migrasi akan berjalan sekali sahaja:
 
@@ -132,10 +141,11 @@ lama seperti berikut.
    pnpm deploy
    ```
 
-4. **Semak persekitaran:** `SESSION_SECRET` sudah **tidak digunakan** — jika anda pernah menetapkannya,
-   buang sahaja (`wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS` kekal pilihan
-   (lalai **600000**, minimum **100000**); jangan turunkan di produksi. `DEV_MOCK_AI` hanya untuk
-   pembangunan tempatan.
+4. **Semak persekitaran:** tiada rahsia baharu diperlukan. `SESSION_SECRET` sudah **tidak digunakan**
+   — jika anda pernah menetapkannya, buang sahaja
+   (`pnpm --filter @ponica/worker exec wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS`
+   kekal pilihan (lalai **600000**, minimum **100000**); jangan turunkan di produksi. `DEV_MOCK_AI`
+   hanya untuk pembangunan tempatan.
 
 5. **Pilihan: lapisan pertahanan tambahan Cloudflare.** Di hadapan Worker anda boleh menambah
    **Cloudflare Access** (Zero Trust) untuk mengehadkan akses kepada ahli keluarga, atau **WAF rate
@@ -143,7 +153,7 @@ lama seperti berikut.
    dibenarkan untuk PWA dan API, dan notifikasi push tidak melalui Access.
 
 6. **Pemantauan selepas naik taraf:**
-   - Lihat log Worker (`wrangler tail` atau Workers Logs): baris
+   - Lihat log Worker (`pnpm --filter @ponica/worker exec wrangler tail` atau Workers Logs): baris
      `cron reminder job complete` menunjukkan `reminders`, `sent`, `pruned`, `skipped` dan `truncated`;
      `truncated: true` bermaksud lebih banyak peringatan daripada bajet 40 hantar setiap larian.
    - Tugas harian juga membersihkan baris `rate_limits` selepas tetingkapnya tamat (~1 jam) dan
@@ -247,8 +257,9 @@ pnpm deploy
 2. The **Masuk / Sign in** screen appears (BM by default — switch to EN at the top).
 3. Choose **Create account** — the first account becomes the instance **owner**. After that there is
    no public sign-up: the owner adds household members in **Tetapan → Akaun**. The app shows the
-   **invite link/token exactly once** (valid 7 days) — copy it and pass it to the member privately.
-   The member opens that link (or enters the token on the sign-in screen) and sets their own password.
+   **invite link/token exactly once** (valid 7 days; shaped like
+   `https://<domain>/masuk?email=…&invite=…`) — copy it and pass it to the member privately. The
+   member opens that link (or enters the token on the sign-in screen) and sets their own password.
    If the token expires or is already used, remove the member and add them again for a fresh token.
 4. Enter an email + password (at least **12 characters**) and sign in.
 
@@ -294,9 +305,18 @@ existing data.
      "SELECT id, parent_batch_id, status, created_at FROM batches WHERE parent_batch_id = '<parent-id>';"
    ```
 
-   Resolve the duplicates before deploying — either delete the extra child (`DELETE FROM batches WHERE
-   id = '<child-id>';`, with its logs and photos) or detach it (`UPDATE batches SET parent_batch_id =
-   NULL WHERE id = '<child-id>';`, making it a normal batch). Never hand-edit data without a backup.
+   Resolve the duplicates before deploying. The safest option is to **detach** the extra child so it
+   stays a normal batch:
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "UPDATE batches SET parent_batch_id = NULL WHERE id = '<child-id>';";
+   ```
+
+   If you really want to delete that child, `DELETE FROM batches WHERE id = '<child-id>';` — its logs
+   are removed by the foreign-key cascade, but the batch's R2 photo objects are not deleted by SQL
+   (the app only purges R2 through the system/account deletion flows). Never hand-edit data without a
+   backup.
 
 3. **Deploy as usual** — the migration runs once:
 
@@ -304,9 +324,11 @@ existing data.
    pnpm deploy
    ```
 
-4. **Check the environment:** `SESSION_SECRET` is **no longer used** — delete it if you had set one
-   (`wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS` stays optional (default
-   **600000**, minimum **100000**); do not lower it in production. `DEV_MOCK_AI` is local-only.
+4. **Check the environment:** no new secrets are required. `SESSION_SECRET` is **no longer used** —
+   delete it if you had set one
+   (`pnpm --filter @ponica/worker exec wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS`
+   stays optional (default **600000**, minimum **100000**); do not lower it in production.
+   `DEV_MOCK_AI` is local-only.
 
 5. **Optional: extra Cloudflare defence layers.** You may put the Worker behind **Cloudflare Access**
    (Zero Trust) to restrict access to the household, or add a **WAF rate-limiting rule** for
@@ -314,7 +336,8 @@ existing data.
    API, and push notifications do not travel through Access.
 
 6. **Post-upgrade monitoring:**
-   - Watch Worker logs (`wrangler tail` or Workers Logs): the `cron reminder job complete` line reports
+   - Watch Worker logs (`pnpm --filter @ponica/worker exec wrangler tail` or Workers Logs): the
+     `cron reminder job complete` line reports
      `reminders`, `sent`, `pruned`, `skipped` and `truncated`; `truncated: true` means more reminders
      were due than the 40-sends-per-run budget.
    - The daily job also purges `rate_limits` rows after their window (~1 hour) and `audit_events` after

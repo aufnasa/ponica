@@ -119,9 +119,10 @@ All household members share the owner's systems, crops, batches, logs and photos
 - **Invite token.** `POST` returns
   `{ "user": User, "inviteToken": string, "inviteExpiresAt": number }` — the raw token is generated
   (32 random bytes, base64url) and returned **exactly once**; only its SHA-256 hash is stored, with a
-  7-day expiry. `GET /api/users` never returns it again. Convey it to the member out-of-band (the app
-  offers it once as a copyable link/token); the member claims the account with it via
-  `POST /api/auth/set-password`. `404` on a wrong/expired/consumed token and `409` on a lost claim race
+  7-day expiry. `GET /api/users` never returns it again. Convey it to the member out-of-band; the web
+  app builds a one-time claim link `/masuk?email=<email>&invite=<token>` that prefills the claim form
+  (the member can also paste the code). The member claims the account via
+  `POST /api/auth/set-password`; `404` on a wrong/expired/consumed token and `409` on a lost claim race
   are documented there. There is no e-mail delivery.
 - **Re-invite.** There is no separate re-invite endpoint: remove the member (below) and provision them
   again with `POST`, which mints a fresh token.
@@ -152,9 +153,9 @@ active `batches`, `zeroGap` succession items, `recentLogs` (3 newest), `systems`
 `totalSlots` cannot be lowered below the slots used by active batches (`409 INVALID_INPUT`).
 All system/crop/batch/photo rows belong to the household: they are scoped by the owner id, so every
 household member sees and edits the same garden data.
-Deleting a system cascades to its batches, logs and push-side data, and purges its R2 photo objects in
-bounded batches (R2 cleanup failures are logged and retried on a later run; the response does not wait
-for every object). `GET /api/systems/:id` returns `404 NOT_FOUND` for another user's id.
+Deleting a system cascades to its batches and logs, and purges its R2 photo objects in bounded batches
+(list pages of 1 000, delete chunks of 100). R2 cleanup is best-effort: a failure is logged and does
+not fail the request. `GET /api/systems/:id` returns `404 NOT_FOUND` for another user's id.
 
 ## Crops
 
@@ -188,10 +189,11 @@ Rules:
 
 - **Create batch.** `systemId` + `cropId` must belong to the caller. `slotsUsed` may not exceed the
   system's free slots (`409 SLOTS_EXCEEDED`); the capacity check and the write are one conditional
-  `INSERT … SELECT`, so two concurrent creates cannot oversubscribe the system. `startedAt` defaults to today (MYT) and may be a past
-  date up to 365 days back; a future date is `400 INVALID_INPUT`. Dates are computed once with
-  `computeBatchDates` (`expected_harvest_at`, `next_germinate_at`, `next_ab_due_at`) and stored.
-  `stage` starts at `germination`; `parentBatchId` is only set by `start-nursery`.
+  `INSERT … SELECT`, so two concurrent creates cannot oversubscribe the system. `startedAt` defaults
+  to today (MYT) and may be a past date up to 365 days back; a future date is `400 INVALID_INPUT`.
+  Dates are computed once with `computeBatchDates` (`expected_harvest_at`, `next_germinate_at`,
+  `next_ab_due_at`) and stored. `stage` starts at `germination`; `parentBatchId` is only set by
+  `start-nursery`.
 - **start-nursery.** Zero-Gap 1-tap action: creates the linked child batch for the parent's planned
   `nextCropId` (default crop if none planned), same system, `slotsUsed` default 1, `parentBatchId` =
   parent, `startedAt` default today. The parent's `next_germinate_at` is retained for the record but
@@ -332,5 +334,6 @@ No HTTP surface; covered by worker unit tests of the pure reminder planner.
 
 Same-origin deployment; no CORS headers. Non-GET requests with a JSON content type are protected by
 `SameSite=Lax` plus an `Origin` check when the header is present. `/api/health` and
-`/api/version` and `/api/auth/session` are public GETs. Every API response carries the security headers
-listed in Conventions, and the session cookie uses the `__Host-` prefix over HTTPS.
+`/api/version` and `/api/auth/session` are public GETs. JSON API responses carry the security headers
+listed in Conventions (the photo proxy is the raw-stream exception), and the session cookie uses the
+`__Host-` prefix over HTTPS.

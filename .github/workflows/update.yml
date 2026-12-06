@@ -66,7 +66,8 @@ jobs:
 
           REF="${INPUT_REF}"
           if [ -z "$REF" ]; then
-            # Resolve the newest release tag. jq keeps JSON parsing out of shell text.
+            # Resolve the newest release tag. jq (preinstalled on GitHub-hosted Ubuntu
+            # runners) keeps JSON parsing out of shell text.
             REF="$(curl -fsSL \
               -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
