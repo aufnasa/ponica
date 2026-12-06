@@ -39,6 +39,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 | D13 | The web app reads `APP_VERSION` and upstream release info from `GET /api/version`; the update banner is in-flow and never auto-reloads mid-form. | Spec §8.3 + design-system §8.9. |
 | D14 | The dashboard's "start nursery" action is a dedicated `POST /api/batches/:id/start-nursery` endpoint in addition to the spec's route list. | Encapsulates the linked-child batch + planned crop in one atomic call, keeps the UI to one tap. |
 | D17 | **Logs are deletable, but deletion is log-only.** `DELETE /api/batches/:id/logs/:logId` removes one ledger row scoped by household owner + batch + log id and purges its R2 photo (best-effort). It never rewrites the batch's stage, dates or AB schedule, because deriving past state from a single ledger entry would invent history; the UI says this in the confirm sheet. Any household member may delete, like every other garden write. | A typo or misleading entry must be removable without destroying or falsifying the batch record; the alternative (full edit history) is far more scope than a hobby log needs. |
+| D18 | **Cloudflare resource ids are not committed; a fresh deploy auto-provisions.** `apps/worker/wrangler.jsonc` declares D1/KV/R2 bindings without account ids, so Wrangler's automatic provisioning (≥ 4.45) creates and links the resources on the first deploy — the Git/Workers Builds path behaves like the Deploy to Cloudflare button. `scripts/deploy-ci.mjs` (used by `pnpm deploy`, `deploy:ci`, the GitHub workflow and Workers Builds) applies migrations first on an existing installation; when the migration cannot find a database and the config has no explicit ids, it runs one deploy to provision, then applies migrations. Explicit ids are still supported for reusing existing resources. | Keeps the template free of account-specific placeholders while making continuous deployment one-click; manual ids remain the escape hatch when a build token cannot provision. |
 | D16 | **Interactive motion is a spring system, not fixed-duration CSS.** `lib/motion.ts` implements Apple's `{damping, response}` springs (sheet `0.8/0.3`, controls `0.92/0.28`, default `1/0.35`), momentum projection and rubber-banding; every gesture starts from the live presentation value, hands release velocity into the settle, and can be re-grabbed mid-animation. Sheet, photo viewer, edge-swipe back, toast and the three controls use it; directional push/pop route transitions and the translucent sheet material complete the pass. No animation dependency was added. | Apple's fluid-interface standard: springs are interruptible and velocity-aware where CSS transitions are not; the alternatives (Motion/Framer) would add JS weight against the bundle budget and a second motion contract. Reduced motion/transparency keep their contract. |
 | D15 | **The UI uses one shared design-system contract.** `tokens.css` is the single token file (deep-navy + jade, neutral OKLCH dark, Plus Jakarta Sans), `base.css` is the shared base + a Ponica-native element layer, and `system.css` is the shared stylesheet followed by one clearly-marked shell-scroll adaptation block. Screens follow the pattern mapped in design-system §8; product content, copy and flows stay Ponica's. During the staged adoption a temporary legacy-token alias block in `tokens.css` kept not-yet-migrated CSS compiling; it was removed when the adoption completed. | One visual language and one component contract remove per-screen design drift and make the QA checks (tokens, classes, AA bar) reusable, while Ponica keeps its own product and data. |
 
@@ -375,6 +376,16 @@ standard spring `Sheet` with a summary of the entry and a danger confirm (`log-d
 `log-delete-confirm` / `log-delete-cancel`), so destructive confirmation keeps focus trap, Escape and
 reduced-motion behaviour and never nests a modal. Offline deletes are not queued — they fail with the
 normal network error rather than pretending to succeed.
+
+## 6h. Automatic resource provisioning (7 December 2026)
+
+The deploy path no longer requires copying D1/KV/R2 ids into the repo. `wrangler.jsonc` declares the
+three bindings without ids; Wrangler (≥ 4.45) provisions and links them on the first deploy, exactly
+like the Deploy to Cloudflare button. The shared `scripts/deploy-ci.mjs` keeps the ordering safe:
+migrations first on an established instance, and on a fresh account one deploy to provision, then
+migrations, then the Worker is already live. `pnpm deploy`, `pnpm run deploy:ci`, the GitHub Actions
+workflow and Workers Builds all call the same script. Explicit ids remain supported for reusing
+pre-existing resources; in that case a migration failure is fatal (the script never deploys first).
 
 ## 7. Testing strategy
 

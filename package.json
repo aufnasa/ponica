@@ -18,12 +18,12 @@
     "db:seed:local": "pnpm --filter @ponica/worker exec wrangler d1 execute DB --local --file=src/db/seed.sql",
     "icons": "node scripts/generate-icons.mjs",
     "preview": "pnpm build && pnpm --filter @ponica/worker exec wrangler dev --local --port 8787",
-    "deploy": "pnpm build && pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote && pnpm --filter @ponica/worker exec wrangler deploy",
+    "deploy": "pnpm build && node scripts/deploy-ci.mjs",
     "deploy:dry": "pnpm build && pnpm --filter @ponica/worker exec wrangler deploy --dry-run --outdir ../worker-dist",
     "setup:builds": "node scripts/configure-cloudflare-builds.mjs",
     "qa": "node scripts/qa/audit.mjs",
     "qa:e2e": "node scripts/qa/e2e.mjs",
-    "deploy:ci": "pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote && pnpm --filter @ponica/worker exec wrangler deploy"
+    "deploy:ci": "node scripts/deploy-ci.mjs"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

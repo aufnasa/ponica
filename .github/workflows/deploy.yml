@@ -74,16 +74,9 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         run: pnpm build
 
-      - name: Apply D1 migrations (remote)
+      - name: Apply D1 migrations and deploy Worker
         if: steps.gate.outputs.enabled == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote
-
-      - name: Deploy Worker
-        if: steps.gate.outputs.enabled == 'true'
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: pnpm --filter @ponica/worker exec wrangler deploy
+        run: node scripts/deploy-ci.mjs

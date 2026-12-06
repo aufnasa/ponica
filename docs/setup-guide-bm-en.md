@@ -42,7 +42,7 @@ Pilih **satu** daripada dua jalan.
 
 Klik **Deploy** dan tunggu kira-kira seminit.
 
-**Jalan B — Terminal (kawalan penuh).**
+**Jalan B — Terminal (kawalan penuh, masih automatik).**
 
 ```bash
 git clone https://github.com/<nama-anda>/ponica.git
@@ -50,21 +50,19 @@ cd ponica
 pnpm install
 pnpm --filter @ponica/worker exec wrangler login
 
+# bina PWA, cipta D1/KV/R2 secara automatik pada deploy pertama,
+# mohon migrasi, kemudian deploy
+pnpm deploy
+```
+
+Anda **tidak perlu** mencipta sumber atau menyalin id: `apps/worker/wrangler.jsonc` sengaja tidak
+mengandungi id akaun, dan Wrangler (≥ 4.45) mencipta serta memautkan D1/KV/R2 pada deploy pertama.
+Jika anda mahu guna sumber sedia ada, cipta dahulu dan masukkan id ke `apps/worker/wrangler.jsonc`:
+
+```bash
 pnpm --filter @ponica/worker exec wrangler d1 create ponica-db
 pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
 pnpm --filter @ponica/worker exec wrangler kv namespace create KV
-```
-
-Setiap arahan mencetak satu **id**. Salin tiga nilai itu ke `apps/worker/wrangler.jsonc`:
-
-| Tempat dalam fail | Nilai yang disalin |
-|---|---|
-| `d1_databases[0].database_id` | id pangkalan data D1 |
-| `kv_namespaces[0].id` | id KV namespace |
-| `r2_buckets[0].bucket_name` | `ponica-photos` (nama yang anda pilih) |
-
-```bash
-pnpm deploy
 ```
 
 ### Langkah 2b — Deploy automatik melalui Workers Builds (pilihan)
@@ -239,7 +237,7 @@ Pick **one** path.
 
 Click **Deploy** and wait about a minute.
 
-**Path B — Terminal (full control).**
+**Path B — Terminal (full control, still automatic).**
 
 ```bash
 git clone https://github.com/<your-name>/ponica.git
@@ -247,21 +245,20 @@ cd ponica
 pnpm install
 pnpm --filter @ponica/worker exec wrangler login
 
+# build the PWA, auto-provision D1/KV/R2 on the first deploy,
+# apply migrations, then deploy
+pnpm deploy
+```
+
+You do **not** need to create resources or copy ids: `apps/worker/wrangler.jsonc` intentionally
+contains no account-specific ids, and Wrangler (≥ 4.45) creates and links D1/KV/R2 on the first deploy.
+To reuse existing resources instead, create them first and add the ids to
+`apps/worker/wrangler.jsonc`:
+
+```bash
 pnpm --filter @ponica/worker exec wrangler d1 create ponica-db
 pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
 pnpm --filter @ponica/worker exec wrangler kv namespace create KV
-```
-
-Each command prints an **id**. Copy the three values into `apps/worker/wrangler.jsonc`:
-
-| Field in the file | Value to copy |
-|---|---|
-| `d1_databases[0].database_id` | the D1 database id |
-| `kv_namespaces[0].id` | the KV namespace id |
-| `r2_buckets[0].bucket_name` | `ponica-photos` (the name you chose) |
-
-```bash
-pnpm deploy
 ```
 
 ### Step 2b — Automatic deploy with Workers Builds (optional)

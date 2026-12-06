@@ -106,6 +106,7 @@ Useful commands:
 | `pnpm typecheck` | TypeScript across all workspaces |
 | `pnpm test` | unit tests (shared scheduler, worker crypto/services, web helpers) |
 | `pnpm qa` / `pnpm qa:e2e` | headless-Chrome design/accessibility audit and end-to-end flow |
+| `pnpm deploy` | build + remote migrations + deploy (auto-provisions D1/KV/R2 on a fresh account) |
 | `pnpm deploy:dry` | build + `wrangler deploy --dry-run` bundle check |
 | `pnpm icons` | regenerate PWA icons from the one SVG mark |
 
@@ -120,27 +121,32 @@ then click:
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/ponica)
 
-The button deploys one Worker (`ponica`) that serves the API and the PWA. Cloudflare will ask you to
-authorise the resources in `apps/worker/wrangler.jsonc` (D1 database, R2 bucket, KV namespace, AI,
-static assets, cron trigger).
+The button is the fully automatic path: Cloudflare clones the repo to your account, **provisions
+D1 + R2 + KV for you**, deploys the Worker, and configures Workers Builds (plus preview URLs) on the
+new repository — no resource ids to copy and no manual commands.
 
-### Option B — manual deploy (recommended for self-hosting)
+### Option B — deploy from your terminal (also auto-provisions)
 
 ```bash
 pnpm install
 pnpm --filter @ponica/worker exec wrangler login
 
-# 1. create the resources (once)
+# builds the PWA, auto-provisions D1/KV/R2 on the first run, applies migrations, deploys
+pnpm deploy
+```
+
+Requires Wrangler ≥ 4.45 (the repo pins a current 4.x once installed). The committed
+`apps/worker/wrangler.jsonc` deliberately contains **no account ids** — Wrangler's automatic resource
+provisioning creates and links D1, KV and R2 on the first deploy, then writes the ids into your local
+config copy.
+
+**Reusing existing resources instead?** Create them once and put their ids in
+`apps/worker/wrangler.jsonc` (this also skips auto-provisioning):
+
+```bash
 pnpm --filter @ponica/worker exec wrangler d1 create ponica-db
 pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
 pnpm --filter @ponica/worker exec wrangler kv namespace create KV
-
-# 2. put the ids Cloudflare prints into apps/worker/wrangler.jsonc
-#    d1_databases[0].database_id / kv_namespaces[0].id / r2 bucket_name
-#    (the D1 binding name stays `DB`, so migrations keep working if you rename the database)
-
-# 3. deploy: builds the PWA, applies D1 migrations remotely, deploys one Worker
-pnpm deploy
 ```
 
 Then open `https://ponica.<your-subdomain>.workers.dev` (or attach a custom domain) and create the
@@ -163,8 +169,10 @@ these values (they match the screens in the Cloudflare dashboard):
 | Build watch paths | include `*`; exclude `node_modules/**,.git/` |
 
 Workers Builds installs dependencies itself (`pnpm install --frozen-lockfile`), so the build command
-only needs to build the PWA. `pnpm run deploy:ci` applies the remote D1 migrations first, then runs
-`wrangler deploy` inside `apps/worker` — the same sequence as the GitHub Actions workflow.
+only needs to build the PWA. `pnpm run deploy:ci` runs `scripts/deploy-ci.mjs`: on an existing
+installation it applies the remote D1 migrations then deploys; on a **fresh account** it performs the
+first `wrangler deploy` (which auto-provisions D1/KV/R2), then applies migrations. No manual resource
+creation or id copying is needed, matching the Deploy button.
 
 #### Preset the settings (optional, from your terminal)
 
@@ -191,29 +199,31 @@ is no `wrangler.jsonc` at the root. The Workers Builds default `npx wrangler dep
 with **`wrangler: not found`** — even though the build step succeeds. Use `pnpm run deploy:ci` (or the
 explicit `pnpm --filter @ponica/worker exec wrangler deploy`).
 
-#### Before the first successful deploy
+#### Resource ids
 
-`apps/worker/wrangler.jsonc` ships with placeholder D1/KV ids (`00000000…`). Create the resources and
-replace them before the first deploy (the optional button above does this automatically):
+A fresh deploy needs **no ids**: Wrangler automatic provisioning (Wrangler ≥ 4.45) creates and links
+D1/KV/R2. The repo therefore commits `wrangler.jsonc` without account-specific ids. Two exceptions:
 
-```bash
-pnpm --filter @ponica/worker exec wrangler login
-pnpm --filter @ponica/worker exec wrangler d1 create ponica-db
-pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
-pnpm --filter @ponica/worker exec wrangler kv namespace create KV
-```
+- **Reusing existing resources** (e.g. you already deployed with the button or an older version):
+  add their ids to `apps/worker/wrangler.jsonc` and commit — `scripts/deploy-ci.mjs` then never deploys
+  before a migration failure.
+- **Provisioning denied** by the Workers Builds build token: create the resources once (`wrangler d1
+  create ponica-db`, `wrangler kv namespace create KV`, `wrangler r2 bucket create ponica-photos`),
+  add the ids, and commit; or select a custom build API token with D1/KV/R2 edit in
+  **Settings → Build → API token**.
 
-Then commit the updated `wrangler.jsonc`. If Workers Builds reports an authentication error, add
-`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and
-secrets** (Workers Builds usually injects these automatically once the Worker is connected).
+If Workers Builds reports an authentication error, add `CLOUDFLARE_API_TOKEN` +
+`CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and secrets** (Workers Builds
+usually injects these automatically once the Worker is connected).
 
 #### Common first-build errors
 
 | Error in the build log | Cause / fix |
 |---|---|
 | `sh: 1: wrangler: not found` | Deploy command is still the Cloudflare default. Set **Deploy command** to `pnpm run deploy:ci` (or `pnpm --filter @ponica/worker exec wrangler deploy`). |
-| `The database 00000000-0000-0000-0000-000000000000 could not be found [code: 7404]` | The D1 placeholder id is still in `apps/worker/wrangler.jsonc`. Run `wrangler d1 create ponica-db`, paste the printed `database_id`, commit and push. This error comes from the remote-migration step of `deploy:ci`. |
-| `KV namespace … not found` / a binding validation error on upload | Create the KV namespace (`wrangler kv namespace create KV`) and paste its `id` into `kv_namespaces[0].id`; make sure the R2 bucket `ponica-photos` exists too. |
+| `The database 00000000-0000-0000-0000-000000000000 could not be found [code: 7404]` | An old/placeholder D1 id is in `apps/worker/wrangler.jsonc`. Remove the id (fresh deploy, auto-provisioned), or replace it with a real one from `wrangler d1 create ponica-db`. |
+| `KV namespace … not found` / a binding validation error on upload | Remove the placeholder KV id (auto-provisioned) or create the namespace and use its real `id`; make sure an existing R2 bucket name is real too. |
+| Resource provisioning denied during the first deploy | The Workers Builds build token lacks D1/KV/R2 creation permission. Create the resources manually and commit their ids, or use a custom build API token with D1/KV/R2 edit. |
 | `Authentication error` / `Failed to authenticate` | Add `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and secrets**. |
 
 You can also run the migration by hand to confirm the ids before pushing:
@@ -225,8 +235,9 @@ pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote
 Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. If you would rather
 not configure Workers Builds at all, the included `.github/workflows/deploy.yml` is a fully
 repository-preset alternative: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub
-Actions secrets and it runs `pnpm typecheck` + `pnpm test`, applies migrations and deploys, keeping
-the Cloudflare credentials out of the install/build steps and pinning every action to a commit SHA.
+Actions secrets and it runs `pnpm typecheck` + `pnpm test`, then `scripts/deploy-ci.mjs` (same
+first-run provisioning), keeping the Cloudflare credentials out of the install/build steps and
+pinning every action to a commit SHA.
 
 ### Configuration
 

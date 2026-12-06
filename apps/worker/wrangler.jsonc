@@ -16,33 +16,30 @@
     "run_worker_first": true
   },
 
-  // Fill in `database_id` after `wrangler d1 create ponica-db` (the setup guide explains
-  // this). The root `pnpm deploy` script applies migrations using the DB binding name, so
-  // the database itself may be named anything.
+  // No account-specific ids are committed: Wrangler's automatic resource provisioning
+  // (wrangler ≥ 4.45) creates and links D1/KV/R2 on the first deploy, exactly like the
+  // Deploy to Cloudflare button. Pre-create the resources manually and add their ids
+  // only if you want to reuse existing ones (see README).
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "ponica-db",
-      "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "src/db/migrations"
     }
   ],
 
   // Private bucket for plant photos; photos are served by /api/photos/:key only.
-  // Replace `bucket_name`/`id` after `wrangler r2 bucket create ponica-photos`.
+  // Provisioned automatically on first deploy (or add an existing bucket_name/id).
   "r2_buckets": [
     {
-      "binding": "PHOTOS",
-      "bucket_name": "ponica-photos"
+      "binding": "PHOTOS"
     }
   ],
 
   // Holds the auto-generated VAPID keypair, the GitHub release cache and rate limits.
-  // Replace `id` after `wrangler kv namespace create KV`.
+  // Provisioned automatically on first deploy (or add an existing id).
   "kv_namespaces": [
     {
-      "binding": "KV",
-      "id": "00000000000000000000000000000000"
+      "binding": "KV"
     }
   ],
 
