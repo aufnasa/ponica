@@ -49,7 +49,12 @@ import {
   reducedMotionChecks,
 } from "./lib/page-audit.mjs";
 import { buildStates, reachState } from "./lib/states.mjs";
-import { auditCssSources, auditI18n, auditManifest } from "./lib/static-audit.mjs";
+import {
+  auditCssSources,
+  auditI18n,
+  auditManifest,
+  auditSecurityHeaders,
+} from "./lib/static-audit.mjs";
 import { QaResults, printFailures, printSummary, printTable } from "./lib/results.mjs";
 import { writeQaReport } from "./lib/report.mjs";
 import { readPngSize } from "./lib/png.mjs";
@@ -114,20 +119,30 @@ const STATE_CONTRACT = {
     absent: ["settings-signups"],
   },
   login: {
-    // Invite-only model: the first screen is email-only (no password, no registration).
+    // Invite-only model: the first screen is email-only (no password, no registration,
+    // no invite code — the code belongs to the claim step after identify).
     required: ["page-masuk", "auth-email", "auth-submit"],
     mustContain: [],
     optional: ["masuk-language"],
-    absent: ["auth-mode-toggle", "auth-password", "auth-confirm-password"],
+    absent: ["auth-mode-toggle", "auth-password", "auth-confirm-password", "auth-invite-token"],
   },
   "login-password": {
     required: ["page-masuk", "auth-identity", "auth-password", "auth-submit", "auth-back"],
     mustContain: [],
     optional: ["auth-reveal-password"],
-    absent: ["auth-email", "auth-confirm-password", "auth-mode-toggle"],
+    absent: ["auth-email", "auth-confirm-password", "auth-mode-toggle", "auth-invite-token"],
   },
   "login-setup": {
-    required: ["page-masuk", "auth-identity", "auth-password", "auth-confirm-password", "auth-submit", "auth-back"],
+    // Claim step: the single-use owner invite code is required alongside the new password.
+    required: [
+      "page-masuk",
+      "auth-identity",
+      "auth-invite-token",
+      "auth-password",
+      "auth-confirm-password",
+      "auth-submit",
+      "auth-back",
+    ],
     mustContain: [],
     optional: ["auth-reveal-password", "auth-reveal-confirm"],
     absent: ["auth-email", "auth-mode-toggle"],
@@ -165,6 +180,13 @@ function pickStates(states) {
   if (!wanted) return states;
   return states.filter((state) => wanted.includes(state.id));
 }
+
+/**
+ * The Worker uses `__Host-ponica_session` when the request arrived over HTTPS and the bare
+ * `ponica_session` over plain-HTTP local development. Both are valid; QA must never assume
+ * only one name.
+ */
+const SESSION_COOKIE_NAMES = ["ponica_session", "__Host-ponica_session"];
 
 function parseCookie(cookieHeader) {
   if (!cookieHeader) return null;
@@ -424,7 +446,12 @@ async function main() {
 
     /* 2. Static audits (source/i18n/manifest) — always run, they need no server. */
     if (!skipStatic) {
-      const staticChecks = [...auditCssSources({}), ...auditI18n({}), ...auditManifest({})];
+      const staticChecks = [
+        ...auditCssSources({}),
+        ...auditI18n({}),
+        ...auditManifest({}),
+        ...auditSecurityHeaders({}),
+      ];
       results.addMany(staticChecks);
     } else {
       results.add({ section: "static", name: "Static audits", status: "SKIP", detail: "QA_SKIP_STATIC=1" });
@@ -557,15 +584,37 @@ async function main() {
 
               const mainContext = await cleanup.browser.createBrowserContext();
               const cookie = parseCookie(fixture.client.cookie);
+              results.add({
+                section: "browser",
+                name: "Session cookie name is a supported variant",
+                status: cookie && SESSION_COOKIE_NAMES.includes(cookie.name) ? "PASS" : "FAIL",
+                detail: cookie
+                  ? `seeded session cookie name="${cookie.name}" (accepted: ${SESSION_COOKIE_NAMES.join(", ")}; https uses the __Host- prefix)`
+                  : "no session cookie was captured by the QA API client",
+              });
               if (cookie) {
-                await mainContext.setCookie({
-                  name: cookie.name,
-                  value: cookie.value,
-                  domain: "127.0.0.1",
-                  path: "/",
-                  httpOnly: true,
-                  sameSite: "Lax",
-                });
+                // A __Host- cookie requires Secure + Path=/ and no Domain; plain-HTTP local
+                // dev uses the unprefixed name instead, so inject the matching shape.
+                const hostPrefixed = cookie.name.startsWith("__Host-");
+                await mainContext.setCookie(
+                  hostPrefixed
+                    ? {
+                        name: cookie.name,
+                        value: cookie.value,
+                        url: BASE_URL,
+                        secure: true,
+                        httpOnly: true,
+                        sameSite: "Lax",
+                      }
+                    : {
+                        name: cookie.name,
+                        value: cookie.value,
+                        domain: "127.0.0.1",
+                        path: "/",
+                        httpOnly: true,
+                        sameSite: "Lax",
+                      },
+                );
               }
               const mainPage = await mainContext.newPage();
               await mainPage.setDefaultTimeout(15_000);

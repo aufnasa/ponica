@@ -14,6 +14,7 @@ import { runReminderJob } from "./cron.js";
 import type { AppEnv, Env } from "./env.js";
 import { ApiError, codeForStatus, errorBody } from "./lib/api-error.js";
 import { attachNow, attachSession, securityGuard } from "./middleware.js";
+import type { MiddlewareHandler } from "hono";
 import { aiRoutes } from "./routes/ai.js";
 import { authRoutes } from "./routes/auth.js";
 import { batchRoutes } from "./routes/batches.js";
@@ -27,7 +28,28 @@ import { systemRoutes } from "./routes/systems.js";
 
 const app = new Hono<AppEnv>();
 
+/**
+ * Baseline response hardening for every API response: no MIME sniffing, no referrer or
+ * framing, no caching of authenticated JSON, and HSTS when the request arrived over TLS
+ * (directly or through a TLS-terminating proxy). The photo proxy overrides the cache
+ * directive with its own private/immutable value after this middleware runs.
+ */
+const securityHeaders: MiddlewareHandler<AppEnv> = async (c, next) => {
+  const forwardedProto = (c.req.header("x-forwarded-proto") ?? "").split(",")[0]?.trim().toLowerCase();
+  const secure = forwardedProto === "https" || c.req.url.startsWith("https:");
+  c.header("x-content-type-options", "nosniff");
+  c.header("referrer-policy", "no-referrer");
+  c.header("x-frame-options", "DENY");
+  c.header("content-security-policy", "default-src 'none'; frame-ancestors 'none'");
+  c.header("cache-control", "no-store");
+  if (secure) {
+    c.header("strict-transport-security", "max-age=31536000; includeSubDomains");
+  }
+  await next();
+};
+
 // Request pipeline for the API only; the SPA is served untouched by the assets binding.
+app.use("/api/*", securityHeaders);
 app.use("/api/*", attachNow);
 app.use("/api/*", securityGuard);
 app.use("/api/*", attachSession);

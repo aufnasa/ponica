@@ -9,7 +9,15 @@ import {
 import type { SessionResponse } from "@ponica/shared";
 import { NotFoundPage } from "@/components/shell/NotFoundPage";
 import { AppShell } from "@/components/shell/AppShell";
-import { cacheSession, queryClient, readCachedSession, sessionQueryOptions } from "@/lib/hooks";
+import { isNetworkError } from "@/lib/api";
+import {
+  cacheSession,
+  hasCachedSession,
+  purgeSessionAndOfflineData,
+  queryClient,
+  readCachedSession,
+  sessionQueryOptions,
+} from "@/lib/hooks";
 
 /**
  * Code-based route tree (frontend-contract §2). Pages are code-split; each page owns
@@ -17,19 +25,46 @@ import { cacheSession, queryClient, readCachedSession, sessionQueryOptions } fro
  * renders and redirects unauthenticated visitors to `/masuk`.
  */
 
+const ANONYMOUS_SESSION: SessionResponse = {
+  authenticated: false,
+  user: null,
+  settings: null,
+  hasUsers: true,
+};
+
+/**
+ * A server answer that is not a successful session fetch is authoritative: an expired or
+ * rejected cookie (401/403) or a 200 `authenticated: false` must never be overridden by a
+ * cached snapshot. Only a transport failure (status 0 — offline, DNS, dropped connection)
+ * may fall back to the last server-confirmed session, and even then only while it is
+ * fresh (see `SESSION_CACHE_MAX_AGE_MS`).
+ */
 async function resolveSession(): Promise<SessionResponse> {
+  const hadCachedSession = hasCachedSession();
   try {
     const session = await queryClient.ensureQueryData(sessionQueryOptions());
+    if (!session.authenticated && hadCachedSession) {
+      // The session ended server-side (expired / signed out elsewhere): purge every
+      // account-scoped offline artifact before rendering the anonymous shell.
+      await purgeSessionAndOfflineData();
+      queryClient.setQueryData(sessionQueryOptions().queryKey, session);
+    }
     cacheSession(session);
     return session;
-  } catch {
+  } catch (error) {
+    if (!isNetworkError(error)) {
+      await purgeSessionAndOfflineData();
+      queryClient.setQueryData(sessionQueryOptions().queryKey, ANONYMOUS_SESSION);
+      return ANONYMOUS_SESSION;
+    }
     // Offline boot: trust the last authenticated session so the cached shell renders.
     const cached = readCachedSession();
     if (cached) {
       queryClient.setQueryData(sessionQueryOptions().queryKey, cached);
       return cached;
     }
-    return { authenticated: false, user: null, settings: null, hasUsers: true };
+    cacheSession(null);
+    return ANONYMOUS_SESSION;
   }
 }
 

@@ -18,6 +18,7 @@ import type {
   CreateCropInput,
   CreateSystemInput,
   CreateUserInput,
+  CreateUserResponse,
   Crop,
   CropResponse,
   CropsResponse,
@@ -46,7 +47,6 @@ import type {
   UpdateCropInput,
   UpdateSettingsInput,
   UpdateSystemInput,
-  UserResponse,
   UsersResponse,
   VersionResponse,
 } from "@ponica/shared";
@@ -55,6 +55,8 @@ import i18n, { getLocale } from "./i18n";
 import {
   enqueueOperation,
   isOffline,
+  purgeOfflineData,
+  setOfflineAccount,
   type QueuedOperationInput,
 } from "./offline";
 import { toast } from "./toast";
@@ -114,27 +116,103 @@ export function sessionQueryOptions() {
 /* ------------------------------------------------------------------ */
 
 const SESSION_CACHE_KEY = "ponica.session";
+const SESSION_CACHE_VERSION = 2;
+/**
+ * A cached session is only an offline-boot snapshot for the PWA shell. After this long
+ * without a server confirmation it is refused: an attacker with a stale device cannot
+ * get an unbounded offline session, and a removed member's cache expires on its own.
+ */
+export const SESSION_CACHE_MAX_AGE_MS = 12 * 60 * 60 * 1000;
 
+interface CachedSessionEnvelope {
+  version: number;
+  cachedAt: number;
+  session: SessionResponse;
+}
+
+function clearSessionSnapshot(): void {
+  try {
+    window.localStorage.removeItem(SESSION_CACHE_KEY);
+  } catch {
+    /* storage unavailable — nothing persisted */
+  }
+  setOfflineAccount(null);
+}
+
+/** Persist the last authenticated session + its account binding for offline boot. */
 export function cacheSession(session: SessionResponse | null): void {
   try {
-    if (session?.authenticated) {
-      window.localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(session));
+    if (session?.authenticated && session.user) {
+      const envelope: CachedSessionEnvelope = {
+        version: SESSION_CACHE_VERSION,
+        cachedAt: Date.now(),
+        session,
+      };
+      window.localStorage.setItem(SESSION_CACHE_KEY, JSON.stringify(envelope));
+      setOfflineAccount(session.user.id);
     } else {
-      window.localStorage.removeItem(SESSION_CACHE_KEY);
+      clearSessionSnapshot();
     }
   } catch {
     /* storage unavailable — the in-memory query cache still works */
   }
 }
 
-export function readCachedSession(): SessionResponse | null {
+/** True when a session snapshot exists (used to purge right after a server rejection). */
+export function hasCachedSession(): boolean {
+  try {
+    return window.localStorage.getItem(SESSION_CACHE_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Read the offline-boot session snapshot. Returns null for legacy (unversioned) entries,
+ * for anonymous snapshots and for anything older than `SESSION_CACHE_MAX_AGE_MS`; a stale
+ * entry is deleted rather than upgraded, because "last signed in" is not proof of anything.
+ */
+export function readCachedSession(now = Date.now()): SessionResponse | null {
   try {
     const raw = window.localStorage.getItem(SESSION_CACHE_KEY);
     if (!raw) return null;
-    const parsed = JSON.parse(raw) as SessionResponse;
-    return parsed?.authenticated ? parsed : null;
+    const parsed = JSON.parse(raw) as Partial<CachedSessionEnvelope>;
+    const session = parsed.session;
+    const cachedAt = parsed.cachedAt;
+    const fresh =
+      parsed.version === SESSION_CACHE_VERSION &&
+      typeof cachedAt === "number" &&
+      Number.isFinite(cachedAt) &&
+      now - cachedAt >= 0 &&
+      now - cachedAt <= SESSION_CACHE_MAX_AGE_MS;
+    if (!fresh || !session?.authenticated || !session.user) {
+      clearSessionSnapshot();
+      return null;
+    }
+    setOfflineAccount(session.user.id);
+    return session;
   } catch {
+    clearSessionSnapshot();
     return null;
+  }
+}
+
+/**
+ * Sign-out / account deletion / authoritative 401 purge: drop the cached session, the
+ * in-memory query cache, the service-worker runtime caches and the IndexedDB write queue
+ * so nothing account-scoped survives the session.
+ */
+export async function purgeSessionAndOfflineData(): Promise<void> {
+  clearSessionSnapshot();
+  try {
+    queryClient.clear();
+  } catch {
+    /* the query client may be mid-teardown during a full navigation */
+  }
+  try {
+    await purgeOfflineData();
+  } catch {
+    /* best-effort: the localStorage session is already gone */
   }
 }
 
@@ -349,7 +427,13 @@ function applyOptimisticBatch(batch: BatchView, log: LogView | null): void {
 }
 
 function enqueueLogOperation(operation: QueuedOperationInput): Promise<void> {
-  return enqueueOperation(operation).then(() => undefined);
+  const accountId = cachedSession()?.user?.id;
+  if (!accountId) {
+    // The shell only renders while authenticated; refusing here is safer than queueing a
+    // write that has no owner and could later replay under a different account.
+    return Promise.reject(new Error(i18n.t("errors.authRequired")));
+  }
+  return enqueueOperation(operation, accountId).then(() => undefined);
 }
 
 /* ------------------------------------------------------------------ */
@@ -494,7 +578,7 @@ export function useSetPassword(): UseMutationResult<AuthResponse, ApiError, SetP
 /** Owner-only: provision a household member (they choose their password on first login). */
 export function useAddUser(
   options?: HookOptions,
-): UseMutationResult<UserResponse, ApiError, CreateUserInput> {
+): UseMutationResult<CreateUserResponse, ApiError, CreateUserInput> {
   const resolved = resolveOptions(options);
   return useMutation({
     mutationFn: (input: CreateUserInput) => api.addUser(input),
@@ -519,10 +603,14 @@ export function useSignOut(): UseMutationResult<void, ApiError, void> {
   return useMutation({
     mutationFn: () => api.signOut(),
     onSuccess: () => {
-      // Leave immediately with a full navigation: no still-mounted query can refetch with
-      // the dead session (which would log a console 401), and in-memory data is dropped.
-      cacheSession(null);
-      window.location.replace("/masuk");
+      // Leave with a full navigation: no still-mounted query can refetch with the dead
+      // session (which would log a console 401). Purge every account-scoped artifact —
+      // cached session, service-worker API snapshots and the pending offline queue —
+      // before landing on /masuk so the next account starts from a clean device.
+      void (async () => {
+        await purgeSessionAndOfflineData();
+        window.location.replace("/masuk");
+      })();
     },
     onError: (error) => notifyError(error, false),
   });
@@ -532,16 +620,16 @@ export function useDeleteAccount(): UseMutationResult<void, ApiError, void> {
   return useMutation({
     mutationFn: () => api.deleteAccount("DELETE"),
     onSuccess: async () => {
-      cacheSession(null);
-      // The account row is gone, so the session query must flip to the accurate anonymous
-      // state BEFORE the route guard runs; otherwise /masuk sees a stale authenticated
-      // session and bounces the user back into a cookie-less shell. `api.session()` is
-      // public, so this never 401s.
+      // The account row is gone. Purge before the session query flips to the anonymous
+      // state: otherwise a stale authenticated shell (or cached member data) could
+      // survive the deletion. `api.session()` is public, so this never 401s.
+      await purgeSessionAndOfflineData();
       try {
         applySession(await api.session());
       } catch {
         applySession({ authenticated: false, user: null, settings: null, hasUsers: true });
       }
+      window.location.replace("/masuk");
     },
     onError: (error) => notifyError(error, false),
   });

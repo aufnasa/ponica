@@ -18,6 +18,7 @@ import { spawn } from "node:child_process";
 import {
   APP_PORT,
   BASE_URL,
+  QA_PASSWORD_ITERATIONS,
   QA_STATE_DIR,
   QA_STATE_DIR_REL,
   REPO_ROOT,
@@ -299,7 +300,7 @@ export class WorkerServer {
       ? fs.createWriteStream(this.logPath, { flags: "w" })
       : null;
     this._pushLine(
-      `$ pnpm --filter @ponica/worker exec wrangler dev --local --port ${this.port} --persist-to ${QA_STATE_DIR_REL} --var DEV_MOCK_AI:1`,
+      `$ pnpm --filter @ponica/worker exec wrangler dev --local --port ${this.port} --persist-to ${QA_STATE_DIR_REL} --var DEV_MOCK_AI:1 --var PASSWORD_ITERATIONS:${QA_PASSWORD_ITERATIONS}`,
     );
 
     this.child = spawn(
@@ -317,6 +318,8 @@ export class WorkerServer {
         QA_STATE_DIR_REL,
         "--var",
         "DEV_MOCK_AI:1",
+        "--var",
+        `PASSWORD_ITERATIONS:${QA_PASSWORD_ITERATIONS}`,
         "--log-level",
         "log",
       ],
@@ -325,6 +328,7 @@ export class WorkerServer {
         env: {
           ...process.env,
           DEV_MOCK_AI: "1",
+          PASSWORD_ITERATIONS: String(QA_PASSWORD_ITERATIONS),
           CI: "1",
           NO_COLOR: "1",
           FORCE_COLOR: "0",
@@ -478,6 +482,36 @@ export async function probeServedApp({ baseUrl = BASE_URL } = {}) {
   const add = (name, status, detail, evidence = null) =>
     checks.push({ section: "served-app", name, status, detail, evidence });
 
+  const headersOf = (response) => {
+    const entries = {};
+    for (const [name, value] of response.headers.entries()) entries[name.toLowerCase()] = value;
+    return entries;
+  };
+  const containsAll = (value, needles) => {
+    const haystack = String(value || "").toLowerCase();
+    return needles.every((needle) => haystack.includes(String(needle).toLowerCase()));
+  };
+  /** Assert a set of response-header requirements and keep the served headers as evidence. */
+  const addHeaderCheck = (name, headers, requirements, detail) => {
+    const missing = requirements.filter(({ header, includes = [] }) =>
+      !containsAll(headers[header], includes),
+    );
+    add(
+      name,
+      missing.length === 0 ? "PASS" : "FAIL",
+      missing.length === 0
+        ? detail
+        : `${missing.length} header requirement(s) missing: ${missing
+            .map(({ header, includes }) => `${header}${includes.length ? ` ∋ ${includes.join(" + ")}` : ""}`)
+            .join(", ")}`,
+      {
+        headers: Object.fromEntries(
+          requirements.map(({ header }) => [header, headers[header] ?? null]),
+        ),
+      },
+    );
+  };
+
   const fetchText = async (p, init) => {
     const response = await fetch(`${baseUrl}${p}`, {
       cache: "no-store",
@@ -502,6 +536,42 @@ export async function probeServedApp({ baseUrl = BASE_URL } = {}) {
       /<script[^>]+src="\/assets\/[^"]+\.js"/.test(text) ? "PASS" : "FAIL",
       "index.html references a hashed /assets/*.js entry",
       { snippet: text.slice(0, 400) },
+    );
+    // apps/web/public/_headers is served by Cloudflare Workers Static Assets and is
+    // honoured by `wrangler dev` locally too (verified against the real served shell).
+    addHeaderCheck(
+      "Static shell security headers (served)",
+      headersOf(response),
+      [
+        { header: "x-content-type-options", includes: ["nosniff"] },
+        { header: "referrer-policy", includes: ["no-referrer"] },
+        { header: "x-frame-options", includes: ["DENY"] },
+        {
+          header: "permissions-policy",
+          includes: ["camera=()", "microphone=()", "geolocation=()"],
+        },
+        {
+          header: "content-security-policy",
+          includes: [
+            "default-src 'self'",
+            "script-src 'self'",
+            "style-src 'self' 'unsafe-inline'",
+            "img-src 'self' data: blob:",
+            "font-src 'self'",
+            "connect-src 'self'",
+            "manifest-src 'self'",
+            "worker-src 'self'",
+            "frame-ancestors 'none'",
+            "base-uri 'self'",
+            "form-action 'self'",
+          ],
+        },
+        {
+          header: "strict-transport-security",
+          includes: ["max-age=31536000", "includeSubDomains"],
+        },
+      ],
+      "CSP + nosniff + no-referrer + DENY framing + permissions policy + HSTS as declared in apps/web/public/_headers",
     );
   } catch (error) {
     add("SPA shell served at /", "FAIL", `request failed: ${error.message}`);
@@ -557,6 +627,22 @@ export async function probeServedApp({ baseUrl = BASE_URL } = {}) {
       response.ok && body && typeof body.current === "string" ? "PASS" : "FAIL",
       `GET /api/version → ${response.status} ${text.slice(0, 160)}`,
       body,
+    );
+    // API JSON hardening is owned by the Worker middleware, not `_headers`.
+    addHeaderCheck(
+      "API response security headers (served)",
+      headersOf(response),
+      [
+        { header: "x-content-type-options", includes: ["nosniff"] },
+        { header: "referrer-policy", includes: ["no-referrer"] },
+        { header: "x-frame-options", includes: ["DENY"] },
+        { header: "cache-control", includes: ["no-store"] },
+        {
+          header: "content-security-policy",
+          includes: ["default-src 'none'", "frame-ancestors 'none'"],
+        },
+      ],
+      "API JSON: nosniff + no-referrer + DENY framing + Cache-Control: no-store + locked-down CSP",
     );
   } catch (error) {
     add("Public /api/version", "FAIL", `request failed: ${error.message}`);

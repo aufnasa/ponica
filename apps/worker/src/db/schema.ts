@@ -17,6 +17,10 @@ export const users = sqliteTable(
     isOwner: integer("is_owner", { mode: "boolean" }).notNull().default(false),
     /** Owner account id that scopes the shared household data. */
     householdId: text("household_id"),
+    /** SHA-256 of the single-use invite token; null once the account is claimed. */
+    inviteTokenHash: text("invite_token_hash"),
+    /** Epoch ms after which the invite token can no longer be claimed. */
+    inviteExpiresAt: integer("invite_expires_at"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
@@ -163,6 +167,30 @@ export const batchLogs = sqliteTable(
   ],
 );
 
+/** Fixed-window attempt counters (single-statement UPSERT keeps them atomic). */
+export const rateLimits = sqliteTable("rate_limits", {
+  bucket: text("bucket").primaryKey(),
+  count: integer("count").notNull(),
+  windowEnd: integer("window_end").notNull(),
+});
+
+/** Security audit trail for auth, membership and destructive account events. */
+export const auditEvents = sqliteTable(
+  "audit_events",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id"),
+    event: text("event").notNull(),
+    detail: text("detail"),
+    ip: text("ip"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    index("idx_audit_events_user").on(table.userId),
+    index("idx_audit_events_created").on(table.createdAt),
+  ],
+);
+
 export const pushSubscriptions = sqliteTable(
   "push_subscriptions",
   {
@@ -192,6 +220,8 @@ export type CropRow = typeof crops.$inferSelect;
 export type BatchRow = typeof batches.$inferSelect;
 export type BatchLogRow = typeof batchLogs.$inferSelect;
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type RateLimitRow = typeof rateLimits.$inferSelect;
+export type AuditEventRow = typeof auditEvents.$inferSelect;
 
 export type NewUserRow = typeof users.$inferInsert;
 export type NewBatchRow = typeof batches.$inferInsert;

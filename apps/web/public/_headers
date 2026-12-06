@@ -1,0 +1,20 @@
+# Ponica — security headers for the static PWA shell served by Cloudflare Workers
+# Static Assets (`_headers` is a platform file, not a route). API JSON responses get
+# their own headers from the Worker middleware (`apps/worker/src/index.ts`).
+#
+# CSP notes:
+# - script-src 'self': the built shell loads only hashed /assets/*.js modules; there is
+#   no inline script in index.html.
+# - style-src 'unsafe-inline' is required by index.html's pre-paint theme <style> block
+#   and by React inline style attributes (progress widths, timeline offsets). There is
+#   no third-party CSS origin.
+# - img-src data: blob: covers local photo previews; everything else is same-origin.
+# - worker-src 'self' allows the Workbox service worker at /sw.js.
+# - connect-src 'self' keeps fetch/XHR on the same origin (API + photos + push).
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

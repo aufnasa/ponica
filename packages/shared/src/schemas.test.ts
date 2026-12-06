@@ -18,9 +18,9 @@ import {
 
 describe("auth schemas", () => {
   it("normalises emails and enforces the password floor", () => {
-    const parsed = signUpSchema.parse({ email: "  Grower@Example.COM ", password: "longenough" });
+    const parsed = signUpSchema.parse({ email: "  Grower@Example.COM ", password: "longenough12" });
     expect(parsed.email).toBe("grower@example.com");
-    expect(signUpSchema.safeParse({ email: "not-an-email", password: "longenough" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ email: "not-an-email", password: "longenough12" }).success).toBe(false);
     expect(signUpSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
   });
 
@@ -150,8 +150,21 @@ describe("push and settings schemas", () => {
   });
 
   it("requires a valid first-login password choice", () => {
-    expect(setPasswordSchema.safeParse({ email: "a@b.co", password: "longenough" }).success).toBe(true);
-    expect(setPasswordSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
+    expect(
+      setPasswordSchema.safeParse({
+        email: "a@b.co",
+        password: "longenough12",
+        inviteToken: "invite-token-0123456789",
+      }).success,
+    ).toBe(true);
+    expect(
+      setPasswordSchema.safeParse({
+        email: "a@b.co",
+        password: "longenough12",
+        inviteToken: "short",
+      }).success,
+    ).toBe(false);
+    expect(setPasswordSchema.safeParse({ email: "a@b.co", password: "short", inviteToken: "invite-token-0123456789" }).success).toBe(false);
   });
 
   it("provisions a household member with an email and optional name", () => {

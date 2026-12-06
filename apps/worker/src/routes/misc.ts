@@ -4,6 +4,7 @@ import {
   type SettingsResponse,
   type VersionResponse,
 } from "@ponica/shared";
+import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { loadUserSettings } from "../db/config.js";
 import { getDb } from "../db/context.js";
@@ -12,10 +13,11 @@ import {
   deleteAccountCascade,
   deleteAccountScopedRows,
 } from "../db/queries.js";
-import { userSettings } from "../db/schema.js";
+import { auditEvents, userSettings } from "../db/schema.js";
 import type { AppEnv } from "../env.js";
-import { nowOf, readBody, requireUser } from "../lib/http.js";
+import { clientIp, nowOf, readBody, requireUser } from "../lib/http.js";
 import { clearSessionCookie } from "../lib/http.js";
+import { auditEvent } from "../lib/audit.js";
 import { accountDeletionPlan } from "../services/household.js";
 import { getVersionResponse } from "../services/updater.js";
 
@@ -74,9 +76,10 @@ export function registerMiscRoutes(app: Hono<AppEnv>): void {
    * - member: removes only their membership/account rows; the household garden stays;
    * - owner with members: 409 INVALID_INPUT, members must be removed first;
    * - sole owner: full household cascade (data + account + push subscriptions).
-   * R2 photos are left orphaned, as before.
+   * R2 photo objects are purged by the cascade in bounded batches.
    */
   app.delete("/api/account", async (c) => {
+    const now = nowOf(c);
     const user = requireUser(c);
     await readBody(c, deleteAccountSchema);
     const db = getDb(c.env.DB);
@@ -84,10 +87,18 @@ export function registerMiscRoutes(app: Hono<AppEnv>): void {
     const memberCount = user.isOwner ? await countHouseholdMembers(db, user.id) : 0;
     const plan = accountDeletionPlan(user.isOwner, memberCount);
     if (plan === "cascade-household") {
-      await deleteAccountCascade(db, user.id);
+      await deleteAccountCascade(db, user.id, c.env.PHOTOS);
     } else {
       await deleteAccountScopedRows(db, user.id);
     }
+    // Account-scoped audit rows do not outlive the account; the deletion itself is
+    // recorded so an operator can still see that the account was removed.
+    await db.delete(auditEvents).where(eq(auditEvents.userId, user.id));
+    await auditEvent(
+      db,
+      { event: "account.deleted", userId: user.id, detail: plan, ip: clientIp(c) },
+      now,
+    );
     clearSessionCookie(c);
     return c.body(null, 204);
   });

@@ -9,9 +9,12 @@ export const toneSchema = z.enum(["leaf", "water", "sun", "clay", "sky", "plum",
 
 const emailSchema = z.string().trim().toLowerCase().pipe(z.string().email().max(254));
 
+/** Minimum password length for account creation and first-password claims. */
+export const PASSWORD_MIN_LENGTH = 12;
+
 export const signUpSchema = z.object({
   email: emailSchema,
-  password: z.string().min(8).max(200),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(200),
   name: z.string().trim().max(80).optional(),
   locale: localeSchema.optional(),
 });
@@ -141,10 +144,14 @@ export const identifySchema = z.object({
   email: emailSchema,
 });
 
-/** First login for an owner-provisioned account: choose a password, then sign in. */
+/**
+ * First login for an owner-provisioned account: prove possession of the single-use
+ * invite token, choose a password, then sign in.
+ */
 export const setPasswordSchema = z.object({
   email: emailSchema,
-  password: z.string().min(8).max(200),
+  password: z.string().min(PASSWORD_MIN_LENGTH).max(200),
+  inviteToken: z.string().trim().min(16).max(200),
 });
 
 /** Owner-only: provision a household member (password is set by the member on first login). */
@@ -154,6 +161,11 @@ export const createUserSchema = z.object({
 });
 
 export const deleteAccountSchema = z.object({
+  confirm: z.literal("DELETE"),
+});
+
+/** Owner-only: removing a household member is destructive, so it needs a literal confirm. */
+export const deleteMemberSchema = z.object({
   confirm: z.literal("DELETE"),
 });
 

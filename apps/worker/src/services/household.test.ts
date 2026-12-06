@@ -33,15 +33,13 @@ describe("invite-only account rules", () => {
 
   it("classifies identify for unknown / invited / claimed accounts (path rules)", () => {
     expect(identifyOutcomeFor(null)).toEqual({ kind: "not_found" });
-    expect(identifyOutcomeFor({ passwordHash: INVITED_HASH, name: "Aisyah" })).toEqual({
+    expect(identifyOutcomeFor({ passwordHash: INVITED_HASH })).toEqual({
       kind: "found",
       status: "setup_required",
-      name: "Aisyah",
     });
-    expect(identifyOutcomeFor({ passwordHash: ACTIVE_HASH, name: null })).toEqual({
+    expect(identifyOutcomeFor({ passwordHash: ACTIVE_HASH })).toEqual({
       kind: "found",
       status: "password_required",
-      name: null,
     });
   });
 

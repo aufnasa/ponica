@@ -6,6 +6,17 @@ name: Update from upstream
 # Cloudflare Workers Builds -> `pnpm deploy`.
 #
 # No Git CLI needed by the grower: Actions tab -> "Update from upstream" -> Run workflow.
+#
+# Supply-chain note: every third-party action below is pinned to a full commit SHA
+# instead of a moving tag (`@v4`), so a retargeted or compromised tag cannot change the
+# code that runs against your Cloudflare credentials. The trailing comment records the
+# upstream release line the SHA was resolved from; SHAs were resolved on 2026-12-06 from
+# https://api.github.com/repos/<owner>/<repo>/commits/<tag> (GitHub REST API).
+#
+# Untrusted values (the workflow input, the upstream repository variable and the GitHub
+# release API response) are never interpolated into `run:` shell text. They are passed
+# through `env:` and validated (owner/repo shape, ref grammar + `git check-ref-format`)
+# before use.
 on:
   workflow_dispatch:
     inputs:
@@ -14,8 +25,9 @@ on:
         required: false
         default: ""
 
-permissions:
-  contents: write
+# Least privilege: the workflow-level token has no permissions. The one job needs write
+# access to main only because it pushes the merge commit back.
+permissions: {}
 
 concurrency:
   group: upstream-update
@@ -25,14 +37,16 @@ jobs:
   update:
     name: Merge upstream into main
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Check out this fork
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           fetch-depth: 0
           token: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Resolve upstream repository and ref
+      - name: Resolve and validate upstream repository and ref
         id: resolve
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,16 +55,40 @@ jobs:
           THIS_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+
           UPSTREAM="${REPO_VAR:-$THIS_REPO}"
+          # owner/repo allowlist: this value ends up in a git remote URL, and can come
+          # from a repository variable outside this workflow file.
+          if ! [[ "$UPSTREAM" =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ ]]; then
+            echo "::error::PONICA_UPSTREAM_REPO must look like owner/repo (got: $UPSTREAM)."
+            exit 1
+          fi
+
           REF="${INPUT_REF}"
           if [ -z "$REF" ]; then
+            # Resolve the newest release tag. jq keeps JSON parsing out of shell text.
             REF="$(curl -fsSL \
               -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
               "https://api.github.com/repos/$UPSTREAM/releases/latest" \
-              | sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' || true)"
+              | jq -r '.tag_name // empty' || true)"
           fi
           if [ -z "$REF" ]; then REF="main"; fi
+
+          # Accept only a plain branch/tag name: reject whitespace, shell metacharacters,
+          # a leading '-', control characters, '..', '.lock' and anything else git would
+          # treat specially. This also keeps `git fetch ... -- "$REF"` from ever seeing an
+          # option-looking argument.
+          if ! [[ "$REF" =~ ^[A-Za-z0-9][A-Za-z0-9._+/-]*$ ]]; then
+            echo "::error::Refusing unsafe upstream_ref '$REF'. Use a plain branch or tag name."
+            exit 1
+          fi
+          if ! git check-ref-format --allow-onelevel "refs/heads/$REF" \
+            && ! git check-ref-format --allow-onelevel "refs/tags/$REF"; then
+            echo "::error::upstream_ref '$REF' is not a valid git branch or tag name."
+            exit 1
+          fi
+
           echo "upstream=$UPSTREAM" >> "$GITHUB_OUTPUT"
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
           echo "Updating from $UPSTREAM@$REF"
@@ -64,7 +102,9 @@ jobs:
           git config user.name "ponica-updater"
           git config user.email "ponica-updater@users.noreply.github.com"
           git remote add upstream "https://github.com/$UPSTREAM.git" 2>/dev/null || git remote set-url upstream "https://github.com/$UPSTREAM.git"
-          git fetch --no-tags upstream "$REF"
+          # `--` stops git from parsing the ref as an option; the ref was already
+          # validated above, but this is defence in depth.
+          git fetch --no-tags upstream -- "$REF"
           cp apps/worker/wrangler.jsonc /tmp/ponica-wrangler.jsonc
           if ! git merge --no-edit FETCH_HEAD -m "chore: update from upstream $UPSTREAM@$REF"; then
             git merge --abort || true
@@ -80,8 +120,11 @@ jobs:
           git push origin HEAD
 
       - name: Summary
+        env:
+          UPSTREAM: ${{ steps.resolve.outputs.upstream }}
+          REF: ${{ steps.resolve.outputs.ref }}
         run: |
           echo "### Ponica updated" >> "$GITHUB_STEP_SUMMARY"
-          echo "Merged \`${{ steps.resolve.outputs.upstream }}@${{ steps.resolve.outputs.ref }}\`." >> "$GITHUB_STEP_SUMMARY"
+          printf 'Merged `%s@%s`.\n' "$UPSTREAM" "$REF" >> "$GITHUB_STEP_SUMMARY"
           echo "Your \`apps/worker/wrangler.jsonc\` was preserved." >> "$GITHUB_STEP_SUMMARY"
           echo "Cloudflare Workers Builds will now rebuild the PWA, apply D1 migrations and redeploy." >> "$GITHUB_STEP_SUMMARY"

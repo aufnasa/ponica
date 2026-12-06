@@ -1,10 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  INVITE_MAX_AGE_SECONDS,
   SESSION_COOKIE,
+  SESSION_COOKIE_HOST,
   SESSION_MAX_AGE_SECONDS,
+  generateInviteToken,
   generateSessionToken,
+  hashInviteToken,
   hashSessionToken,
+  inviteExpiry,
   isHttpsRequest,
+  sessionCookieName,
   sessionCookieOptions,
   sessionExpiry,
 } from "./sessions.js";
@@ -42,6 +48,18 @@ describe("session tokens", () => {
     const insecure = sessionCookieOptions(false);
     expect(insecure.secure).toBe(false);
     expect(SESSION_COOKIE).toBe("ponica_session");
+    expect(SESSION_COOKIE_HOST).toBe("__Host-ponica_session");
+    expect(sessionCookieName(true)).toBe(SESSION_COOKIE_HOST);
+    expect(sessionCookieName(false)).toBe(SESSION_COOKIE);
+  });
+
+  it("issues single-use invite tokens with a 7-day expiry", async () => {
+    const token = generateInviteToken();
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    await expect(hashInviteToken(token)).resolves.toMatch(/^[0-9a-f]{64}$/);
+    const now = 1_800_000_000_000;
+    expect(inviteExpiry(now)).toBe(now + INVITE_MAX_AGE_SECONDS * 1000);
+    expect(INVITE_MAX_AGE_SECONDS).toBe(7 * 24 * 60 * 60);
   });
 
   it("detects https from the request URL or x-forwarded-proto", () => {

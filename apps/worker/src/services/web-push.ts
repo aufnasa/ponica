@@ -5,6 +5,7 @@ import {
   uint32be,
   utf8,
 } from "../lib/base64url.js";
+import { validatePushEndpoint } from "../lib/push-endpoint.js";
 
 /**
  * Web Push implemented directly on Web Crypto (implementation-notes D7) — no `web-push`
@@ -23,6 +24,8 @@ export const VAPID_KV_KEY = "vapid_keys";
 export const VAPID_JWT_LIFETIME_SECONDS = 12 * 60 * 60;
 export const WEB_PUSH_RECORD_SIZE = 4096;
 export const DEFAULT_PUSH_TTL_SECONDS = 24 * 60 * 60;
+/** Outbound push POSTs must never hang the request/cron invocation. */
+export const PUSH_REQUEST_TIMEOUT_MS = 5_000;
 
 export interface VapidKeys {
   /** Raw uncompressed P-256 public key (65 bytes), base64url — served to browsers. */
@@ -280,21 +283,27 @@ export interface SendPushOptions {
   now?: number;
   ttlSeconds?: number;
   urgency?: "very-low" | "low" | "normal" | "high";
+  /** Override the outbound timeout (tests use a short value). */
+  timeoutMs?: number;
 }
 
-/** Send one encrypted push message. `gone` means the subscription must be pruned. */
+/**
+ * Send one encrypted push message. `gone` means the subscription must be pruned.
+ *
+ * The endpoint is re-validated against the official push-service allowlist before any
+ * network call, so a corrupted/tampered stored row can never turn a reminder run into an
+ * SSRF request. The outbound POST disables redirects and is aborted after a short
+ * timeout; any failure maps to `error` (or `gone` for 404/410).
+ */
 export async function sendWebPush(
   keys: VapidKeys,
   target: PushTarget,
   payload: PushPayload,
   options: SendPushOptions = {},
 ): Promise<PushSendResult> {
-  let audience: string;
-  try {
-    audience = new URL(target.endpoint).origin;
-  } catch {
-    return "error";
-  }
+  const validation = validatePushEndpoint(target.endpoint);
+  if (!validation.ok) return "error";
+  const audience = validation.url.origin;
   const now = options.now ?? Date.now();
   let encrypted: EncryptedPushPayload;
   try {
@@ -309,9 +318,15 @@ export async function sendWebPush(
     return "error";
   }
   const fetcher: FetchLike = options.fetcher ?? ((input, init) => fetch(input, init));
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? PUSH_REQUEST_TIMEOUT_MS);
   try {
     const response = await fetcher(target.endpoint, {
       method: "POST",
+      // A push service never redirects; following one would move the request to an
+      // origin the allowlist never approved.
+      redirect: "error",
+      signal: controller.signal,
       headers: {
         authorization: vapidAuthorizationHeader(keys, jwt),
         "content-encoding": "aes128gcm",
@@ -325,5 +340,7 @@ export async function sendWebPush(
     return response.ok ? "ok" : "error";
   } catch {
     return "error";
+  } finally {
+    clearTimeout(timer);
   }
 }

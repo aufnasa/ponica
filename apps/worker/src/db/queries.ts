@@ -33,11 +33,90 @@ import {
   type BatchRow,
   type CropRow,
   type HydroSystemRow,
+  type NewBatchRow,
   type PushSubscriptionRow,
 } from "./schema.js";
 
 function unique<T>(values: T[]): T[] {
   return [...new Set(values)];
+}
+
+/* ----------------------------- D1 size helpers ----------------------------- */
+
+/**
+ * D1 accepts at most 100 bound parameters per statement. Keep a margin so one chunked
+ * `inArray` plus the query's own parameters can never trip that ceiling.
+ */
+export const D1_MAX_BOUND_PARAMS = 90;
+
+/** Split row-derived id lists into statements that fit D1's parameter ceiling. */
+export function chunkValues<T>(values: readonly T[], size: number = D1_MAX_BOUND_PARAMS): T[][] {
+  if (!Number.isInteger(size) || size <= 0) {
+    throw new Error("chunk size must be a positive integer");
+  }
+  const chunks: T[][] = [];
+  for (let index = 0; index < values.length; index += size) {
+    chunks.push(values.slice(index, index + size));
+  }
+  return chunks;
+}
+
+/** D1/Workers errors are plain `Error`s; a duplicate key must map to a 409, not a 500. */
+export function isUniqueConstraintError(error: unknown): boolean {
+  if (error instanceof Error) return error.message.toLowerCase().includes("unique constraint");
+  if (typeof error === "object" && error !== null && "message" in error) {
+    return String((error as { message: unknown }).message).toLowerCase().includes("unique constraint");
+  }
+  return false;
+}
+
+/* ------------------------------- R2 lifecycle ------------------------------- */
+
+/** R2 `delete` accepts up to 1 000 keys per call; bound our batches well below that. */
+export const R2_DELETE_CHUNK_SIZE = 100;
+/** `list` page size while walking a photo prefix. */
+export const R2_LIST_PAGE_SIZE = 1_000;
+
+/**
+ * Delete every R2 object under `prefix`, walking list pages and deleting keys in bounded
+ * chunks so photo cleanup never buffers an unbounded key list or exceeds R2 request
+ * limits. Throws on storage failure; callers decide whether that is fatal.
+ */
+export async function deleteR2Prefix(photos: R2Bucket, prefix: string): Promise<number> {
+  let cursor: string | undefined;
+  let deleted = 0;
+  do {
+    const page = await photos.list({
+      prefix,
+      limit: R2_LIST_PAGE_SIZE,
+      ...(cursor ? { cursor } : {}),
+    });
+    const keys = page.objects.map((object) => object.key);
+    for (const chunk of chunkValues(keys, R2_DELETE_CHUNK_SIZE)) {
+      await photos.delete(chunk);
+      deleted += chunk.length;
+    }
+    cursor = page.truncated && page.cursor ? page.cursor : undefined;
+  } while (cursor);
+  return deleted;
+}
+
+/**
+ * Best-effort photo purge for a destructive cascade: a failed R2 call must be visible in
+ * the logs but must never turn a successful D1 deletion into a 500 for the caller.
+ */
+export async function deletePhotoPrefixesBestEffort(
+  photos: R2Bucket,
+  label: string,
+  prefixes: string[],
+): Promise<void> {
+  for (const prefix of prefixes) {
+    try {
+      await deleteR2Prefix(photos, prefix);
+    } catch (error) {
+      console.error(`${label}: failed to purge R2 photo prefix ${prefix}`, error);
+    }
+  }
 }
 
 export async function loadSystemRows(db: Db, userId: string): Promise<HydroSystemRow[]> {
@@ -104,8 +183,30 @@ export async function loadBatchRows(
 }
 
 /**
+ * Load systems for a batch page. System ids come from row data, so the lookup is chunked
+ * to stay under D1's bound-parameter ceiling on a large "all batches" page.
+ */
+async function loadSystemsForBatchIds(
+  db: Db,
+  userId: string,
+  systemIds: string[],
+): Promise<HydroSystemRow[]> {
+  const rows: HydroSystemRow[] = [];
+  for (const chunk of chunkValues(systemIds)) {
+    rows.push(
+      ...(await db
+        .select()
+        .from(hydroSystems)
+        .where(and(eq(hydroSystems.userId, userId), inArray(hydroSystems.id, chunk)))),
+    );
+  }
+  return rows;
+}
+
+/**
  * Hydrate batch rows into the full `BatchView` shape: crop, system summary, planned next
- * crop, whether a succession child already exists, and the parent's crop.
+ * crop, whether a succession child already exists, and the parent's crop. Every id list
+ * derived from the rows is chunked for D1's parameter ceiling.
  */
 export async function hydrateBatchViews(
   db: Db,
@@ -117,19 +218,21 @@ export async function hydrateBatchViews(
   const systemIds = unique(rows.map((row) => row.systemId));
 
   const [systemRows, cropRows] = await Promise.all([
-    db
-      .select()
-      .from(hydroSystems)
-      .where(and(eq(hydroSystems.userId, userId), inArray(hydroSystems.id, systemIds))),
+    loadSystemsForBatchIds(db, userId, systemIds),
     loadCropRows(db, userId),
   ]);
   const systemById = new Map(systemRows.map((row) => [row.id, row]));
   const cropById = new Map(cropRows.map((row) => [row.id, row]));
 
-  const childRows = await db
-    .select({ id: batches.id, parentBatchId: batches.parentBatchId })
-    .from(batches)
-    .where(and(eq(batches.userId, userId), inArray(batches.parentBatchId, batchIds)));
+  const childRows: Array<{ id: string; parentBatchId: string | null }> = [];
+  for (const chunk of chunkValues(batchIds)) {
+    childRows.push(
+      ...(await db
+        .select({ id: batches.id, parentBatchId: batches.parentBatchId })
+        .from(batches)
+        .where(and(eq(batches.userId, userId), inArray(batches.parentBatchId, chunk)))),
+    );
+  }
   const childByParent = new Map<string, string>();
   for (const child of childRows) {
     if (child.parentBatchId !== null) childByParent.set(child.parentBatchId, child.id);
@@ -140,10 +243,15 @@ export async function hydrateBatchViews(
   );
   const parentById = new Map<string, BatchRow>();
   if (parentIds.length > 0) {
-    const parentRows = await db
-      .select()
-      .from(batches)
-      .where(and(eq(batches.userId, userId), inArray(batches.id, parentIds)));
+    const parentRows: BatchRow[] = [];
+    for (const chunk of chunkValues(parentIds)) {
+      parentRows.push(
+        ...(await db
+          .select()
+          .from(batches)
+          .where(and(eq(batches.userId, userId), inArray(batches.id, chunk)))),
+      );
+    }
     for (const parent of parentRows) parentById.set(parent.id, parent);
   }
 
@@ -305,6 +413,10 @@ export interface InsertLogResult {
  * Idempotent log write. The log id is the client-supplied UUID (`clientId`) when the
  * offline queue replays a mutation, so the write is a literal `INSERT OR IGNORE`: the
  * second request is a no-op that returns the already-stored row.
+ *
+ * The read-back is deliberately scoped by `user_id` **and** `batch_id`: a client-supplied
+ * id must never hydrate another household's log row into this response (IDOR), and the
+ * caller's own batch id keeps a replay from crossing batches.
  */
 export async function insertLogIfAbsent(db: Db, input: NewLogInput): Promise<InsertLogResult> {
   const result = await db.$client
@@ -327,8 +439,17 @@ export async function insertLogIfAbsent(db: Db, input: NewLogInput): Promise<Ins
     )
     .run();
   const changes = Number(result.meta?.changes ?? 0);
-  const rows = await db.select().from(batchLogs).where(eq(batchLogs.id, input.id)).limit(1);
-  const row = rows[0];
+  const row = await db.$client
+    .prepare(
+      `SELECT id, batch_id AS batchId, user_id AS userId, log_type AS logType,
+              note, photo_r2_key AS photoR2Key, ai_health_status AS aiHealthStatus,
+              ai_raw_json AS aiRawJson, amount_ml AS amountMl, created_at AS createdAt
+         FROM batch_logs
+        WHERE id = ? AND user_id = ? AND batch_id = ?
+        LIMIT 1`,
+    )
+    .bind(input.id, input.userId, input.batchId)
+    .first<BatchLogRow>();
   if (!row) throw new Error(`Failed to read back log ${input.id}`);
   return { row, inserted: changes > 0 };
 }
@@ -347,10 +468,15 @@ export async function loadRecentActivities(
     .limit(20);
   if (logRows.length === 0) return [];
   const batchIds = unique(logRows.map((row) => row.batchId));
-  const batchRows = await db
-    .select()
-    .from(batches)
-    .where(and(eq(batches.userId, userId), inArray(batches.id, batchIds)));
+  const batchRows: BatchRow[] = [];
+  for (const chunk of chunkValues(batchIds)) {
+    batchRows.push(
+      ...(await db
+        .select()
+        .from(batches)
+        .where(and(eq(batches.userId, userId), inArray(batches.id, chunk)))),
+    );
+  }
   const views = await hydrateBatchViews(db, userId, batchRows);
   const viewById = new Map(views.map((view) => [view.id, view]));
   const activities: RecentActivity[] = [];
@@ -378,17 +504,38 @@ export async function loadRecentActivities(
   return deriveRecentActivity(activities, limit);
 }
 
-export async function deleteSystemCascade(db: Db, systemId: string): Promise<void> {
+/**
+ * Delete a system and its batches/logs, then purge that system's photo prefixes from R2.
+ * Photo cleanup is best-effort: the D1 rows are the source of truth and a storage failure
+ * is logged, not surfaced as an API error. Batch id lists are chunked for D1's ceiling.
+ */
+export async function deleteSystemCascade(
+  db: Db,
+  systemId: string,
+  photos?: R2Bucket,
+): Promise<void> {
   const batchRows = await db
-    .select({ id: batches.id })
+    .select({ id: batches.id, userId: batches.userId })
     .from(batches)
     .where(eq(batches.systemId, systemId));
   const batchIds = batchRows.map((row) => row.id);
   if (batchIds.length > 0) {
-    await db.delete(batchLogs).where(inArray(batchLogs.batchId, batchIds));
-    await db.delete(batches).where(inArray(batches.id, batchIds));
+    for (const chunk of chunkValues(batchIds)) {
+      await db.delete(batchLogs).where(inArray(batchLogs.batchId, chunk));
+    }
+    for (const chunk of chunkValues(batchIds)) {
+      await db.delete(batches).where(inArray(batches.id, chunk));
+    }
   }
   await db.delete(hydroSystems).where(eq(hydroSystems.id, systemId));
+  if (photos && batchRows.length > 0) {
+    // Keys are `photos/{dataUserId}/{batchId}/{timestamp}.{ext}`, one prefix per batch.
+    await deletePhotoPrefixesBestEffort(
+      photos,
+      "system delete",
+      batchRows.map((row) => `photos/${row.userId}/${row.id}/`),
+    );
+  }
 }
 
 /* ---------------------------- household accounts ---------------------------- */
@@ -432,8 +579,16 @@ export async function deleteAccountScopedRows(db: Db, userId: string): Promise<v
   await db.delete(users).where(eq(users.id, userId));
 }
 
-/** Full household cascade for the sole owner (data + account rows). */
-export async function deleteAccountCascade(db: Db, userId: string): Promise<void> {
+/**
+ * Full household cascade for the sole owner (data + account rows), followed by a
+ * best-effort purge of every photo object under `photos/{userId}/`. D1 deletion semantics
+ * are unchanged; an R2 failure is logged and does not fail the request.
+ */
+export async function deleteAccountCascade(
+  db: Db,
+  userId: string,
+  photos?: R2Bucket,
+): Promise<void> {
   await db.delete(batchLogs).where(eq(batchLogs.userId, userId));
   await db.delete(batches).where(eq(batches.userId, userId));
   await db.delete(hydroSystems).where(eq(hydroSystems.userId, userId));
@@ -457,6 +612,9 @@ export async function deleteAccountCascade(db: Db, userId: string): Promise<void
     .prepare("DELETE FROM users WHERE id = ?")
     .bind(userId)
     .run();
+  if (photos) {
+    await deletePhotoPrefixesBestEffort(photos, "account delete", [`photos/${userId}/`]);
+  }
 }
 
 export async function loadSubscriptions(
@@ -471,12 +629,199 @@ export async function loadSubscriptionsForUsers(
   userIds: string[],
 ): Promise<PushSubscriptionRow[]> {
   if (userIds.length === 0) return [];
-  return db.select().from(pushSubscriptions).where(inArray(pushSubscriptions.userId, userIds));
+  const rows: PushSubscriptionRow[] = [];
+  for (const chunk of chunkValues(unique(userIds))) {
+    rows.push(
+      ...(await db
+        .select()
+        .from(pushSubscriptions)
+        .where(inArray(pushSubscriptions.userId, chunk))),
+    );
+  }
+  return rows;
 }
 
 export async function deleteSubscriptionsByIds(db: Db, ids: string[]): Promise<void> {
   if (ids.length === 0) return;
-  await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, ids));
+  for (const chunk of chunkValues(unique(ids))) {
+    await db.delete(pushSubscriptions).where(inArray(pushSubscriptions.id, chunk));
+  }
+}
+
+/* --------------------------- batch lifecycle guards --------------------------- */
+
+/** Column order shared by the guarded batch INSERT below (snake_case D1 column names). */
+const GUARDED_BATCH_COLUMNS = [
+  ["id", "id"],
+  ["userId", "user_id"],
+  ["systemId", "system_id"],
+  ["cropId", "crop_id"],
+  ["nextCropId", "next_crop_id"],
+  ["slotsUsed", "slots_used"],
+  ["stage", "stage"],
+  ["status", "status"],
+  ["startedAt", "started_at"],
+  ["transplantedAt", "transplanted_at"],
+  ["stageChangedAt", "stage_changed_at"],
+  ["expectedHarvestAt", "expected_harvest_at"],
+  ["nextGerminateAt", "next_germinate_at"],
+  ["nextAbDueAt", "next_ab_due_at"],
+  ["parentBatchId", "parent_batch_id"],
+  ["createdAt", "created_at"],
+  ["updatedAt", "updated_at"],
+] as const satisfies ReadonlyArray<readonly [keyof NewBatchRow, string]>;
+
+export interface GuardedBatchInsertOptions {
+  /** Only insert while the parent batch is still active (succession race guard). */
+  requireActiveParent?: boolean;
+  /**
+   * Only insert when no sibling child exists yet. The partial unique index
+   * `idx_batches_parent_unique` makes this authoritative when two requests race.
+   */
+  enforceParentChildUnique?: boolean;
+}
+
+/**
+ * Capacity-atomic batch insert: one conditional `INSERT … SELECT … WHERE` statement so
+ * two concurrent creates can never oversubscribe the same system (the capacity check and
+ * the write are the same D1 statement, which D1 serialises). Returns `inserted: false`
+ * when the WHERE guard rejected the row — callers translate that into a 409.
+ */
+export async function insertBatchGuarded(
+  db: Db,
+  values: NewBatchRow,
+  options: GuardedBatchInsertOptions = {},
+): Promise<{ inserted: boolean }> {
+  const needsParent = options.requireActiveParent === true || options.enforceParentChildUnique === true;
+  if (needsParent && !values.parentBatchId) {
+    throw new Error("A parent batch id is required for parent-guarded batch inserts");
+  }
+
+  const guards: string[] = [
+    `(SELECT COALESCE(SUM(slots_used), 0) FROM batches
+       WHERE system_id = ? AND status = 'active') + ? <=
+     (SELECT total_slots FROM hydro_systems WHERE id = ?)`,
+  ];
+  const guardBindings: unknown[] = [values.systemId, values.slotsUsed, values.systemId];
+  if (options.requireActiveParent) {
+    guards.push("EXISTS (SELECT 1 FROM batches WHERE id = ? AND status = 'active')");
+    guardBindings.push(values.parentBatchId);
+  }
+  if (options.enforceParentChildUnique) {
+    guards.push("NOT EXISTS (SELECT 1 FROM batches WHERE parent_batch_id = ?)");
+    guardBindings.push(values.parentBatchId);
+  }
+
+  const columns = GUARDED_BATCH_COLUMNS.map(([, column]) => column).join(", ");
+  const placeholders = GUARDED_BATCH_COLUMNS.map(() => "?").join(", ");
+  const values_ = GUARDED_BATCH_COLUMNS.map(([key]) => values[key] ?? null);
+  const sql = `INSERT INTO batches (${columns})
+    SELECT ${placeholders}
+    WHERE ${guards.join(" AND ")}`;
+  const result = await db.$client
+    .prepare(sql)
+    .bind(...values_, ...guardBindings)
+    .run();
+  return { inserted: Number(result.meta?.changes ?? 0) > 0 };
+}
+
+export interface AdvanceBatchStageInput {
+  batchId: string;
+  userId: string;
+  /** Stage the caller observed; the UPDATE only wins if the row still has it. */
+  fromStage: string;
+  toStage: string;
+  toStatus: string;
+  now: number;
+}
+
+/**
+ * Status-and-stage-guarded stage transition. Returns false when the batch is no longer
+ * active or has already moved on, so a concurrent PATCH can only apply once.
+ */
+export async function advanceBatchStageIfCurrent(
+  db: Db,
+  input: AdvanceBatchStageInput,
+): Promise<boolean> {
+  const result = await db.$client
+    .prepare(
+      `UPDATE batches
+          SET stage = ?, status = ?, stage_changed_at = ?, updated_at = ?
+        WHERE id = ? AND user_id = ? AND status = 'active' AND stage = ?`,
+    )
+    .bind(
+      input.toStage,
+      input.toStatus,
+      input.now,
+      input.now,
+      input.batchId,
+      input.userId,
+      input.fromStage,
+    )
+    .run();
+  return Number(result.meta?.changes ?? 0) > 0;
+}
+
+/** Status-guarded cancel: a concurrently cancelled/completed batch is not cancelled twice. */
+export async function cancelBatchIfActive(
+  db: Db,
+  batchId: string,
+  userId: string,
+  now: number,
+): Promise<boolean> {
+  const result = await db.$client
+    .prepare(
+      `UPDATE batches SET status = 'cancelled', updated_at = ?
+        WHERE id = ? AND user_id = ? AND status = 'active'`,
+    )
+    .bind(now, batchId, userId)
+    .run();
+  return Number(result.meta?.changes ?? 0) > 0;
+}
+
+/* ---------------------------- push subscriptions ---------------------------- */
+
+const PUSH_SUBSCRIPTION_COLUMNS = `id, user_id AS userId, endpoint, p256dh, auth, locale,
+  created_at AS createdAt, updated_at AS updatedAt`;
+
+export async function findPushSubscriptionByEndpoint(
+  db: Db,
+  endpoint: string,
+): Promise<PushSubscriptionRow | null> {
+  return db.$client
+    .prepare(`SELECT ${PUSH_SUBSCRIPTION_COLUMNS} FROM push_subscriptions WHERE endpoint = ? LIMIT 1`)
+    .bind(endpoint)
+    .first<PushSubscriptionRow>();
+}
+
+/**
+ * Update a stored subscription only while it still belongs to `userId`. Returns false when
+ * the row vanished or was rebound, which the route turns into a re-read (409 on conflict).
+ */
+export async function updatePushSubscriptionForUser(
+  db: Db,
+  endpoint: string,
+  userId: string,
+  keys: { p256dh: string; auth: string; locale: string },
+  now: number,
+): Promise<boolean> {
+  const result = await db.$client
+    .prepare(
+      `UPDATE push_subscriptions
+          SET p256dh = ?, auth = ?, locale = ?, updated_at = ?
+        WHERE endpoint = ? AND user_id = ?`,
+    )
+    .bind(keys.p256dh, keys.auth, keys.locale, now, endpoint, userId)
+    .run();
+  return Number(result.meta?.changes ?? 0) > 0;
+}
+
+export async function countPushSubscriptions(db: Db, userId: string): Promise<number> {
+  const rows = await db
+    .select({ value: count() })
+    .from(pushSubscriptions)
+    .where(eq(pushSubscriptions.userId, userId));
+  return Number(rows[0]?.value ?? 0);
 }
 
 export { photoUrlFor, toLogView };

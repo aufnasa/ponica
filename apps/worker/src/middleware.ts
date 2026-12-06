@@ -7,7 +7,7 @@ import { sessions, users } from "./db/schema.js";
 import type { AppEnv } from "./env.js";
 import { ApiError } from "./lib/api-error.js";
 import { dataUserIdFor } from "./services/household.js";
-import { SESSION_COOKIE, hashSessionToken } from "./services/sessions.js";
+import { SESSION_COOKIE, SESSION_COOKIE_HOST, hashSessionToken } from "./services/sessions.js";
 
 /**
  * Request middleware chain for `/api/*`:
@@ -71,7 +71,8 @@ export const securityGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
 };
 
 export const attachSession: MiddlewareHandler<AppEnv> = async (c, next) => {
-  const token = getCookie(c, SESSION_COOKIE);
+  // HTTPS uses the __Host- prefix, plain-HTTP local development the unprefixed name.
+  const token = getCookie(c, SESSION_COOKIE_HOST) ?? getCookie(c, SESSION_COOKIE);
   if (token) {
     const tokenHash = await hashSessionToken(token);
     c.set("tokenHash", tokenHash);

@@ -24,6 +24,7 @@ import { createUserSchema } from "@ponica/shared";
 import { ApiError } from "@/lib/api";
 import {
   IconChevronRight,
+  IconCopy,
   IconInfo,
   IconLogout,
   IconMonitor,
@@ -66,6 +67,7 @@ import {
 import { setLocale, useLocale } from "@/lib/i18n";
 import { usePushState } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
+import { toast } from "@/lib/toast";
 import { navigateTo } from "@/router";
 import "./tetapan.css";
 
@@ -87,6 +89,47 @@ type PushTone = "ok" | "warn" | "danger" | "neutral";
 function initialsFor(member: User): string {
   const source = (member.name?.trim() || member.email).trim();
   return source.length > 0 ? source.charAt(0).toUpperCase() : "?";
+}
+
+/**
+ * The one and only place the raw invite token exists on the client: transient React
+ * state right after `POST /api/users`. It is never written to localStorage, never
+ * refetched from the API (the server keeps only the hash) and never re-rendered after
+ * the owner dismisses the panel.
+ */
+interface PendingInvite {
+  email: string;
+  token: string;
+  expiresAt: number;
+}
+
+/** Shareable claim link: `/masuk?email=…&invite=…` prefills the claim form. */
+function buildInviteLink(email: string, token: string): string {
+  const url = new URL("/masuk", window.location.origin);
+  url.searchParams.set("email", email);
+  url.searchParams.set("invite", token);
+  return url.toString();
+}
+
+/** Clipboard with a selection fallback for browsers/headless runs without permission. */
+async function copyText(value: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch {
+    /* permission denied — fall through to the selection fallback */
+  }
+  try {
+    const fallbackInput = document.getElementById("settings-invite-link") as HTMLInputElement | null;
+    if (!fallbackInput) return false;
+    fallbackInput.focus();
+    fallbackInput.select();
+    return document.execCommand("copy");
+  } catch {
+    return false;
+  }
 }
 
 export default function SettingsPage() {
@@ -113,7 +156,8 @@ export default function SettingsPage() {
   const [addEmail, setAddEmail] = useState("");
   const [addName, setAddName] = useState("");
   const [addErrors, setAddErrors] = useState<{ email?: string; name?: string }>({});
-  const [addedUserEmail, setAddedUserEmail] = useState<string | null>(null);
+  const [pendingInvite, setPendingInvite] = useState<PendingInvite | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
 
   const user = sessionQuery.data?.user ?? null;
@@ -128,16 +172,16 @@ export default function SettingsPage() {
     if (updateSettings.isError) setOptimistic({});
   }, [updateSettings.isError]);
 
-  // Sign-out is owned by the shell (`useSignOut` does a full `location.replace("/masuk")`
-  // so no mounted query can refetch with the dead cookie); only account deletion needs
-  // this screen to navigate away.
-  useEffect(() => {
-    if (deleteAccount.isSuccess) navigateTo("/masuk");
-  }, [deleteAccount.isSuccess]);
+  // Sign-out and account deletion both do a full `location.replace("/masuk")` in their
+  // mutation hooks after purging the offline artifacts; no screen-level navigation here.
 
   useEffect(() => {
     if (!addUser.isSuccess || !addUser.data) return;
-    setAddedUserEmail(addUser.data.user.email);
+    // Copy the one-time token into transient state, then clear the mutation payload so the
+    // token does not linger in the React Query cache after the panel is dismissed.
+    const { user: createdUser, inviteToken, inviteExpiresAt } = addUser.data;
+    setPendingInvite({ email: createdUser.email, token: inviteToken, expiresAt: inviteExpiresAt });
+    setInviteCopied(false);
     setAddUserOpen(false);
     setAddEmail("");
     setAddName("");
@@ -239,7 +283,6 @@ export default function SettingsPage() {
   function openAddUser() {
     addUser.reset();
     setAddErrors({});
-    setAddedUserEmail(null);
     setAddEmail("");
     setAddName("");
     setAddUserOpen(true);
@@ -252,6 +295,25 @@ export default function SettingsPage() {
     setAddEmail("");
     setAddName("");
     setAddUserOpen(false);
+  }
+
+  async function handleCopyInvite() {
+    if (!pendingInvite) return;
+    const ok = await copyText(buildInviteLink(pendingInvite.email, pendingInvite.token));
+    if (ok) {
+      setInviteCopied(true);
+      toast.success(t("account.users.inviteCopied"));
+    } else {
+      // Never leave the owner thinking the link is on the clipboard when it is not.
+      setInviteCopied(false);
+      toast.info(t("account.users.inviteCopyFailed"));
+    }
+  }
+
+  /** Dismissing the panel is final: the server cannot return the token a second time. */
+  function dismissInvite() {
+    setPendingInvite(null);
+    setInviteCopied(false);
   }
 
   function addUserEmailError(): string | undefined {
@@ -651,10 +713,52 @@ export default function SettingsPage() {
             )}
           </div>
 
-          {addedUserEmail ? (
-            <Note tone="leaf">
-              {t("account.users.added", { email: addedUserEmail })}
-            </Note>
+          {pendingInvite ? (
+            <div className="card settings-invite" data-testid="settings-invite">
+              <div className="card-body page-tetapan__stack">
+                <h3 className="card-title">{t("account.users.inviteTitle")}</h3>
+                <p className="page-tetapan__body">
+                  {t("account.users.inviteBody", { email: pendingInvite.email })}
+                </p>
+                <Field
+                  label={t("account.users.inviteLinkLabel")}
+                  htmlFor="settings-invite-link"
+                  hint={t("account.users.inviteExpires", {
+                    when: formatDateTime(pendingInvite.expiresAt, locale),
+                  })}
+                >
+                  <Input
+                    id="settings-invite-link"
+                    data-testid="settings-invite-link"
+                    value={buildInviteLink(pendingInvite.email, pendingInvite.token)}
+                    readOnly
+                    autoComplete="off"
+                    spellCheck={false}
+                    onFocus={(event) => event.currentTarget.select()}
+                  />
+                </Field>
+                <div className="page-tetapan__actions">
+                  <Button
+                    variant="primary"
+                    icon={<IconCopy aria-hidden="true" />}
+                    onClick={() => {
+                      void handleCopyInvite();
+                    }}
+                    data-testid="settings-invite-copy"
+                  >
+                    {inviteCopied
+                      ? t("account.users.inviteCopied")
+                      : t("account.users.inviteCopy")}
+                  </Button>
+                  <Button variant="secondary" onClick={dismissInvite}>
+                    {tCommon("actions.done")}
+                  </Button>
+                </div>
+                <Note tone="warn" data-testid="settings-invite-once">
+                  {t("account.users.inviteShownOnce")}
+                </Note>
+              </div>
+            </div>
           ) : null}
 
           <p className="page-note">

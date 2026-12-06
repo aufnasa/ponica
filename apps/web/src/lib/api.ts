@@ -11,6 +11,7 @@ import type {
   CreateCropInput,
   CreateSystemInput,
   CreateUserInput,
+  CreateUserResponse,
   CropResponse,
   CropsResponse,
   DashboardResponse,
@@ -38,7 +39,6 @@ import type {
   UpdateCropInput,
   UpdateSettingsInput,
   UpdateSystemInput,
-  UserResponse,
   UsersResponse,
   VapidKeyResponse,
   VersionResponse,
@@ -196,11 +196,16 @@ export const api = {
   users(): Promise<UsersResponse> {
     return request<UsersResponse>("/users");
   },
-  addUser(input: CreateUserInput): Promise<UserResponse> {
-    return request<UserResponse>("/users", jsonInit("POST", input));
+  addUser(input: CreateUserInput): Promise<CreateUserResponse> {
+    return request<CreateUserResponse>("/users", jsonInit("POST", input));
   },
+  /**
+   * Owner-only removal. The API requires a literal JSON confirmation body (mirroring
+   * `DELETE /api/account`): a cookie-authenticated destructive call must never be
+   * triggerable by a bare link or a text/plain form.
+   */
   removeUser(id: string): Promise<void> {
-    return request<void>(`/users/${segment(id)}`, { method: "DELETE" });
+    return request<void>(`/users/${segment(id)}`, jsonInit("DELETE", { confirm: "DELETE" }));
   },
 
   /* ---- dashboard ---- */

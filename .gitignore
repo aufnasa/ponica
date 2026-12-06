@@ -3,6 +3,7 @@ dist/
 dist-ssr/
 *.local
 .dev.vars
+.dev.vars.*
 .wrangler/
 .DS_Store
 coverage/

@@ -11,8 +11,8 @@ import { bytesToBase64Url, base64UrlToBytes } from "../lib/base64url.js";
  * Per-user 16-byte salt, 32-byte derived key, constant-time comparison.
  */
 export const PASSWORD_ALGORITHM = "pbkdf2-sha256";
-export const DEFAULT_PASSWORD_ITERATIONS = 60_000;
-export const PASSWORD_MIN_ITERATIONS = 1_000;
+export const DEFAULT_PASSWORD_ITERATIONS = 600_000;
+export const PASSWORD_MIN_ITERATIONS = 100_000;
 export const PASSWORD_MAX_ITERATIONS = 1_000_000;
 export const SALT_BYTES = 16;
 export const DERIVED_KEY_BYTES = 32;

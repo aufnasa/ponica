@@ -59,12 +59,11 @@
     "roleLabel": "Peranan",
     "users": {
       "title": "Pengguna",
-      "intro": "Ahli baharu log masuk dengan e-mel ini untuk menetapkan kata laluan mereka sendiri.",
+      "intro": "Ahli baharu menerima pautan jemputan sekali guna untuk menetapkan kata laluan sendiri.",
       "addTitle": "Tambah pengguna",
       "email": "E-mel ahli",
       "name": "Nama (pilihan)",
       "add": "Tambah pengguna",
-      "added": "{{email}} telah ditambah. Mereka boleh log masuk untuk menetapkan kata laluan.",
       "roleOwner": "Pemilik",
       "roleMember": "Ahli",
       "statusActive": "Aktif",
@@ -78,7 +77,15 @@
       "emailInvalid": "Masukkan alamat e-mel yang sah.",
       "nameTooLong": "Nama maksimum 80 aksara.",
       "addFailed": "Pengguna tidak dapat ditambah. Cuba lagi.",
-      "removeFailed": "Pengguna tidak dapat dibuang. Cuba lagi."
+      "removeFailed": "Pengguna tidak dapat dibuang. Cuba lagi.",
+      "inviteTitle": "Pautan jemputan sekali guna",
+      "inviteBody": "Hantar pautan ini kepada {{email}}. Membukanya akan mengisi kod jemputan supaya mereka boleh menetapkan kata laluan sendiri dan menyertai isi rumah ini.",
+      "inviteLinkLabel": "Pautan jemputan",
+      "inviteCopy": "Salin pautan",
+      "inviteCopied": "Pautan disalin",
+      "inviteCopyFailed": "Tidak dapat menyalin secara automatik. Pilih pautan dan salin secara manual.",
+      "inviteShownOnce": "Dipaparkan sekali sahaja. Salin pautan sekarang — kod tidak boleh diambil semula. Jika hilang, buang ahli dan cipta jemputan baharu.",
+      "inviteExpires": "Tamat tempoh {{when}}. Kod hanya boleh ditebus sekali."
     }
   },
   "data": {

@@ -53,12 +53,36 @@ export const SHELL_DESKTOP_MIN_WIDTH = 896;
 
 export const THEMES = ["light", "dark"];
 
-/** The single test account the audit seeds. Never a production address. */
+/** The single owner test account the audit seeds. Never a production address. */
 export const QA_ACCOUNT = {
   email: "qa-owner@ponica.test",
+  /** >= the shared PASSWORD_MIN_LENGTH (12). */
   password: "PonicaQaPass123!",
   name: "QA Owner",
 };
+
+/**
+ * Owner-provisioned household members used by the API fixture.
+ * - QA_MEMBER stays `invited` so the audit can render the create-password + invite-code step.
+ * - QA_CLAIMED_MEMBER is claimed with its one-time invite token at seed time, proving the
+ *   token-gated claim path without relying on the browser.
+ */
+export const QA_MEMBER = {
+  email: "qa-member@ponica.test",
+  password: "PonicaMemberPass123!",
+  name: "QA Member",
+};
+export const QA_CLAIMED_MEMBER = {
+  email: "qa-claimed@ponica.test",
+  password: "PonicaClaimPass123!",
+  name: "QA Claimed Member",
+};
+
+/**
+ * PBKDF2 iterations for the isolated QA Worker: just above the Worker's 100 000 minimum,
+ * so hashing stays fast on a laptop while the production floor is still enforced.
+ */
+export const QA_PASSWORD_ITERATIONS = 100_000;
 
 export function envFlag(name, defaultValue = false) {
   const raw = process.env[name];

@@ -12,7 +12,12 @@
  *   - batch "C" (Bayam, started 3 days ago): healthy, no task
  * Dates are derived from the shared scheduler contract, never hardcoded strings.
  */
-import { QA_ACCOUNT, sleep } from "./config.mjs";
+import {
+  QA_ACCOUNT,
+  QA_CLAIMED_MEMBER,
+  QA_MEMBER,
+  sleep,
+} from "./config.mjs";
 
 export const DAY_MS = 86_400_000;
 export const MYT_OFFSET_MS = 8 * 60 * 60 * 1000;
@@ -200,8 +205,12 @@ export class ApiClient {
   addUser(input) {
     return this.post("/api/users", input);
   }
-  removeUser(id) {
-    return this.request("DELETE", `/api/users/${id}`).then((response) => response.json ?? null);
+  /**
+   * Owner-only removal. The API requires a literal `{confirm:"DELETE"}` JSON body; a bare
+   * DELETE (no body / text/plain) is a 400 INVALID_INPUT and must not remove anything.
+   */
+  removeUser(id, body = { confirm: "DELETE" }) {
+    return this.request("DELETE", `/api/users/${id}`, body).then((response) => response.json ?? null);
   }
 }
 
@@ -229,6 +238,197 @@ export async function ensureOwner(client, { account = QA_ACCOUNT } = {}) {
   }
   const auth = await client.signIn({ email: account.email, password: account.password });
   return { mode: "sign-in", auth };
+}
+
+/* ------------------- household invite fixture helpers ------------------- */
+
+/** Shareable claim link the owner UI shows once: `/masuk?email=…&invite=…`. */
+export function inviteLinkFor(baseUrl, email, inviteToken) {
+  const url = new URL("/masuk", baseUrl);
+  url.searchParams.set("email", email);
+  url.searchParams.set("invite", inviteToken);
+  return url.toString();
+}
+
+/** `POST /api/users` must return the one-time claim material exactly once. */
+export function assertInviteResponse(created, email) {
+  if (!created || !created.user) {
+    throw new Error(`POST /api/users did not return { user } for ${email}`);
+  }
+  if (typeof created.inviteToken !== "string" || created.inviteToken.length < 16) {
+    throw new Error(
+      `POST /api/users did not return a one-time inviteToken for ${email} (got ${typeof created.inviteToken})`,
+    );
+  }
+  if (typeof created.inviteExpiresAt !== "number" || created.inviteExpiresAt <= Date.now()) {
+    throw new Error(
+      `POST /api/users returned an invalid inviteExpiresAt for ${email}: ${created.inviteExpiresAt}`,
+    );
+  }
+  if (created.user.status !== "invited") {
+    throw new Error(`provisioned member ${email} status=${created.user.status}, expected invited`);
+  }
+  return created;
+}
+
+async function findUserByEmail(client, email) {
+  const listing = await client.users();
+  return (listing.users || []).find((user) => user.email === email) || null;
+}
+
+/**
+ * Ensure the audit's invited member exists. Returns the account plus the raw invite token
+ * when this seed run created it — the server only ever returns the token once, so a kept
+ * state dir can only provide the (retrievable) invited status for the audit state.
+ */
+async function ensureInvitedMember(client, { email, name }) {
+  const existing = await findUserByEmail(client, email);
+  if (existing && existing.status === "invited") {
+    return {
+      user: existing,
+      inviteToken: null,
+      inviteExpiresAt: null,
+      created: false,
+      tokenNote: "kept state: invite token is hash-only server-side and cannot be re-read",
+    };
+  }
+  if (existing) {
+    // Claimed by an earlier kept state: the audit needs an unclaimed account, so remove it
+    // (the QA household is isolated and a member owns no garden rows) and re-invite.
+    await client.removeUser(existing.id);
+  }
+  const created = assertInviteResponse(
+    await client.addUser({ email, name }),
+    email,
+  );
+  return {
+    user: created.user,
+    inviteToken: created.inviteToken,
+    inviteExpiresAt: created.inviteExpiresAt,
+    created: true,
+    tokenNote: "one-time invite token captured",
+  };
+}
+
+/**
+ * Ensure a second fixture member is claimed end-to-end through the real contract:
+ * provision with a token, claim via `POST /api/auth/set-password {email,password,inviteToken}`,
+ * verify the new session and prove the token cannot be replayed.
+ */
+async function ensureClaimedMember(client, baseUrl, { email, name, password }) {
+  const existing = await findUserByEmail(client, email);
+  if (existing && existing.status === "active") {
+    return { user: existing, claimedNow: false, replayStatus: null };
+  }
+  if (existing) await client.removeUser(existing.id);
+
+  const created = assertInviteResponse(await client.addUser({ email, name }), email);
+  const claimer = new ApiClient(baseUrl);
+  const auth = await claimer.setPassword({ email, password, inviteToken: created.inviteToken });
+  if (!auth?.user || auth.user.email !== email || auth.user.status !== "active") {
+    throw new Error(`POST /api/auth/set-password did not activate the claimed member ${email}`);
+  }
+  if (!claimer.cookie || !claimer.cookie.includes("=")) {
+    throw new Error(`POST /api/auth/set-password did not establish a session for ${email}`);
+  }
+  const claimedSession = await claimer.session();
+  if (claimedSession.authenticated !== true || claimedSession.user?.id !== auth.user.id) {
+    throw new Error(`claimed member ${email} session is not authenticated`);
+  }
+
+  // Single use: the same token must be rejected after the successful claim.
+  let replayStatus = null;
+  try {
+    await new ApiClient(baseUrl).setPassword({
+      email,
+      password: `${password}-replay`,
+      inviteToken: created.inviteToken,
+    });
+  } catch (error) {
+    replayStatus = error.status ?? null;
+  }
+  if (replayStatus !== 404) {
+    throw new Error(`replayed invite token for ${email} → ${replayStatus}, expected 404`);
+  }
+
+  const claimed = await findUserByEmail(client, email);
+  if (!claimed || claimed.status !== "active") {
+    throw new Error(`claimed member ${email} not listed as active by GET /api/users`);
+  }
+  return { user: claimed, claimedNow: true, replayStatus };
+}
+
+/**
+ * Seed (or reuse) the household fixture and assert the new auth contract:
+ * invite token returned once, `GET /api/users` never leaks it, identify is status-only.
+ */
+async function seedHouseholdMembers(client, baseUrl, step) {
+  const invited = await ensureInvitedMember(client, QA_MEMBER);
+  step(
+    "member",
+    `invited household member ready (${QA_MEMBER.email}, status=${invited.user.status}; ${invited.tokenNote})`,
+    {
+      memberId: invited.user.id,
+      status: invited.user.status,
+      isOwner: invited.user.isOwner,
+      inviteTokenCaptured: Boolean(invited.inviteToken),
+      inviteExpiresAt: invited.inviteExpiresAt,
+      inviteLinkShape: invited.inviteToken
+        ? inviteLinkFor(baseUrl, QA_MEMBER.email, "<redacted-token>")
+        : null,
+    },
+  );
+
+  const claimed = await ensureClaimedMember(client, baseUrl, QA_CLAIMED_MEMBER);
+  step(
+    "member-claim",
+    claimed.claimedNow
+      ? `${QA_CLAIMED_MEMBER.email} provisioned with a one-time token and claimed via POST /api/auth/set-password; token replay rejected (${claimed.replayStatus}) and the claimed session is authenticated`
+      : `${QA_CLAIMED_MEMBER.email} is already claimed/active in kept QA state (invite contract re-proven by e2e)`,
+    {
+      claimedMemberId: claimed.user.id,
+      status: claimed.user.status,
+      claimedNow: claimed.claimedNow,
+      replayStatus: claimed.replayStatus,
+    },
+  );
+
+  // Identify is deliberately status-only (no display name) and GET /api/users must not
+  // expose any invite material (the server stores only the hash).
+  const identified = await client.identify({ email: QA_MEMBER.email });
+  if (identified?.status !== "setup_required") {
+    throw new Error(
+      `POST /api/auth/identify(${QA_MEMBER.email}).status=${identified?.status}, expected setup_required`,
+    );
+  }
+  if (Object.prototype.hasOwnProperty.call(identified, "name")) {
+    throw new Error("POST /api/auth/identify still returns a display name (status-only contract)");
+  }
+  const listing = await client.users();
+  const leaked = (listing.users || []).filter(
+    (user) =>
+      Object.prototype.hasOwnProperty.call(user, "inviteToken") ||
+      Object.prototype.hasOwnProperty.call(user, "inviteTokenHash") ||
+      Object.prototype.hasOwnProperty.call(user, "inviteExpiresAt"),
+  );
+  if (leaked.length > 0) {
+    throw new Error(`GET /api/users leaks invite material for: ${leaked.map((user) => user.email).join(", ")}`);
+  }
+  step(
+    "identify-contract",
+    `POST /api/auth/identify returns status only (${QA_MEMBER.email} → setup_required, no display name); GET /api/users exposes no invite token material`,
+    { status: identified.status, keys: Object.keys(identified) },
+  );
+
+  return {
+    memberEmail: invited.user.email,
+    memberId: invited.user.id,
+    memberInviteToken: invited.inviteToken,
+    memberInviteExpiresAt: invited.inviteExpiresAt,
+    memberInviteCaptured: Boolean(invited.inviteToken),
+    claimedMemberEmail: claimed.user.email,
+    claimedMemberId: claimed.user.id,
+  };
 }
 
 /**
@@ -294,21 +494,21 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
     step("batches", `reusing ${existing.length} existing batches from kept QA state`, {
       dashboard: summarizeDashboard(dashboard),
     });
-    let memberEmail = null;
-    let memberId = null;
+    let household = {
+      memberEmail: null,
+      memberId: null,
+      memberInviteToken: null,
+      memberInviteExpiresAt: null,
+      memberInviteCaptured: false,
+      claimedMemberEmail: null,
+      claimedMemberId: null,
+    };
     try {
-      const listing = await client.users();
-      const member = (listing.users || []).find((user) => !user.isOwner && user.email === "qa-member@ponica.test");
-      if (member) {
-        memberEmail = member.email;
-        memberId = member.id;
-      } else if (!(listing.users || []).some((user) => user.email === "qa-member@ponica.test")) {
-        const created = await client.addUser({ email: "qa-member@ponica.test", name: "QA Member" });
-        memberEmail = created.user.email;
-        memberId = created.user.id;
-      }
-    } catch {
-      /* kept state may be owned by a different account; auth-flow states are then skipped */
+      household = await seedHouseholdMembers(client, baseUrl, step);
+    } catch (error) {
+      // Kept QA state may belong to a different account; the visual audit then skips the
+      // anonymous auth-flow states. Contract breaks are still caught strictly on a clean run.
+      household.error = error.message;
     }
     const fixture = {
       client,
@@ -318,8 +518,7 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
       batchAId: existing.find((b) => b.crop?.id === "kangkung")?.id ?? existing[0].id,
       batchBId: existing.find((b) => b.crop?.id === "sawi")?.id ?? existing[0].id,
       batchCId: existing.find((b) => b.crop?.id === "bayam")?.id ?? null,
-      memberEmail,
-      memberId,
+      ...household,
       dashboard,
       steps,
       reused: true,
@@ -367,26 +566,9 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
     batchC: { id: batchC.id },
   });
 
-  // Provision a household member so the audit can exercise the invite-only
-  // identify → create-password step without mutating the owner's own account.
-  const memberEmail = "qa-member@ponica.test";
-  const memberName = "QA Member";
-  let member = null;
-  try {
-    const created = await client.addUser({ email: memberEmail, name: memberName });
-    member = created.user;
-  } catch (error) {
-    if (error.code === "EMAIL_TAKEN") {
-      const listing = await client.users();
-      member = (listing.users || []).find((user) => user.email === memberEmail) || null;
-    }
-    if (!member) throw error;
-  }
-  step("member", `household member ready (${memberEmail}, status=${member.status})`, {
-    memberId: member.id,
-    status: member.status,
-    isOwner: member.isOwner,
-  });
+  // Household fixture: one invited member for the claim UI state plus a token-claimed
+  // member that proves provisioning → set-password → replay rejection over the real API.
+  const household = await seedHouseholdMembers(client, baseUrl, step);
 
   const dashboard = await client.dashboard();
   const summary = summarizeDashboard(dashboard);
@@ -400,9 +582,7 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
     batchAId: batchA.id,
     batchBId: batchB.id,
     batchCId: batchC.id,
-    memberEmail,
-    memberId: member.id,
-    memberName,
+    ...household,
     dashboard,
     steps,
     reused: false,
@@ -459,6 +639,12 @@ function serializeFixture(fixture) {
     batchCId: fixture.batchCId,
     memberEmail: fixture.memberEmail,
     memberId: fixture.memberId,
+    // The raw invite token is a bearer credential and is never written to artifacts; the
+    // capture flag proves the owner-provisioning response carried it.
+    memberInviteTokenCaptured: Boolean(fixture.memberInviteToken),
+    memberInviteExpiresAt: fixture.memberInviteExpiresAt ?? null,
+    claimedMemberEmail: fixture.claimedMemberEmail ?? null,
+    claimedMemberId: fixture.claimedMemberId ?? null,
     reused: Boolean(fixture.reused),
     steps: fixture.steps,
     dashboard: summarizeDashboard(fixture.dashboard),

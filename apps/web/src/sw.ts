@@ -6,6 +6,8 @@
  * - navigation fallback to the precached index.html (offline shell)
  * - Web Push delivery + notification click focus/open
  * - SKIP_WAITING on message so the UpdateBanner can activate a waiting worker
+ * - PURGE_CACHES on message so sign-out / account deletion can drop the account-scoped
+ *   runtime caches (the app also deletes them directly; this is the service-worker side)
  */
 
 import { ExpirationPlugin } from "workbox-expiration";
@@ -69,10 +71,32 @@ self.addEventListener("activate", (event) => {
   event.waitUntil(self.clients.claim());
 });
 
+/**
+ * Runtime caches that can contain authenticated API responses. These are account-scoped
+ * data: the app purges them on sign-out / account deletion (and the app-side purge also
+ * calls `caches.delete` directly, so a stale worker cannot keep them alive).
+ */
+const RUNTIME_CACHE_NAMES = ["ponica-dashboard", "ponica-version"] as const;
+
+async function purgeRuntimeCaches(): Promise<void> {
+  const names = await caches.keys();
+  await Promise.all(
+    names
+      .filter(
+        (name) =>
+          (RUNTIME_CACHE_NAMES as readonly string[]).includes(name) ||
+          name.startsWith("ponica-"),
+      )
+      .map((name) => caches.delete(name)),
+  );
+}
+
 self.addEventListener("message", (event: ExtendableMessageEvent) => {
   const data = event.data as { type?: string } | null;
   if (data?.type === "SKIP_WAITING") {
     void self.skipWaiting();
+  } else if (data?.type === "PURGE_CACHES") {
+    event.waitUntil(purgeRuntimeCaches());
   }
 });
 

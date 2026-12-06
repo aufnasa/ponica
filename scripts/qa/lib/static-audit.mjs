@@ -8,6 +8,9 @@
  *   - static-i18n     frontend-contract §10: every key in BM and EN, no empty values.
  *   - static-manifest PWA manifest icons/screenshots exist, sizes match, referenced.
  *   - static-html     index.html viewport/theme-color/manifest/apple meta + zoom rules.
+ *   - static-headers  apps/web/public/_headers: CSP + nosniff/framing/referrer/HSTS/
+ *                     permissions policy; built dist/_headers copied; CSP compatibility
+ *                     of the built index.html (no inline scripts, no third-party origins).
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -823,6 +826,179 @@ export function auditManifest({ root = REPO_ROOT } = {}) {
       fs.existsSync(file) ? path.relative(root, file) : "not generated (manifest does not require it yet)",
     );
   }
+
+  return checks;
+}
+
+/* ---------------------------- security headers --------------------------- */
+
+/** Required CSP directives, kept in one place so the file and tests cannot drift apart. */
+const REQUIRED_CSP_DIRECTIVES = [
+  "default-src 'self'",
+  "script-src 'self'",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob:",
+  "font-src 'self'",
+  "connect-src 'self'",
+  "manifest-src 'self'",
+  "worker-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+];
+
+const REQUIRED_SECURITY_HEADERS = [
+  ["X-Content-Type-Options", /x-content-type-options:\s*nosniff/i],
+  ["Referrer-Policy", /referrer-policy:\s*no-referrer/i],
+  ["X-Frame-Options", /x-frame-options:\s*DENY/i],
+  [
+    "Permissions-Policy",
+    /permissions-policy:\s*camera=\(\),\s*microphone=\(\),\s*geolocation=\(\)/i,
+  ],
+  [
+    "Strict-Transport-Security",
+    /strict-transport-security:\s*max-age=31536000;\s*includeSubDomains/i,
+  ],
+  ["Content-Security-Policy", /content-security-policy:\s*[^\n]+/i],
+];
+
+function securityHeaderLine(content) {
+  return (name) => {
+    const match = new RegExp(`^\\s*${name}:\\s*(.+)$`, "im").exec(content);
+    return match ? match[1].trim() : null;
+  };
+}
+
+/**
+ * Audit audit-item-10's static half: the Cloudflare Workers Static Assets `_headers` file
+ * (served for the built PWA shell) and whether the built HTML it will protect is actually
+ * CSP-compatible. The served-header behaviour is proved separately by `probeServedApp`.
+ */
+export function auditSecurityHeaders({ root = REPO_ROOT } = {}) {
+  const checks = [];
+  const add = (name, status, detail, evidence = null) =>
+    checks.push({ section: "static-headers", name, status, detail, evidence });
+
+  const publicFile = path.join(root, "apps/web/public/_headers");
+  const relativePublic = path.relative(root, publicFile).split(path.sep).join("/");
+  if (!fs.existsSync(publicFile)) {
+    add(
+      "_headers file present",
+      "FAIL",
+      `missing ${relativePublic} — the static PWA shell has no CSP / nosniff / framing policy (audit item 10)`,
+    );
+    return checks;
+  }
+
+  const source = readText(publicFile);
+  add("_headers file present", "PASS", `${relativePublic} (${source.split("\n").length} lines)`);
+
+  const headerLine = securityHeaderLine(source);
+  const missingHeaders = REQUIRED_SECURITY_HEADERS.filter(([name, pattern]) => {
+    if (name === "Content-Security-Policy") return !pattern.test(source);
+    return !pattern.test(source);
+  }).map(([name]) => name);
+  add(
+    "_headers declares the required hardening headers",
+    missingHeaders.length === 0 ? "PASS" : "FAIL",
+    missingHeaders.length === 0
+      ? `all ${REQUIRED_SECURITY_HEADERS.length} header groups present`
+      : `missing: ${missingHeaders.join(", ")}`,
+    missingHeaders,
+  );
+
+  const csp = headerLine("Content-Security-Policy") || "";
+  const missingDirectives = REQUIRED_CSP_DIRECTIVES.filter(
+    (directive) => !csp.toLowerCase().includes(directive.toLowerCase()),
+  );
+  add(
+    "CSP carries every required directive",
+    missingDirectives.length === 0 ? "PASS" : "FAIL",
+    missingDirectives.length === 0
+      ? `${REQUIRED_CSP_DIRECTIVES.length} directives present: ${REQUIRED_CSP_DIRECTIVES.join("; ")}`
+      : `missing directives: ${missingDirectives.join("; ")}`,
+    { csp, missingDirectives },
+  );
+
+  const unsafeScripts = [
+    ["script-src 'unsafe-inline'", /script-src[^;\n]*'unsafe-inline'/i],
+    ["script-src 'unsafe-eval'", /script-src[^;\n]*'unsafe-eval'/i],
+    ["default-src *", /default-src[^;\n]*\*/i],
+    ["frame-ancestors *", /frame-ancestors[^;\n]*\*/i],
+  ].filter(([, regex]) => regex.test(csp));
+  add(
+    "CSP keeps scripts locked to 'self' (no inline/eval/wildcards)",
+    unsafeScripts.length === 0 ? "PASS" : "FAIL",
+    unsafeScripts.length === 0
+      ? "script-src is 'self' only; no wildcard sources"
+      : `unsafe CSP allowances: ${unsafeScripts.map(([label]) => label).join(", ")}`,
+    { csp },
+  );
+
+  // Cloudflare serves the copy shipped inside the built assets directory.
+  const distFile = path.join(WEB_DIST, "_headers");
+  if (!fs.existsSync(distFile)) {
+    add(
+      "built _headers copied into apps/web/dist",
+      "SKIP",
+      "apps/web/dist/_headers missing — the build is audited separately (pnpm build copies public/_headers)",
+    );
+  } else {
+    const dist = readText(distFile);
+    const normalise = (value) => value.replace(/\r\n/g, "\n").trim();
+    add(
+      "built _headers copied into apps/web/dist",
+      normalise(dist) === normalise(source) ? "PASS" : "FAIL",
+      normalise(dist) === normalise(source)
+        ? "dist/_headers matches public/_headers"
+        : "dist/_headers differs from public/_headers (stale build)",
+    );
+  }
+
+  const builtIndex = path.join(WEB_DIST, "index.html");
+  if (!fs.existsSync(builtIndex)) {
+    add(
+      "built index.html CSP compatibility",
+      "SKIP",
+      "apps/web/dist/index.html missing — build audited separately",
+    );
+    return checks;
+  }
+
+  const html = readText(builtIndex);
+  const inlineScripts = [...html.matchAll(/<script\b(?![^>]*\bsrc\s*=)[^>]*>([\s\S]*?)<\/script>/gi)]
+    .map((match) => match[1].trim())
+    .filter((content) => content.length > 0);
+  add(
+    "Built HTML has no inline scripts (script-src 'self')",
+    inlineScripts.length === 0 ? "PASS" : "FAIL",
+    inlineScripts.length === 0
+      ? "every <script> is an external /assets/*.js module"
+      : `${inlineScripts.length} inline script block(s) would be blocked by script-src 'self'`,
+    inlineScripts.slice(0, 3),
+  );
+
+  const thirdParty = [...html.matchAll(/\b(?:src|href)\s*=\s*["'](https?:\/\/[^"']+)["']/gi)]
+    .map((match) => match[1])
+    .filter((url) => !url.startsWith("data:"));
+  add(
+    "Built HTML loads no third-party origins",
+    thirdParty.length === 0 ? "PASS" : "FAIL",
+    thirdParty.length === 0
+      ? "all script/style/icon references are same-origin"
+      : `third-party references would be blocked: ${thirdParty.slice(0, 5).join(", ")}`,
+    thirdParty.slice(0, 10),
+  );
+
+  const hasInlineStyleBlock = /<style\b/i.test(html);
+  const styleSrc = (csp.split(";").find((part) => /^\s*style-src\b/i.test(part)) || "").trim();
+  add(
+    "style-src matches the built HTML's inline style usage",
+    !hasInlineStyleBlock || styleSrc.includes("'unsafe-inline'") ? "PASS" : "FAIL",
+    hasInlineStyleBlock
+      ? `built index.html contains an inline <style> block; CSP ${styleSrc.includes("'unsafe-inline'") ? "allows it" : "would block it"} (${styleSrc || "style-src missing"})`
+      : "no inline <style> block in the built shell",
+  );
 
   return checks;
 }

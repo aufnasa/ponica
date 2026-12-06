@@ -131,6 +131,8 @@ systemRoutes.delete("/:id", async (c) => {
   const db = getDb(c.env.DB);
   const row = await loadSystemRow(db, dataUserId, systemId);
   if (!row) throw new ApiError("NOT_FOUND", "System not found.", 404);
-  await deleteSystemCascade(db, systemId);
+  // Cascade the D1 rows, then purge the system's photo objects from R2 in bounded
+  // batches (best-effort: the D1 deletion is authoritative).
+  await deleteSystemCascade(db, systemId, c.env.PHOTOS);
   return c.body(null, 204);
 });

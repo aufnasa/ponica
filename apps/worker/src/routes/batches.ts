@@ -26,9 +26,13 @@ import { Hono } from "hono";
 import { getDb } from "../db/context.js";
 import { toLogView } from "../db/mappers.js";
 import {
+  advanceBatchStageIfCurrent,
+  cancelBatchIfActive,
   findCrop,
   findLog,
+  insertBatchGuarded,
   insertLogIfAbsent,
+  isUniqueConstraintError,
   loadBatchRow,
   loadBatchView,
   loadBatchViews,
@@ -36,7 +40,12 @@ import {
   loadSystemRow,
   usedSlots,
 } from "../db/queries.js";
-import { batches, type CropRow, type HydroSystemRow } from "../db/schema.js";
+import {
+  batches,
+  type CropRow,
+  type HydroSystemRow,
+  type NewBatchRow,
+} from "../db/schema.js";
 import { ensurePresetsSeeded } from "../db/seeding.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
@@ -76,6 +85,16 @@ async function cropFor(db: Db, userId: string, cropId: string): Promise<CropRow>
   return crop;
 }
 
+/** The documented 409 for a slot-occupancy race (same message as the pre-check). */
+function slotsExceededError(system: HydroSystemRow, occupied: number): ApiError {
+  const free = Math.max(0, system.totalSlots - occupied);
+  return new ApiError(
+    "SLOTS_EXCEEDED",
+    `Only ${free} of ${system.totalSlots} slots are free in this system.`,
+    409,
+  );
+}
+
 async function ensureCapacity(
   db: Db,
   system: HydroSystemRow,
@@ -83,14 +102,34 @@ async function ensureCapacity(
   excludeBatchId?: string,
 ): Promise<void> {
   const occupied = await usedSlots(db, system.id, excludeBatchId);
-  const free = system.totalSlots - occupied;
-  if (slotsNeeded > free) {
-    throw new ApiError(
-      "SLOTS_EXCEEDED",
-      `Only ${Math.max(0, free)} of ${system.totalSlots} slots are free in this system.`,
-      409,
-    );
+  if (slotsNeeded > system.totalSlots - occupied) {
+    throw slotsExceededError(system, occupied);
   }
+}
+
+/**
+ * Translate a rejected guarded nursery insert into the documented 409: the parent may have
+ * been cancelled, a child may have appeared, or the system may have filled up meanwhile.
+ */
+async function throwNurseryConflict(
+  db: Db,
+  userId: string,
+  parentId: string,
+  system: HydroSystemRow,
+): Promise<never> {
+  const freshParent = await loadBatchRow(db, userId, parentId);
+  if (!freshParent || freshParent.status !== "active") {
+    throw new ApiError("INVALID_INPUT", "Only active batches can start a nursery batch.", 409);
+  }
+  const child = await db
+    .select({ id: batches.id })
+    .from(batches)
+    .where(eq(batches.parentBatchId, parentId))
+    .limit(1);
+  if (child.length > 0) {
+    throw new ApiError("INVALID_INPUT", "This batch already has a nursery batch.", 409);
+  }
+  throw slotsExceededError(system, await usedSlots(db, system.id));
 }
 
 async function batchOrThrow(db: Db, userId: string, batchId: string) {
@@ -192,7 +231,7 @@ batchRoutes.post("/", async (c) => {
   });
 
   const id = replayId ?? crypto.randomUUID();
-  await db.insert(batches).values({
+  const newBatch: NewBatchRow = {
     id,
     userId: dataUserId,
     systemId: system.id,
@@ -210,7 +249,28 @@ batchRoutes.post("/", async (c) => {
     parentBatchId: null,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+  try {
+    // One conditional INSERT ... SELECT: capacity is re-checked atomically by D1, so
+    // two concurrent creates cannot oversubscribe the system.
+    const { inserted } = await insertBatchGuarded(db, newBatch);
+    if (!inserted) {
+      throw slotsExceededError(system, await usedSlots(db, system.id));
+    }
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (replayId && isUniqueConstraintError(error)) {
+      // Two replays of the same clientId raced past the pre-check: the winner's row is
+      // the stored batch, so return it instead of failing the retry.
+      const stored = await loadBatchRow(db, dataUserId, replayId);
+      if (stored) {
+        const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, replayId) };
+        return c.json(body);
+      }
+      throw new ApiError("INVALID_INPUT", "This clientId is already in use.", 409);
+    }
+    throw error;
+  }
   if (input.note) {
     await insertLogIfAbsent(db, {
       id: crypto.randomUUID(),
@@ -299,7 +359,7 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
   });
 
   const id = crypto.randomUUID();
-  await db.insert(batches).values({
+  const newBatch: NewBatchRow = {
     id,
     userId: dataUserId,
     systemId: system.id,
@@ -317,7 +377,22 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
     parentBatchId: parent.id,
     createdAt: now,
     updatedAt: now,
-  });
+  };
+  try {
+    // One conditional INSERT ... SELECT enforces both capacity and one-child-per-parent
+    // atomically; the partial unique index is the backstop if two requests still race.
+    const { inserted } = await insertBatchGuarded(db, newBatch, {
+      requireActiveParent: true,
+      enforceParentChildUnique: true,
+    });
+    if (!inserted) await throwNurseryConflict(db, dataUserId, parent.id, system);
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    if (isUniqueConstraintError(error)) {
+      await throwNurseryConflict(db, dataUserId, parent.id, system);
+    }
+    throw error;
+  }
   if (input.note) {
     await insertLogIfAbsent(db, {
       id: crypto.randomUUID(),
@@ -346,10 +421,11 @@ batchRoutes.post("/:id/cancel", async (c) => {
   if (batch.status !== "active") {
     throw new ApiError("INVALID_INPUT", "Only active batches can be cancelled.", 409);
   }
-  await db
-    .update(batches)
-    .set({ status: "cancelled", updatedAt: now })
-    .where(eq(batches.id, batch.id));
+  // Status predicate + changes check: a concurrent cancel/harvest can only win once.
+  const cancelled = await cancelBatchIfActive(db, batch.id, dataUserId, now);
+  if (!cancelled) {
+    throw new ApiError("INVALID_INPUT", "Only active batches can be cancelled.", 409);
+  }
   if (input.note) {
     await insertLogIfAbsent(db, {
       id: input.clientId ?? crypto.randomUUID(),
@@ -393,15 +469,26 @@ batchRoutes.patch("/:id/stage", async (c) => {
     throw new ApiError("INVALID_INPUT", "This batch is already harvested.", 409);
   }
 
-  await db
-    .update(batches)
-    .set({
-      stage: target,
-      status: isHarvest ? "completed" : "active",
-      stageChangedAt: now,
-      updatedAt: now,
-    })
-    .where(eq(batches.id, batch.id));
+  // Status- and stage-guarded UPDATE: two concurrent advance requests cannot both win.
+  const advanced = await advanceBatchStageIfCurrent(db, {
+    batchId: batch.id,
+    userId: dataUserId,
+    fromStage: current,
+    toStage: target,
+    toStatus: isHarvest ? "completed" : "active",
+    now,
+  });
+  if (!advanced) {
+    const fresh = await loadBatchRow(db, dataUserId, batch.id);
+    if (!fresh || fresh.status !== "active") {
+      throw new ApiError("INVALID_INPUT", "Only active batches can change stage.", 409);
+    }
+    throw new ApiError(
+      "INVALID_INPUT",
+      "This batch has already changed stage. Reload and try again.",
+      409,
+    );
+  }
   const { row } = await insertLogIfAbsent(db, {
     id: input.clientId ?? crypto.randomUUID(),
     batchId: batch.id,

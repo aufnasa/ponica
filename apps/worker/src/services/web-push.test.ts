@@ -76,7 +76,7 @@ function receiverTarget() {
   receiver.generateKeys();
   const p256dh = receiver.getPublicKey("base64url", "uncompressed");
   const auth = bytesToBase64Url(randomBytes(16));
-  const endpoint = "https://push.example.com/endpoint/abc";
+  const endpoint = "https://fcm.googleapis.com/fcm/send/abc";
   return { receiver, p256dh, auth, endpoint };
 }
 
@@ -248,6 +248,60 @@ describe("sendWebPush", () => {
     const body = new Uint8Array(request.init?.body as ArrayBuffer);
     const decrypted = ece.decrypt(NodeBuffer.from(body), { version: "aes128gcm", privateKey: receiver, authSecret: auth });
     expect(JSON.parse(text(decrypted))).toEqual(TEST_PAYLOAD);
+  });
+
+  it("refuses an endpoint outside the official push-service allowlist without fetching", async () => {
+    const keys = await generateVapidKeys(SUBJECT, NOW);
+    const { p256dh, auth } = receiverTarget();
+    let fetched = 0;
+    for (const endpoint of [
+      "https://push.example.com/endpoint/abc",
+      "http://fcm.googleapis.com/fcm/send/abc",
+      "https://127.0.0.1/fcm/send/abc",
+      "https://fcm.googleapis.com.evil.example/fcm/send/abc",
+    ]) {
+      const result = await sendWebPush(keys, { endpoint, p256dh, auth }, TEST_PAYLOAD, {
+        now: NOW,
+        fetcher: async () => {
+          fetched += 1;
+          return new Response(null, { status: 201 });
+        },
+      });
+      expect(result).toBe("error");
+    }
+    expect(fetched).toBe(0);
+  });
+
+  it("posts without following redirects and with an abort signal", async () => {
+    const keys = await generateVapidKeys(SUBJECT, NOW);
+    const { p256dh, auth, endpoint } = receiverTarget();
+    let captured: RequestInit | undefined;
+    const result = await sendWebPush(keys, { endpoint, p256dh, auth }, TEST_PAYLOAD, {
+      now: NOW,
+      fetcher: async (_url, init) => {
+        captured = init;
+        return new Response(null, { status: 201 });
+      },
+    });
+    expect(result).toBe("ok");
+    expect(captured?.redirect).toBe("error");
+    expect(captured?.signal).toBeInstanceOf(AbortSignal);
+  });
+
+  it("aborts an outbound request that exceeds the timeout", async () => {
+    const keys = await generateVapidKeys(SUBJECT, NOW);
+    const { p256dh, auth, endpoint } = receiverTarget();
+    const result = await sendWebPush(keys, { endpoint, p256dh, auth }, TEST_PAYLOAD, {
+      now: NOW,
+      timeoutMs: 5,
+      fetcher: (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener("abort", () =>
+            reject(new Error("aborted by timeout")),
+          );
+        }),
+    });
+    expect(result).toBe("error");
   });
 
   it("maps 404/410 to `gone` and other failures to `error`", async () => {

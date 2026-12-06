@@ -4,6 +4,11 @@ name: Deploy to Cloudflare
 # (Workers & Pages -> ponica -> Settings -> Build) pointing at `pnpm deploy`, which this
 # workflow mirrors. If you use Workers Builds you can leave this workflow disabled; it only
 # runs when CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets exist.
+#
+# Supply-chain note: every third-party action below is pinned to a full commit SHA instead
+# of a moving tag (`@v4`), so a retargeted or compromised tag cannot change what runs with
+# your Cloudflare credentials. SHAs were resolved on 2026-12-06 from
+# https://api.github.com/repos/<owner>/<repo>/commits/<tag> (GitHub REST API).
 on:
   push:
     branches: [main]
@@ -20,12 +25,15 @@ jobs:
   deploy:
     name: Build, migrate, deploy
     runs-on: ubuntu-latest
-    env:
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
     steps:
+      # Cloudflare credentials are scoped per step below (step-level `env:`), never at
+      # job level: install, typecheck, test and build do not receive the API token.
+      # This step only checks that the secrets exist, before any repository code runs.
       - name: Check for Cloudflare credentials
         id: gate
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
             echo "enabled=false" >> "$GITHUB_OUTPUT"
@@ -34,15 +42,15 @@ jobs:
             echo "enabled=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.gate.outputs.enabled == 'true'
 
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         if: steps.gate.outputs.enabled == 'true'
         with:
           version: 10.31.0
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         if: steps.gate.outputs.enabled == 'true'
         with:
           node-version: 22
@@ -52,14 +60,30 @@ jobs:
         if: steps.gate.outputs.enabled == 'true'
         run: pnpm install --frozen-lockfile
 
+      # Gate: a failing typecheck or test run stops the workflow here, so a broken build
+      # is never applied to the production D1 database or deployed.
+      - name: Typecheck
+        if: steps.gate.outputs.enabled == 'true'
+        run: pnpm typecheck
+
+      - name: Unit tests
+        if: steps.gate.outputs.enabled == 'true'
+        run: pnpm test
+
       - name: Build PWA
         if: steps.gate.outputs.enabled == 'true'
         run: pnpm build
 
       - name: Apply D1 migrations (remote)
         if: steps.gate.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote
 
       - name: Deploy Worker
         if: steps.gate.outputs.enabled == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: pnpm --filter @ponica/worker exec wrangler deploy

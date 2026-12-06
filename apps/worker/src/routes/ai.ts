@@ -15,12 +15,17 @@ import {
   isAllowedImageMime,
   sniffImageType,
 } from "../lib/image.js";
+import { AI_SCAN_RATE_LIMIT, enforceRateLimit } from "../services/rate-limit.js";
 
 /**
  * AI photo scan (technical spec §6.4, api-contract "AI photo scan"):
- * validate multipart upload -> magic-byte check -> R2 put -> Workers AI -> shared
+ * validate multipart upload -> magic-byte check -> Workers AI -> R2 put -> shared
  * `parseAiScanResult` -> `ai_scan` log. Never fabricates a diagnosis: any unparseable
  * model output is a 503 with no log row.
+ *
+ * Hardening: scans are rate-limited per account before the (expensive) multipart parse,
+ * the R2 object is written only after a successful inference, and a failed log insert
+ * removes it again so a failed scan never leaves an orphan object behind.
  */
 export const aiRoutes = new Hono<AppEnv>();
 
@@ -41,6 +46,14 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
   const db = getDb(c.env.DB);
   const batch = await loadBatchRow(db, dataUserId, c.req.param("id"));
   if (!batch) throw new ApiError("NOT_FOUND", "Batch not found.", 404);
+
+  // Metered upstream call: bound it per signed-in account before reading the upload.
+  await enforceRateLimit(
+    c.env.DB,
+    { scope: "ai-scan", ip: user.id },
+    AI_SCAN_RATE_LIMIT,
+    now,
+  );
 
   const declaredLength = Number.parseInt(c.req.header("content-length") ?? "", 10);
   if (Number.isFinite(declaredLength) && declaredLength > MAX_MULTIPART_BYTES) {
@@ -83,14 +96,7 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
   const localeField = form.get("locale");
   const locale = resolveLocale(typeof localeField === "string" ? localeField : null, settings.language);
 
-  const key = buildPhotoKey(dataUserId, batch.id, now, extensionForImageMime(sniffed));
-  await c.env.PHOTOS.put(key, buffer, {
-    httpMetadata: {
-      contentType: sniffed,
-      cacheControl: "private, max-age=31536000, immutable",
-    },
-  });
-
+  // Inference first: a failed/quota-limited scan must not leave a photo object behind.
   const outcome = await runAiScan({
     ai: c.env.AI,
     model: c.env.AI_VISION_MODEL || FALLBACK_MODEL,
@@ -101,21 +107,40 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
     mock: isMockAiEnabled(c.env.DEV_MOCK_AI),
   });
 
-  const { row } = await insertLogIfAbsent(db, {
-    id: crypto.randomUUID(),
-    batchId: batch.id,
-    userId: dataUserId,
-    logType: "ai_scan",
-    photoR2Key: key,
-    aiHealthStatus: outcome.result.health_status,
-    aiRawJson: outcome.rawJson,
-    createdAt: now,
+  const key = buildPhotoKey(dataUserId, batch.id, now, extensionForImageMime(sniffed));
+  await c.env.PHOTOS.put(key, buffer, {
+    httpMetadata: {
+      contentType: sniffed,
+      cacheControl: "private, max-age=31536000, immutable",
+    },
   });
-  const body: ScanResponse = {
-    log: toLogView(row),
-    result: outcome.result,
-    engine: outcome.engine,
-    suggestedStage: outcome.suggestedStage,
-  };
-  return c.json(body);
+
+  try {
+    const { row } = await insertLogIfAbsent(db, {
+      id: crypto.randomUUID(),
+      batchId: batch.id,
+      userId: dataUserId,
+      logType: "ai_scan",
+      photoR2Key: key,
+      aiHealthStatus: outcome.result.health_status,
+      aiRawJson: outcome.rawJson,
+      createdAt: now,
+    });
+    const body: ScanResponse = {
+      log: toLogView(row),
+      result: outcome.result,
+      engine: outcome.engine,
+      suggestedStage: outcome.suggestedStage,
+    };
+    return c.json(body);
+  } catch (error) {
+    // The inference succeeded but the log write failed: drop the object so the bucket
+    // never accumulates photos no row points at. Cleanup is best-effort.
+    try {
+      await c.env.PHOTOS.delete(key);
+    } catch (cleanupError) {
+      console.error("ai scan: failed to delete orphan photo object", key, cleanupError);
+    }
+    throw error;
+  }
 });

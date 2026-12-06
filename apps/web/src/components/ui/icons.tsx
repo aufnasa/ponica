@@ -13,6 +13,7 @@ import {
   ChevronRight,
   CircleCheck,
   Clock,
+  Copy,
   CloudOff,
   Droplet,
   ExternalLink,
@@ -121,6 +122,7 @@ export const IconMoon = adapt(Moon);
 export const IconMonitor = adapt(Monitor);
 export const IconCloudOff = adapt(CloudOff);
 export const IconRefresh = adapt(RefreshCw);
+export const IconCopy = adapt(Copy);
 export const IconLogout = adapt(LogOut);
 export const IconList = adapt(List);
 export const IconShield = adapt(Shield);

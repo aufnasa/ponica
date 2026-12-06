@@ -72,9 +72,12 @@ pnpm deploy
 1. Buka `https://ponica.<subdomain>.workers.dev` (URL dicetak selepas deploy).
 2. Skrin **Masuk** muncul dalam Bahasa Melayu.
 3. Pilih **Cipta akaun** — akaun pertama menjadi **pemilik** instance. Selepas itu tiada
-   pendaftaran awam: pemilik menambah ahli keluarga di **Tetapan → Akaun**, dan setiap ahli
-   menetapkan kata laluan sendiri semasa log masuk pertama.
-4. Masukkan emel + kata laluan (minimum 8 aksara) dan masuk.
+   pendaftaran awam: pemilik menambah ahli keluarga di **Tetapan → Akaun**. Aplikasi memaparkan
+   **pautan/token jemputan sekali sahaja** (sah 7 hari) — salin dan berikan kepada ahli melalui
+   saluran peribadi. Ahli membuka pautan itu (atau memasukkan token pada skrin masuk) dan
+   menetapkan kata laluan sendiri. Jika token tamat atau sudah digunakan, buang ahli itu dan
+   tambah semula untuk menjana token baharu.
+4. Masukkan emel + kata laluan (minimum **12 aksara**) dan masuk.
 
 ### Langkah 4 — Cipta sistem pertama
 
@@ -90,6 +93,68 @@ pnpm deploy
 Selepas dipasang, buka **Tetapan → Peringatan → Hidupkan peringatan** untuk menerima peringatan
 semai, AB dan tuai pada 8:00 pagi. Pada iPhone, notifikasi hanya berfungsi untuk aplikasi yang
 sudah dipasang di skrin utama (iOS 16.4 ke atas).
+
+### Langkah 6 — Naik taraf instance sedia ada (dari versi sebelum 6 Disember 2026)
+
+Versi baharu membawa migrasi `0003_security_hardening.sql` (token jemputan, jadual `rate_limits` dan
+`audit_events`, indeks unik `batches.parent_batch_id`). Pada kebiasaannya `pnpm deploy` atau Cloudflare
+Workers Builds akan memohon migrasi secara automatik. **Sebelum** menaik taraf fork lama, semak data
+lama seperti berikut.
+
+1. **Sandarkan pangkalan data** (wajib jika anda tidak pasti):
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 export DB --remote --output=ponica-backup.sql
+   ```
+
+2. **Semak batch pengganti berganda** (satu batch induk hanya boleh ada satu anak selepas migrasi):
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "SELECT parent_batch_id, COUNT(*) AS children FROM batches WHERE parent_batch_id IS NOT NULL GROUP BY parent_batch_id HAVING COUNT(*) > 1;"
+   ```
+
+   Jika ada baris, lihat anak-anak itu dan pilih satu untuk dikekalkan:
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "SELECT id, parent_batch_id, status, created_at FROM batches WHERE parent_batch_id = '<id-induk>';"
+   ```
+
+   Selesaikan pendua sebelum deploy — sama ada padam anak berlebihan (`DELETE FROM batches WHERE id =
+   '<id-anak>';`, berserta log dan gambarnya) atau lepaskan pautannya (`UPDATE batches SET
+   parent_batch_id = NULL WHERE id = '<id-anak>';`, menjadikannya batch biasa). Jangan edit data secara
+   manual tanpa sandaran.
+
+3. **Deploy seperti biasa** — migrasi akan berjalan sekali sahaja:
+
+   ```bash
+   pnpm deploy
+   ```
+
+4. **Semak persekitaran:** `SESSION_SECRET` sudah **tidak digunakan** — jika anda pernah menetapkannya,
+   buang sahaja (`wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS` kekal pilihan
+   (lalai **600000**, minimum **100000**); jangan turunkan di produksi. `DEV_MOCK_AI` hanya untuk
+   pembangunan tempatan.
+
+5. **Pilihan: lapisan pertahanan tambahan Cloudflare.** Di hadapan Worker anda boleh menambah
+   **Cloudflare Access** (Zero Trust) untuk mengehadkan akses kepada ahli keluarga, atau **WAF rate
+   limiting rule** untuk `/api/auth/*`. Uji dahulu pada staging/`workers.dev`: kuki Access mesti
+   dibenarkan untuk PWA dan API, dan notifikasi push tidak melalui Access.
+
+6. **Pemantauan selepas naik taraf:**
+   - Lihat log Worker (`wrangler tail` atau Workers Logs): baris
+     `cron reminder job complete` menunjukkan `reminders`, `sent`, `pruned`, `skipped` dan `truncated`;
+     `truncated: true` bermaksud lebih banyak peringatan daripada bajet 40 hantar setiap larian.
+   - Tugas harian juga membersihkan baris `rate_limits` selepas tetingkapnya tamat (~1 jam) dan
+     `audit_events` selepas 90 hari — jangan tangguh pembersihan ini secara manual.
+   - Ralat D1 `too many SQL variables` / *bound parameter* sepatutnya tidak lagi berlaku (kueri
+     `IN (…)` kini dipecahkan ≤ 90 parameter); jika muncul, laporkan.
+   - Semak `audit_events` untuk jejak keselamatan (tanpa kata laluan/token):
+     `wrangler d1 execute DB --remote --command "SELECT event, COUNT(*) FROM audit_events GROUP BY event;"`
+   - **R2:** objek foto kini dipadam secara berkumpulan apabila sistem/akaun dipadam. Anda boleh
+     menambah *lifecycle rule* R2 untuk kawalan kos sahaja jika dasar penyimpanan anda membenarkannya;
+     elakkan pemadaman berasaskan umur kerana pautan foto dalam log akan rosak.
 
 ### Selesai — semak senarai ini
 
@@ -109,6 +174,10 @@ sudah dipasang di skrin utama (iOS 16.4 ke atas).
 | AI gagal `503` | Model tidak tersedia / respons tidak sah | Semak `AI_VISION_MODEL` dalam `wrangler.jsonc` |
 | Push tidak tiba | Kebenaran belum diberi atau PWA belum dipasang (iOS) | Tetapan → Peringatan → Hidupkan; pasang di skrin utama |
 | Migrasi gagal semasa deploy | Nama binding D1 berubah | Kekalkan binding `DB`; hanya tukar `database_id` |
+| Migrasi gagal: `UNIQUE constraint failed: batches.parent_batch_id` | Fork lama ada dua batch pengganti bagi satu batch induk | Jalankan SQL pra-semak di Langkah 6, selesaikan pendua, kemudian deploy semula |
+| Ahli nampak "No claimable invitation" / token tamat | Token salah, sudah digunakan, atau tamat 7 hari | Buang ahli itu di Tetapan → Akaun, tambah semula dan kongsi token baharu |
+| `429` semasa log masuk | Had cubaan D1 (10/5 min setiap IP+emel, 60/5 min setiap IP) | Tunggu beberapa minit; elak cubaan berulang cepat |
+| Push `409` "already registered to another account" | Endpoint peranti terikat pada akaun lain | Log keluar akaun lama dan matikan peringatan, atau guna peranti lain |
 | "Versi baharu tersedia" berulang | `UPSTREAM_REPO` menunjuk ke repo yang salah | Tetapkan `UPSTREAM_REPO` dalam `wrangler.jsonc` |
 
 ---
@@ -177,9 +246,11 @@ pnpm deploy
 1. Open `https://ponica.<subdomain>.workers.dev` (the URL printed after deploy).
 2. The **Masuk / Sign in** screen appears (BM by default — switch to EN at the top).
 3. Choose **Create account** — the first account becomes the instance **owner**. After that there is
-   no public sign-up: the owner adds household members in **Tetapan → Akaun**, and each member sets
-   their own password on first sign-in.
-4. Enter an email + password (8 characters minimum) and sign in.
+   no public sign-up: the owner adds household members in **Tetapan → Akaun**. The app shows the
+   **invite link/token exactly once** (valid 7 days) — copy it and pass it to the member privately.
+   The member opens that link (or enters the token on the sign-in screen) and sets their own password.
+   If the token expires or is already used, remove the member and add them again for a fresh token.
+4. Enter an email + password (at least **12 characters**) and sign in.
 
 ### Step 4 — Create your first system
 
@@ -195,6 +266,66 @@ pnpm deploy
 Once installed, open **Tetapan → Peringatan → Hidupkan peringatan** to get sow / AB / harvest
 reminders at 08:00. On iPhone, notifications only work for the PWA installed to the home screen
 (iOS 16.4+).
+
+### Step 6 — Upgrading an existing instance (from a pre-6 December 2026 version)
+
+This version introduces migration `0003_security_hardening.sql` (invite tokens, the `rate_limits` and
+`audit_events` tables, and the unique index on `batches.parent_batch_id`). Normally `pnpm deploy` or
+Cloudflare Workers Builds applies it automatically. **Before** upgrading an older fork, check the
+existing data.
+
+1. **Back up the database** (required if you are unsure):
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 export DB --remote --output=ponica-backup.sql
+   ```
+
+2. **Check for duplicate successor batches** (after the migration each parent may have only one child):
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "SELECT parent_batch_id, COUNT(*) AS children FROM batches WHERE parent_batch_id IS NOT NULL GROUP BY parent_batch_id HAVING COUNT(*) > 1;"
+   ```
+
+   If rows come back, inspect the children and pick one to keep:
+
+   ```bash
+   pnpm --filter @ponica/worker exec wrangler d1 execute DB --remote --command \
+     "SELECT id, parent_batch_id, status, created_at FROM batches WHERE parent_batch_id = '<parent-id>';"
+   ```
+
+   Resolve the duplicates before deploying — either delete the extra child (`DELETE FROM batches WHERE
+   id = '<child-id>';`, with its logs and photos) or detach it (`UPDATE batches SET parent_batch_id =
+   NULL WHERE id = '<child-id>';`, making it a normal batch). Never hand-edit data without a backup.
+
+3. **Deploy as usual** — the migration runs once:
+
+   ```bash
+   pnpm deploy
+   ```
+
+4. **Check the environment:** `SESSION_SECRET` is **no longer used** — delete it if you had set one
+   (`wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS` stays optional (default
+   **600000**, minimum **100000**); do not lower it in production. `DEV_MOCK_AI` is local-only.
+
+5. **Optional: extra Cloudflare defence layers.** You may put the Worker behind **Cloudflare Access**
+   (Zero Trust) to restrict access to the household, or add a **WAF rate-limiting rule** for
+   `/api/auth/*`. Test on staging/`workers.dev` first: Access cookies must be allowed for the PWA and
+   API, and push notifications do not travel through Access.
+
+6. **Post-upgrade monitoring:**
+   - Watch Worker logs (`wrangler tail` or Workers Logs): the `cron reminder job complete` line reports
+     `reminders`, `sent`, `pruned`, `skipped` and `truncated`; `truncated: true` means more reminders
+     were due than the 40-sends-per-run budget.
+   - The daily job also purges `rate_limits` rows after their window (~1 hour) and `audit_events` after
+     90 days — do not disable that housekeeping.
+   - D1 `too many SQL variables` / bound-parameter errors should no longer occur (`IN (…)` queries are
+     chunked to ≤ 90 parameters); report them if they do.
+   - Inspect `audit_events` for the security trail (no passwords/tokens):
+     `wrangler d1 execute DB --remote --command "SELECT event, COUNT(*) FROM audit_events GROUP BY event;"`
+   - **R2:** photo objects are now purged in bounded batches when a system/account is deleted. You may
+     add an R2 lifecycle rule for cost control only if your retention policy allows it; avoid age-based
+     deletion because photo links in old logs would break.
 
 ### Done — check this list
 
@@ -214,4 +345,8 @@ reminders at 08:00. On iPhone, notifications only work for the PWA installed to 
 | AI scan `503` | Model unavailable / invalid response | Check `AI_VISION_MODEL` in `wrangler.jsonc` |
 | No push notifications | Permission not granted or PWA not installed (iOS) | Tetapan → Peringatan → enable; install to home screen |
 | Migration fails on deploy | D1 binding renamed | Keep the binding `DB`; only change `database_id` |
+| Migration fails: `UNIQUE constraint failed: batches.parent_batch_id` | An older fork has two successor batches for one parent | Run the pre-check SQL in Step 6, resolve duplicates, then deploy again |
+| Member sees "No claimable invitation" / token expired | Wrong, already-used or 7-day-expired invite token | Remove the member in Tetapan → Akaun, add them again and share the new token |
+| `429` during sign-in | D1 attempt limits (10/5 min per IP+email, 60/5 min per IP) | Wait a few minutes; do not retry rapidly |
+| Push `409` "already registered to another account" | The device endpoint is bound to another account | Sign out of the old account and turn its reminders off, or use another device |
 | "Update available" repeats | `UPSTREAM_REPO` points at the wrong repo | Set `UPSTREAM_REPO` in `wrangler.jsonc` |

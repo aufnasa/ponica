@@ -57,7 +57,7 @@ Because Cloudflare's **"Deploy to Cloudflare"** button deploys **one Worker per 
                     ▼                                 │
 ┌─────────────────────────────────────────────────────────────────────────┐
 │                Single Cloudflare Worker (Hono Backend)                  │
-│  • Auth Middleware (Better Auth)      • Succession Scheduler Engine     │
+│  • Session Auth Middleware            • Succession Scheduler Engine     │
 │  • Cron Trigger (Daily Reminders)     • GitHub Release Version Checker  │
 └───┬───────────────┬───────────────┬─────────────────┬───────────────────┘
     │               │               │                 │
@@ -94,9 +94,10 @@ ponica/
 │   └── worker/                     # Hono API + Cron + Static Assets entry
 │       ├── src/
 │       │   ├── index.ts            # Hono app + scheduled() cron handler
-│       │   ├── auth.ts             # Better Auth config (D1 + Drizzle)
-│       │   ├── routes/             # systems, crops, batches, logs, ai, push, updates
-│       │   ├── services/           # scheduler.ts, workers-ai.ts, web-push.ts, updater.ts
+│       │   ├── middleware.ts       # session cookie -> user, origin/CSRF guard, security headers
+│       │   ├── routes/             # auth, users, systems, crops, batches, logs, ai, push, misc
+│       │   ├── services/           # sessions, password, rate-limit, household, web-push,
+│       │   │                       # reminders, workers-ai, updater (own crypto, no Better Auth)
 │       │   └── db/
 │       │       ├── schema.ts       # Drizzle D1 schema
 │       │       ├── seed.ts         # Local crop presets + hydroponic methods
@@ -114,7 +115,10 @@ ponica/
 
 ## 5. Data Model (Cloudflare D1 / Drizzle ORM)
 
-> Better Auth manages its core tables (`user`, `session`, `account`, `verification`) via the Drizzle adapter. Below are the domain tables.
+> Session auth is implemented in the Worker (implementation notes D1): `users`, `sessions`,
+> `user_settings` and `push_subscriptions` are the account tables, plus `rate_limits` and
+> `audit_events` for security bookkeeping (all created by `db/migrations`). Below are the domain
+> tables.
 
 ### 5.1 `hydro_systems`
 Represents a user's physical hydroponic setup (e.g., "Balcony Kratky Box").
@@ -156,6 +160,10 @@ A single planting cycle occupying slots in a `hydro_system`.
 * `parent_batch_id` (TEXT NULLABLE FK → `batches.id`) — *Links succession chain*
 * `status` (TEXT ENUM: `active` | `completed` | `cancelled`)
 
+One successor batch per parent: a partial unique index on `parent_batch_id`
+(`WHERE parent_batch_id IS NOT NULL`) makes the succession link authoritative under concurrent
+requests, in addition to the application-level `childBatchId` check.
+
 ### 5.4 `batch_logs`
 Timeline of manual actions, AB top-ups, stage changes, and AI photo analyses.
 * `id` (TEXT PK)
@@ -177,6 +185,20 @@ Stores Web Push endpoints per user device.
 * `auth` (TEXT)
 * `locale` (TEXT ENUM: `en` | `ms`, default `ms`)
 * `created_at` (INTEGER)
+
+At most 10 subscriptions per account. Endpoints are validated against the official HTTPS push
+services allowlist before storage and again before every send (see §9).
+
+### 5.6 Security bookkeeping tables (`0003_security_hardening.sql`)
+
+* `users.invite_token_hash` / `users.invite_expires_at` — SHA-256 hash and 7-day expiry of the
+  owner-issued, single-use member invite token (the raw token is returned once).
+* `rate_limits` (`bucket` PK, `count`, `window_end`) — fixed-window counters incremented with one
+  atomic `UPSERT … RETURNING` statement per bucket, so concurrent requests cannot lose an update
+  the way the old KV read-modify-write counter could.
+* `audit_events` (`id` PK, `user_id`, `event`, `detail`, `ip`, `created_at`) — append-only security
+  audit trail for auth, membership and destructive account events (see `api-contract.md`). The daily
+  cron purges entries older than 90 days; rate-limit rows are purged about an hour after their window.
 
 ---
 
@@ -218,8 +240,9 @@ const nextGerminateAt = expectedHarvestAt - (leadTimeDays * 86_400_000);
 ### 6.4 On-Demand AI Photo Analysis & Auto-Logging
 1. **Client-Side Compression:** Before upload, the PWA resizes the captured image via `<canvas>` to max **1024px** on the longest edge and encodes as **WebP/JPEG (~80% quality)** to minimize R2 storage and Workers AI Neuron consumption.
 2. **Upload & Inference (`POST /api/batches/:id/ai-scan`):**
-   * Worker uploads the image to **R2** (`photos/{userId}/{batchId}/{timestamp}.webp`).
-   * Worker invokes **Workers AI** (`env.AI.run(MODEL_ID, ...)`), defaulting to `@cf/google/gemma-4-26b-a4b-it` (configurable via `AI_VISION_MODEL` env var).
+   * Worker validates the upload, then invokes **Workers AI** (`env.AI.run(MODEL_ID, ...)`), defaulting to `@cf/google/gemma-4-26b-a4b-it` (configurable via `AI_VISION_MODEL` env var), on the in-memory image.
+   * **R2 is written only after a usable result:** the image is stored at `photos/{householdOwnerId}/{batchId}/{timestamp}.webp` after the model has produced parseable JSON, then the log row is inserted; a failed log insert deletes the object again, so failed scans leave no orphan photos.
+   * Scans are rate limited per account (30 requests / 5 min) in addition to the Workers AI free-tier quota.
    * Prompt requests **strict JSON** in the user's active locale (`en` or `ms`):
      ```json
      {
@@ -239,25 +262,29 @@ const nextGerminateAt = expectedHarvestAt - (leadTimeDays * 86_400_000);
      * **BM:** *"Had imbasan AI percuma harian telah dicapai. Kuota akan ditetapkan semula pada 8:00 pagi MYT (00:00 UTC). Anda masih boleh merekod secara manual."*
 
 ### 6.5 Web Push Notifications
-* **Zero-Config VAPID Setup:** On first request to `GET /api/push/vapid-public-key`, if `VAPID_KEYS` is missing in **KV**, the Worker generates a P-256 VAPID keypair using the Web Crypto API and persists it in KV. Users never have to run CLI tools to generate VAPID keys.
+* **Zero-Config VAPID Setup:** On first request to `GET /api/push/vapid-public-key`, if `vapid_keys` is missing in **KV**, the Worker generates a P-256 VAPID keypair using the Web Crypto API and persists it in KV. Users never have to run CLI tools to generate VAPID keys.
+* **SSRF-safe subscriptions:** endpoints are validated against the official HTTPS browser push services (`fcm.googleapis.com`, `android.googleapis.com`, `push.services.mozilla.com`, `push.apple.com`, `notify.windows.com`), capped at 10 per account, never rebound across accounts, and re-validated before every outbound send. Subscription writes are limited to 20/hour per account; test pushes to 5/min; sends never follow redirects and abort after 5 s.
 * **Daily Reminder Cron:** Configured in `wrangler.jsonc` (`"crons": ["0 0 * * *"]` → **8:00 AM MYT** daily).
   * Queries D1 for active batches where:
     * `next_germinate_at <= now` (and no child batch exists) → *"Time to germinate next batch!"*
     * `next_ab_due_at <= now` → *"AB fertilizer top-up due for [Batch]"*
     * `expected_harvest_at <= now` → *"[Batch] is ready to harvest!"*
-  * Sends localized Web Push payloads to all registered `push_subscriptions` for that user; automatically prunes expired (`410 Gone`) subscriptions.
+  * Sends localized Web Push payloads to all registered `push_subscriptions` for that user; automatically prunes expired (`404`/`410`) subscriptions.
+  * **Send budget:** at most 40 outbound sends per run (deterministic order); a larger due list is truncated and the run result reports `skipped`/`truncated` so one bad day cannot blow the Cloudflare subrequest budget or hang the cron invocation.
 
 ---
 
 ## 7. API Surface (Hono)
 
-All `/api/*` routes (except `/api/auth/*` and `/api/health`) require a valid **Better Auth** session cookie.
+All `/api/*` routes except the public auth/session/version/health GETs require a valid session cookie
+(`__Host-ponica_session` over HTTPS, see implementation notes D1). Every API response also carries
+the security headers and D1-backed rate limits documented in `api-contract.md`.
 
 | Method | Endpoint | Purpose |
 |:---|:---|:---|
-| `ALL` | `/api/auth/*` | Session management; first-run owner registration only (`sign-up`), then `identify` → `set-password` for owner-provisioned members |
-| `GET/POST` | `/api/users` | Owner-only household member provisioning |
-| `DELETE` | `/api/users/:id` | Owner-only member removal |
+| `ALL` | `/api/auth/*` | Session management; first-run owner registration only (`sign-up`), then `identify` (status only) → `set-password` with a single-use invite token for owner-provisioned members |
+| `GET/POST` | `/api/users` | Owner-only household member provisioning; POST returns the one-time invite token |
+| `DELETE` | `/api/users/:id` | Owner-only member removal (JSON `{confirm:"DELETE"}`) |
 | `GET` | `/api/dashboard` | Today's tasks (germinate, AB top-up, harvest), active batches, overlap timeline |
 | `GET/POST` | `/api/systems` | List / create hydroponic setups |
 | `PATCH/DELETE` | `/api/systems/:id` | Update / delete a setup |
@@ -266,7 +293,7 @@ All `/api/*` routes (except `/api/auth/*` and `/api/health`) require a valid **B
 | `GET/POST` | `/api/batches` | List batches; start a new batch (auto-calculates harvest & next-germinate dates) |
 | `PATCH` | `/api/batches/:id/stage` | Advance growth stage or mark harvested |
 | `POST` | `/api/batches/:id/ab-topup` | Log AB top-up and reschedule `next_ab_due_at` |
-| `POST` | `/api/batches/:id/ai-scan` | Upload compressed photo to R2, run Workers AI, auto-insert `ai_scan` log |
+| `POST` | `/api/batches/:id/ai-scan` | Run Workers AI on the compressed photo, then store it in R2 and auto-insert the `ai_scan` log |
 | `GET` | `/api/batches/:id/logs` | Fetch chronological batch timeline + signed/proxied R2 photo URLs |
 | `GET` | `/api/push/vapid-public-key` | Return (or auto-initialize in KV) VAPID public key |
 | `POST/DELETE` | `/api/push/subscribe` | Save / remove browser PushSubscription |
@@ -328,17 +355,35 @@ Uses the **D1 binding name (`DB`)** so migrations succeed even if the user renam
 2. **1-Click Updater (`.github/workflows/update.yml`):**
    * Triggered via `workflow_dispatch` ("Run workflow" button in GitHub UI).
    * Fetches upstream `main` / latest tag and merges into the user's `main` branch while **explicitly preserving `apps/worker/wrangler.jsonc`** (so the user's Cloudflare D1/R2/KV resource IDs are never overwritten).
-   * Pushing to `main` automatically triggers **Cloudflare Workers Builds**, which runs `pnpm deploy` (rebuilding the PWA, applying new D1 migrations, and redeploying the Worker).
+   * **Hardened CI:** the workflow passes the upstream tag/ref through `env:` (never interpolated into shell text), validates it with `git check-ref-format` before use, runs with least-privilege permissions (`contents: write` only for the merge job) and pins every third-party action to a full commit SHA, so a retargeted `@v4` tag cannot change what runs against the owner's repository.
+   * Pushing to `main` automatically triggers **Cloudflare Workers Builds**, which runs `pnpm deploy` (rebuilding the PWA, applying new D1 migrations, and redeploying the Worker). The optional `.github/workflows/deploy.yml` mirrors that path and runs `pnpm typecheck` + `pnpm test` before migrating or deploying; Cloudflare credentials are scoped to those two steps only.
 
 ---
 
 ## 9. Security & Cost Guardrails
 
-* **Zero Surprise Billing:** Runs entirely on Cloudflare's Free Tier (Workers, D1, R2, KV, Workers AI 10K Neurons/day). Workers AI free tier hard-stops with an error rather than billing overages.
+* **Zero Surprise Billing:** Runs entirely on Cloudflare's Free Tier (Workers, D1, R2, KV, Workers AI
+  10K Neurons/day). Workers AI free tier hard-stops with an error rather than billing overages.
 * **Registration model (as built):** there is no public registration. A fresh instance lets the first
-  visitor create the owner account; every later account is provisioned by the owner in Settings and
-  completes a first-login password setup. Household members share the owner's garden data.
-* **Photo Access Control:** R2 bucket is private (no public URL); photos are served through an authenticated Hono route (`GET /api/photos/:key`) that verifies `batch.user_id === session.user.id`.
+  visitor create the owner account (one conditional INSERT, so two concurrent first requests cannot
+  both win); every later account is provisioned by the owner in Settings and claimed with a
+  single-use invite token (SHA-256 hash + 7-day expiry stored, raw token shown once) plus a password
+  of at least 12 characters. Household members share the owner's garden data.
+* **Passwords and sessions:** PBKDF2-SHA256 (default 600 000 iterations, minimum enforced at
+  100 000); 32-byte random session tokens with only their SHA-256 hash in D1; `__Host-ponica_session`
+  cookie over HTTPS (HttpOnly, SameSite=Lax, 30 days); sign-out clears both cookie names.
+* **Abuse limits:** login-class endpoints (`identify`, `set-password`, `sign-in`) are D1 rate limited
+  with both a per-IP+e-mail bucket and an aggregate per-IP bucket; push subscription writes (20/hour),
+  `/api/push/test` (5/min) and AI scans (30/5 min) are bounded too. `audit_events` records
+  auth/membership/account events for the operator (no passwords, tokens or e-mail bodies; retained 90
+  days).
+* **Outbound requests:** the only runtime egress is the GitHub release check (`api.github.com`, cached
+  24 h in KV), the Web Push deliveries to the allowlisted official push services, and Workers AI
+  inference through the platform binding. No analytics, telemetry or third-party scripts.
+* **Photo Access Control:** R2 bucket is private (no public URL); photos are served through an
+  authenticated Hono route (`GET /api/photos/:key`) that verifies the key belongs to the caller's
+  household. System/account deletion purges the household's R2 objects in bounded batches, so photos
+  do not outlive the data by design.
 
 ---
 

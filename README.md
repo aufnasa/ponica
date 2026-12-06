@@ -60,8 +60,9 @@ Single Cloudflare Worker (Hono)
         │            │             │              │
         ▼            ▼             ▼              ▼
        D1            R2           KV        Workers AI (free tier)
-   (SQLite)      (photos)   (VAPID, cache,
-                             rate limits)
+   (SQLite +     (photos)   (VAPID keys,
+    rate limits,             release cache)
+    audit trail)
 ```
 
 Monorepo layout:
@@ -87,10 +88,11 @@ pnpm db:migrate:local     # create the local D1 schema
 pnpm dev                  # web on :5173, worker on :8787 (vite proxies /api)
 ```
 
-Open <http://localhost:5173>. The first account you create becomes the instance owner. There is **no
-public registration**: after that, the owner adds household members in **Tetapan → Akaun**, and each
-member chooses their own password the first time they sign in. Household members share the same
-garden log.
+Open <http://localhost:5173>. The first account you create becomes the instance owner (password at
+least 12 characters). There is **no public registration**: after that, the owner adds household
+members in **Tetapan → Akaun** and the app shows a single-use **invite link/token once** (valid 7
+days) to pass to the member. The member accepts it and chooses their own password on first sign-in.
+Household members share the same garden log.
 Local AI scans use the deterministic mock (`DEV_MOCK_AI=1` in `apps/worker/.dev.vars`) unless you
 run the worker with `--remote` against a real Cloudflare AI binding.
 
@@ -142,7 +144,9 @@ pnpm deploy
 ```
 
 Then open `https://ponica.<your-subdomain>.workers.dev` (or attach a custom domain) and create the
-owner account. There is no public sign-up: the owner adds household members from **Tetapan → Akaun**.
+owner account (password at least 12 characters). There is no public sign-up: the owner adds
+household members from **Tetapan → Akaun**, which returns a one-time invite link/token to share with
+the member (valid 7 days; remove and re-add a member to renew it).
 
 ### Continuous deployment with Cloudflare Workers Builds (recommended)
 
@@ -154,7 +158,9 @@ In **Workers & Pages → ponica → Settings → Build**:
 
 Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. Alternatively use
 the included `.github/workflows/deploy.yml` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-repository secrets.
+repository secrets; that workflow runs `pnpm typecheck` and `pnpm test` before it touches D1 or the
+Worker, keeps those two Cloudflare secrets out of the install/build steps, and pins every action to a
+commit SHA.
 
 ### Configuration
 
@@ -166,15 +172,22 @@ repository secrets.
 | `AI_VISION_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | any Workers AI vision model you have free-tier access to |
 | `UPSTREAM_REPO` | `owner/ponica` | GitHub repo checked by `GET /api/version` for update notes |
 
-Optional local/CI variables (`.dev.vars`): `DEV_MOCK_AI=1` fake AI results, `PASSWORD_ITERATIONS`,
-`SESSION_SECRET`. See `apps/worker/.dev.vars.example`.
+Optional local/CI variables (`.dev.vars`): `DEV_MOCK_AI=1` fake AI results and `PASSWORD_ITERATIONS`
+(PBKDF2-SHA256 iterations). There is **no session secret**: sessions are self-contained HttpOnly
+`__Host-ponica_session` cookies whose SHA-256 hash is stored in D1. `PASSWORD_ITERATIONS` defaults to
+**600 000** and is clamped to a minimum of **100 000**; lower it only for local/QA speed. See
+`apps/worker/.dev.vars.example`.
 
 ### Web Push notes
 
 - VAPID keys are generated on first request and stored in your KV — no CLI step.
 - Push requires HTTPS; `*.workers.dev` and custom domains are fine, localhost works for dev.
+- Subscriptions are restricted to the official HTTPS browser push services (FCM, Mozilla autopush,
+  Apple, WNS), capped at 10 per account, and never moved between accounts; sends time out after 5 s
+  and never follow redirects.
 - On iPhone/iPad, notifications only arrive for the PWA **installed to the home screen** (iOS 16.4+).
-- The daily reminder runs at `0 0 * * *` UTC = **08:00 MYT**.
+- The daily reminder runs at `0 0 * * *` UTC = **08:00 MYT**, with at most 40 outbound sends per run
+  (a larger due list is truncated and logged).
 
 ### AI free-tier notes
 
@@ -192,24 +205,38 @@ retired upstream, point `AI_VISION_MODEL` at another Workers AI vision model.
    upstream project (only needed if you copied rather than forked).
 3. Actions → **Update from upstream** → *Run workflow*. The workflow merges the latest upstream
    release into your `main` **while preserving `apps/worker/wrangler.jsonc`**, so your D1/R2/KV ids
-   are never overwritten. The push triggers Workers Builds, which applies new migrations and
-   redeploys.
+   are never overwritten. The upstream tag/ref is passed through `env:`, validated with
+   `git check-ref-format`, never interpolated into shell text, and every action is pinned to a commit
+   SHA under least-privilege permissions. The push triggers Workers Builds, which applies new
+   migrations and redeploys.
 
 No Git CLI is required for either step.
 
 ## Data, privacy and security
 
-- Everything is stored in **your** Cloudflare account: D1 (data), R2 (photos), KV (VAPID keys,
-  caches, rate-limit counters). No analytics, no third-party fonts or scripts, no telemetry.
-- The only outbound request is the GitHub release check, cached for 24 h in KV.
-- Photos are private: served only through an authenticated route that checks ownership; the R2
-  bucket has no public URL.
-- Sessions: HttpOnly, SameSite=Lax cookies; tokens are stored hashed (SHA-256); passwords use
-  PBKDF2-SHA256 with a per-user salt. There is no public registration: only the first-run owner
-  account can be created publicly; the owner provisions household members inside the app and each
-  member sets their own password on first sign-in. Members share the owner's garden data.
-- Account deletion removes the account and its records; R2 photo objects are orphaned on delete by
-  design (documented limitation) — delete the bucket to purge.
+- Everything is stored in **your** Cloudflare account: D1 (data, sessions, invite-token hashes,
+  rate limits, audit trail), R2 (photos), KV (VAPID keys and the release cache). No analytics, no
+  third-party fonts or scripts, no telemetry.
+- **Outbound requests** are limited to three paths: the GitHub release check (`api.github.com`,
+  cached 24 h in KV), Web Push deliveries to the allowlisted official push services, and Workers AI
+  inference through the Cloudflare binding. (The update check is not the only outbound request —
+  Web Push deliveries are a second, user-initiated path.)
+- Photos are private: served only through an authenticated route that checks household ownership; the
+  R2 bucket has no public URL. System/account deletion purges the household's photo objects in bounded
+  batches, so photos do not outlive the data by design.
+- Sessions: `__Host-ponica_session` cookie over HTTPS (HttpOnly, SameSite=Lax, 30 days); only the
+  SHA-256 hash of the token is stored; passwords use PBKDF2-SHA256 with a per-user salt and **600 000**
+  iterations by default (minimum 100 000), and are at least 12 characters.
+- **Invite-only accounts:** there is no public registration — only the first-run owner account can be
+  created publicly. The owner provisions members in-app and hands over a single-use invite token
+  (stored only as a hash, 7-day expiry); the member claims it and sets their own password. Members
+  share the owner's garden data.
+- **Abuse and audit controls:** D1 atomic rate limits on the auth endpoints (per-IP+e-mail plus a
+  per-IP aggregate), `/api/push/test` and AI scans; push endpoints are allowlisted against SSRF;
+  `audit_events` records auth/membership/account events for the operator. Security headers
+  (nosniff, no-referrer, frame-deny/CSP, no-store, HSTS on HTTPS) are set on every API response.
+- **Account deletion** removes the account and its records; the sole owner's deletion cascades the
+  household and purges its R2 photos.
 
 ## Design, accessibility and quality bar
 

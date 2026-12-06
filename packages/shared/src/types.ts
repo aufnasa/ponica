@@ -242,8 +242,6 @@ export interface AuthResponse {
 /** Login step 1: does this e-mail belong to a provisioned account? Never registers. */
 export interface IdentifyResponse {
   status: "password_required" | "setup_required";
-  /** Display name for the greeting; null when not set. */
-  name: string | null;
 }
 
 export interface UsersResponse {
@@ -252,6 +250,15 @@ export interface UsersResponse {
 
 export interface UserResponse {
   user: User;
+}
+
+/**
+ * Owner-only member provisioning response. The invite token is shown once and is the
+ * only proof required to claim the account; GET /api/users never returns it again.
+ */
+export interface CreateUserResponse extends UserResponse {
+  inviteToken: string;
+  inviteExpiresAt: number;
 }
 
 export interface SessionResponse {

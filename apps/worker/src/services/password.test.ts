@@ -10,7 +10,7 @@ import {
   verifyPasswordAgainstDummy,
 } from "./password.js";
 
-const FAST_ITERATIONS = 1_000;
+const FAST_ITERATIONS = 100_000;
 
 describe("password hashing (PBKDF2-SHA256)", () => {
   it("stores a self-describing hash with the configured iteration count", async () => {
@@ -53,8 +53,8 @@ describe("password hashing (PBKDF2-SHA256)", () => {
     expect(resolvePasswordIterations(undefined)).toBe(DEFAULT_PASSWORD_ITERATIONS);
     expect(resolvePasswordIterations("")).toBe(DEFAULT_PASSWORD_ITERATIONS);
     expect(resolvePasswordIterations("nope")).toBe(DEFAULT_PASSWORD_ITERATIONS);
-    expect(resolvePasswordIterations("2500")).toBe(2500);
-    expect(resolvePasswordIterations("1")).toBe(1_000);
+    expect(resolvePasswordIterations("2500")).toBe(100_000);
+    expect(resolvePasswordIterations("1")).toBe(100_000);
     expect(resolvePasswordIterations("99999999")).toBe(1_000_000);
   });
 

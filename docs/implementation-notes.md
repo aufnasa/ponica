@@ -13,8 +13,9 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
   the shell-scroll adaptation block + `ui`/`sheet`/product/feature CSS), Workbox `injectManifest` service
   worker via `vite-plugin-pwa`, self-hosted Plus Jakarta Sans variable font, Lucide icon adapter.
 - **Worker:** Hono 4 on a single Cloudflare Worker. D1 (Drizzle ORM for queries, hand-written SQL
-  migrations), R2 for photos, KV for VAPID keys + version cache + rate limits, Workers AI for the
-  photo scan, Cron Trigger for reminders, Workers Static Assets for the PWA.
+  migrations) for domain data, sessions, invite tokens, D1 `rate_limits` and the `audit_events`
+  security trail; R2 for photos; KV for VAPID keys + version cache; Workers AI for the photo scan;
+  Cron Trigger for reminders; Workers Static Assets for the PWA.
 - **Shared:** domain types, zod schemas, zero-gap scheduler math, crop/method presets, task
   derivation, AI prompt/JSON parsing, version comparison, id helpers. No runtime dependencies
   beyond `zod`.
@@ -23,7 +24,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **Session auth implemented in the Worker, not Better Auth.** `user` + `session` tables, PBKDF2-SHA256 password hashes (iteration count from `PASSWORD_ITERATIONS`, default 60 000), SHA-256 session-token hashes in D1, HttpOnly `ponica_session` cookie, KV login/identify rate limits. The `/api/auth/*` surface is documented in `api-contract.md`. | Better Auth adds a large dependency tree and a second schema owner for a self-hosted app; the required behaviour (invite-only owner + household members, session cookie, password setup) is small enough to own and is unit-tested. |
+| D1 | **Session auth implemented in the Worker, not Better Auth.** `users` + `sessions` tables, PBKDF2-SHA256 password hashes (iteration count from `PASSWORD_ITERATIONS`, default **600 000**, minimum 100 000; minimum password length 12), SHA-256 session-token hashes in D1, HttpOnly `__Host-ponica_session` cookie over HTTPS (plain `ponica_session` only for local HTTP), D1 atomic `rate_limits` buckets (per-IP+e-mail plus a per-IP aggregate for login-class endpoints), and an `audit_events` security trail. Invite-only first password claims require a single-use invite token. The `/api/auth/*` surface is documented in `api-contract.md`. | Better Auth adds a large dependency tree and a second schema owner for a self-hosted app; the required behaviour (invite-only owner + household members, session cookie, password setup) is small enough to own and is unit-tested. |
 | D2 | **Timestamps are epoch ms; every "day" is a MYT calendar day (UTC+8, no DST).** | The spec formula `expectedHarvestAt - leadTimeDays * 86_400_000` is ms arithmetic; all due-date comparisons use MYT midnight so "today" never depends on the server's UTC clock. |
 | D3 | **TanStack Form is not used.** Forms are controlled React state validated by the shared zod schemas. | Keeps the initial bundle inside the 200 KB budget; two of the three form screens are small wizards. |
 | D4 | **Code-based TanStack Router tree** instead of file-based route generation. | Deterministic build for parallel work; behaviour and URLs are identical. Routes live in `src/router.tsx` and pages in `src/features/*`. |
@@ -76,17 +77,41 @@ must boot without optional vars: defaults are documented in the file.
 
 ## 5. Security notes
 
-- Password hashing: PBKDF2-SHA256, per-user 16-byte salt, iteration count stored with the hash and
-  configurable; constant-time comparison of derived bytes.
+- Password hashing: PBKDF2-SHA256, per-user 16-byte salt, 32-byte derived key, iteration count stored
+  with the hash; configurable through `PASSWORD_ITERATIONS` (default 600 000, clamped to
+  **100 000–1 000 000**); constant-time comparison of derived bytes; minimum password length **12**.
 - Session tokens: 32 random bytes, base64url, only the SHA-256 is stored; 30-day expiry; rotated on
-  sign-in; deleted on sign-out/account delete.
-- All `/api` routes except `/api/auth/*`, `/api/health`, `/api/version` require a session.
+  sign-in; deleted on sign-out/account delete. Over HTTPS the cookie is `__Host-ponica_session`
+  (`Secure`, HttpOnly, SameSite=Lax, Path=/, no Domain); plain-HTTP local dev uses the unprefixed name.
+  Sign-out clears both names.
+- All `/api` routes except the public auth/session/version/health reads require a session.
 - Mutating JSON requests validate content type and compare `Origin` to the request URL when present.
-- Login, identify and first-login password setup are KV rate-limited (10/5 min per IP+e-mail); AI scans rely on Workers AI's own quota
-  and additionally map quota errors to a clear 429.
-- Photo keys are namespaced by user id; access checks run before R2 reads.
-- No analytics, no third-party requests at runtime (font, icons, everything is bundled). The only
-  outbound request is the update check to `api.github.com`, cached 24 h in KV.
+- **D1 rate limits:** `identify`, `set-password` and `sign-in` count one atomic `UPSERT … RETURNING`
+  row per bucket (per-IP+e-mail, 10/5 min) plus an aggregate per-IP bucket (60/5 min); `/api/push/test`
+  is 5/min and AI scans 30/5 min. The old KV read-modify-write counter lost updates under concurrency
+  and was removed.
+- **Invite tokens:** owner provisioning returns a 32-byte token once; only its SHA-256 hash and a
+  7-day expiry are stored. `set-password` consumes it with one conditional `UPDATE`, so a claim is
+  single-use even under concurrency; invalid/expired/replayed claims share a generic `404`.
+- **Audit trail:** `audit_events` records auth/membership/account events (best effort — an audit write
+  failure never fails the request). It never stores passwords, tokens, session ids or e-mail bodies.
+- **Security headers:** every `/api/*` response sets `nosniff`, `Referrer-Policy: no-referrer`,
+  `X-Frame-Options: DENY` + `CSP: default-src 'none'; frame-ancestors 'none'`, `Cache-Control: no-store`
+  (photo GET overrides to private/immutable) and HSTS on HTTPS. The built web app ships a static
+  `_headers` policy for the assets.
+- **Outbound egress:** the GitHub release check (`api.github.com`, cached 24 h in KV), Web Push
+  deliveries to the allowlisted official push services, and Workers AI inference through the platform
+  binding. Web Push is a second outbound path — the earlier "only outbound request is the update
+  check" statement was incomplete. No analytics, telemetry or third-party requests (fonts, icons and
+  everything else are bundled).
+- Photo keys are namespaced by household id; access checks run before R2 reads, and system/account
+  deletion purges R2 objects in bounded batches (R2 `list` pages of 1 000, deletes of 100 keys; a
+  failed purge is logged, never surfaced as an API error).
+- **Known gap:** the photo proxy streams a raw R2 `Response` with its own content-type/cache/ETag
+  headers. Hono does not merge headers set by earlier middleware into a raw `Response`, so
+  `/api/photos/*` does not carry the baseline security headers (`nosniff`, frame-deny, HSTS) today and
+  its `private, max-age=31536000, immutable` cache directive wins as intended. Worth fixing in the
+  photo route on the next pass; the JSON API is unaffected.
 
 ## 6. Design and mobile-native baseline
 
@@ -195,14 +220,15 @@ Ponica is a single-household self-hosted app, so accounts and data are separate 
   to the **household**, identified by the owner's user id. `users.household_id` points members at that
   owner; middleware resolves `dataUserId` for every domain request, so the owner and members read and
   write the same systems/batches/logs, and members can open household photos.
-- **Provisioning:** first-run owner registration only; afterwards the owner adds members by e-mail.
-  Members are `invited` (`password_hash = ''`) until they set a password on first sign-in. The
-  `identify` endpoint reveals only `password_required` / `setup_required` (or 404) and is rate-limited;
-  e-mail exposure is limited to "is this address provisioned on this instance", which is helpful for
-  the household and carries no public registration side effect.
-- **Removal/deletion:** the owner can remove members; a member deleting their account only removes
-  their membership, while the owner can delete the household only after removing members (sole-owner
-  deletion keeps the full cascade).
+- **Provisioning:** first-run owner registration only; afterwards the owner adds members by e-mail
+  and receives a single-use **invite token** exactly once (`POST /api/users`). Members are `invited`
+  (`password_hash = ''`) until they claim the account with that token via
+  `POST /api/auth/set-password`. The token is stored only as a SHA-256 hash with a 7-day expiry, so a
+  provisioned e-mail address alone can no longer claim an account. The `identify` endpoint is
+  status-only (`password_required` / `setup_required` or 404) and rate-limited.
+- **Removal/deletion:** removing a member (JSON `{confirm:"DELETE"}`) deletes their account-scoped
+  rows only; a member deleting their account only removes their membership, while the owner can delete
+  the household only after removing members (sole-owner deletion cascades and purges R2 photos).
 - **Reminders** are computed once per household batch and fanned out to every active member's devices,
   each with their own preferences and locale.
 
@@ -294,12 +320,56 @@ Fluid Interfaces"), keeping the visual system identical. Decision record: D16.
   browser tabs may preempt an edge-swipe with their own back gesture (standalone PWA should own it); real
   spring feel/haptics need a physical-device pass.
 
+## 6f. Security hardening pass (6 December 2026)
+
+A supply-chain and abuse-hardening pass after the motion work. The shared contract
+(`0003_security_hardening.sql`, Drizzle schema, shared zod schemas/types) landed first; this section
+records the behaviour that the docs, CI and operator guide now assume.
+
+- **Invite-token claim:** `POST /api/users` returns a 32-byte single-use token once
+  (`CreateUserResponse.inviteToken` / `inviteExpiresAt`); only its SHA-256 hash and a 7-day expiry are
+  stored. `POST /api/auth/set-password` requires it and claims the account with one conditional
+  `UPDATE … WHERE password_hash = '' AND invite_token_hash = ?`; wrong/expired/replayed claims share a
+  generic 404, a lost concurrency race is 409. `identify` is status-only (the display-name field was
+  removed). First-run owner sign-up is one conditional `INSERT … SELECT … WHERE NOT EXISTS`.
+- **D1 rate limiting:** the KV get/modify/put counter was replaced by the `rate_limits` table — one
+  atomic `UPSERT … RETURNING` per bucket. Login-class endpoints count a per-IP+e-mail bucket plus a
+  per-IP aggregate; `/api/push/test` and AI scans are bounded as well.
+- **Audit trail:** best-effort `audit_events` rows for auth/membership/account events (see
+  `api-contract.md`); never contains secrets.
+- **Passwords/sessions:** default PBKDF2 iterations 600 000 (minimum 100 000 enforced), minimum
+  password length 12, `__Host-ponica_session` cookie over HTTPS, and the unused `SESSION_SECRET`
+  variable was removed from the Worker env and `.dev.vars.example`. QA/e2e sets
+  `PASSWORD_ITERATIONS=100000` locally so auth fixtures stay fast; production keeps the default.
+- **Headers:** API responses carry nosniff / no-referrer / frame-deny / CSP frame-ancestors /
+  `Cache-Control: no-store` (photo proxy overrides) / HSTS on HTTPS; the built PWA ships a static
+  `_headers` policy.
+- **Push hardening:** endpoint allowlist for the official HTTPS push services, 10-subscription cap
+  per account, cross-account rebind guard (409), subscription writes limited to 20/hour, test pushes to
+  5/min, re-validation before each send, `redirect: "error"` and a 5 s abort timeout. Cron fan-out has
+  a per-run budget of 40 sends in deterministic order; the run result is
+  `{reminders, sent, pruned, skipped, truncated}` and the daily log line carries it.
+- **Cron housekeeping:** every run (even a failed fan-out) purges `rate_limits` rows whose window
+  ended more than an hour ago and `audit_events` rows older than 90 days; both are best-effort and
+  logged.
+- **R2 lifecycle:** AI scans write R2 only after parseable inference and delete the object again if the
+  log insert fails; system/account deletion purges R2 objects in bounded batches (list pages of 1 000,
+  delete chunks of 100). Batches get a partial unique index on `parent_batch_id` (one successor per
+  parent), capacity inserts are one conditional `INSERT … SELECT` statement, and D1 `IN (…)` queries
+  are chunked at ≤ 90 bound parameters.
+- **CI:** `.github/workflows/update.yml` passes the upstream tag/ref through `env:` only (no
+  interpolation into `run:`), validates it with `git check-ref-format`, uses least-privilege
+  permissions and pins every action to a full commit SHA; `.github/workflows/deploy.yml` adds a
+  `pnpm typecheck` + `pnpm test` gate before migrating/deploying and scopes Cloudflare secrets to the
+  wrangler steps only.
+
 ## 7. Testing strategy
 
 - `@ponica/shared`: scheduler math, task/zero-gap derivation, preset table against spec §6.3,
   AI JSON parsing, version comparison, schemas (vitest).
-- `@ponica/worker`: auth hashing/session helpers, VAPID JWT + RFC 8291 encryption cross-checked with
-  `http_ece` decryption, reminder builder, AI error mapping (vitest).
+- `@ponica/worker`: auth hashing/session helpers, invite-token claim rules, D1 rate-limit buckets and
+  per-IP aggregate, push endpoint allowlist/cap/rebind guard, VAPID JWT + RFC 8291 encryption
+  cross-checked with `http_ece` decryption, reminder builder/budget, AI error mapping (vitest).
 - `@ponica/web`: i18n key parity + formatting helpers (vitest), browser audits via puppeteer-core
   against a real local `wrangler dev` instance (console errors, failed requests, horizontal
   overflow, 44 px targets, viewport meta, service worker registration, screenshots light/dark at
@@ -318,10 +388,14 @@ Fluid Interfaces"), keeping the visual system identical. Decision record: D16.
 5. `picomatch`-style upload validation trusts the declared MIME type plus a magic-byte sniff; HEIC
    is rejected with a clear message (phones convert to JPEG for the file input in practice).
 6. **Household e-mail discovery:** `/api/auth/identify` tells a visitor whether an e-mail is provisioned
-   (`password_required` / `setup_required` / 404). This is needed for the owner-provisioned flow and is
-   acceptable on a self-hosted single-household instance; it is rate-limited (10/5 min per IP+e-mail).
-   There is no e-mail delivery, so the owner must tell the member they were added.
+   (`password_required` / `setup_required` / 404); it is status-only and rate-limited (per-IP+e-mail and
+   per-IP aggregate). Knowing the address is no longer enough to claim the account: the member needs the
+   owner-issued single-use invite token. There is no e-mail delivery, so the owner must pass the token /
+   invite link to the member out-of-band.
 7. The upstream deploy workflow assumes Cloudflare Workers Builds is connected to the fork
-   (`pnpm deploy`). The one-click Deploy to Cloudflare button needs the real repo URL and real D1/KV
-   ids — `wrangler.jsonc` ships placeholders and the setup guide explains the three values to
-   replace.
+   (`pnpm deploy`) or that the optional `.github/workflows/deploy.yml` has the two Cloudflare
+   secrets. The one-click Deploy to Cloudflare button needs the real repo URL and real D1/KV ids —
+   `wrangler.jsonc` ships placeholders and the setup guide explains the three values to replace.
+8. **Upgrade note:** migration `0003_security_hardening.sql` adds the `batches.parent_batch_id`
+   partial unique index. A fork that already contains duplicate successor batches must resolve them
+   before applying the migration; the setup guide includes the pre-check SQL.

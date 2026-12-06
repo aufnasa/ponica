@@ -4,7 +4,9 @@ import type { z } from "zod";
 import type { AppEnv, AuthUser } from "../env.js";
 import {
   SESSION_COOKIE,
+  SESSION_COOKIE_HOST,
   isHttpsRequest,
+  sessionCookieName,
   sessionCookieOptions,
 } from "../services/sessions.js";
 import { ApiError } from "./api-error.js";
@@ -38,14 +40,18 @@ export function isSecureRequest(c: AppContext): boolean {
 }
 
 export function setSessionCookie(c: AppContext, token: string): void {
-  setCookie(c, SESSION_COOKIE, token, sessionCookieOptions(isSecureRequest(c)));
+  const secure = isSecureRequest(c);
+  setCookie(c, sessionCookieName(secure), token, sessionCookieOptions(secure));
 }
 
 export function clearSessionCookie(c: AppContext): void {
+  // Clear both names: the HTTPS prefix changes with the transport, and a stale cookie
+  // from the other name must not keep authenticating the browser after sign-out.
+  deleteCookie(c, SESSION_COOKIE_HOST, { path: "/" });
   deleteCookie(c, SESSION_COOKIE, { path: "/" });
 }
 
-/** Best-effort client IP for KV rate limiting. */
+/** Best-effort client IP for rate limiting. */
 export function clientIp(c: AppContext): string {
   return (
     c.req.header("cf-connecting-ip") ??

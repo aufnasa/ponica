@@ -25,7 +25,7 @@ export function identifyStatusForPasswordHash(
 
 export type IdentifyOutcome =
   | { kind: "not_found" }
-  | { kind: "found"; status: "password_required" | "setup_required"; name: string | null };
+  | { kind: "found"; status: "password_required" | "setup_required" };
 
 /**
  * `POST /api/auth/identify` decision table. Unknown emails are 404 — there is no
@@ -33,13 +33,12 @@ export type IdentifyOutcome =
  * chosen.
  */
 export function identifyOutcomeFor(
-  user: { passwordHash: string; name: string | null } | null,
+  user: { passwordHash: string } | null,
 ): IdentifyOutcome {
   if (!user) return { kind: "not_found" };
   return {
     kind: "found",
     status: identifyStatusForPasswordHash(user.passwordHash),
-    name: user.name,
   };
 }
 

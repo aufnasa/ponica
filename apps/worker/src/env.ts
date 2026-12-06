@@ -23,12 +23,10 @@ export interface Env {
   /** GitHub `owner/repo` used by the update checker. */
   UPSTREAM_REPO: string;
 
-  /** Optional: PBKDF2 iteration count for password hashing (default 60 000). */
+  /** Optional: PBKDF2 iteration count for password hashing (default 600 000, min 100 000). */
   PASSWORD_ITERATIONS?: string;
   /** Optional: "1" to return a deterministic mock AI scan. Never set in production. */
   DEV_MOCK_AI?: string;
-  /** Optional reserved secret for deployments that want to rotate server-side secrets. */
-  SESSION_SECRET?: string;
 }
 
 /** Authenticated user derived from the `ponica_session` cookie. */

@@ -3,16 +3,26 @@
  *
  * Ponica has no public registration after the first account. The screen therefore has two
  * shapes: first run (no users) registers the owner, and afterwards one calm card walks the
- * visitor through identify → password, or identify → create-password for an owner-provisioned
- * account. The card is the shared auth composition (`.auth-screen` > `.auth-card.card`
- * > `.card-body.auth-body`, warm brand row, calm form density, shield privacy footnote); the
- * three-step flow and every contract below stay Ponica's.
+ * visitor through identify → password, or identify → create-password + invite-token for an
+ * owner-provisioned account. The card is the shared auth composition (`.auth-screen` >
+ * `.auth-card.card` > `.card-body.auth-body`, warm brand row, calm form density, shield
+ * privacy footnote); the three-step flow and every contract below stay Ponica's.
+ *
+ * The owner shares a one-time claim link (`/masuk?email=…&invite=…`). Both parameters only
+ * prefill the form — the token is still validated (and consumed) by `set-password`, and it
+ * is never persisted client-side.
  */
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorCode, Locale } from "@ponica/shared";
-import { identifySchema, setPasswordSchema, signInSchema, signUpSchema } from "@ponica/shared";
+import {
+  identifySchema,
+  PASSWORD_MIN_LENGTH,
+  setPasswordSchema,
+  signInSchema,
+  signUpSchema,
+} from "@ponica/shared";
 import { ApiError } from "@/lib/api";
 import { Segmented } from "@/components/ui";
 import { BrandMark, BrandWordmark } from "@/components/shell/BrandMark";
@@ -37,7 +47,6 @@ type Step = "email" | "password" | "setup";
 
 interface Identity {
   email: string;
-  name: string | null;
   next: Exclude<Step, "email">;
 }
 
@@ -45,10 +54,31 @@ interface FieldErrors {
   email?: string;
   password?: string;
   confirmPassword?: string;
+  inviteToken?: string;
 }
 
-/** Mirrors signUpSchema/setPasswordSchema's password floor. */
-const MIN_PASSWORD_LENGTH = 8;
+interface InvitePrefill {
+  email: string;
+  inviteToken: string;
+}
+
+/**
+ * Claim links are `/masuk?email=<email>&invite=<token>`. Reading them into form state is
+ * the only use: the token is never written to localStorage or sent anywhere but
+ * `POST /api/auth/set-password`.
+ */
+function readInvitePrefill(): InvitePrefill {
+  if (typeof window === "undefined") return { email: "", inviteToken: "" };
+  try {
+    const params = new URLSearchParams(window.location.search);
+    return {
+      email: (params.get("email") ?? "").trim(),
+      inviteToken: (params.get("invite") ?? "").trim(),
+    };
+  } catch {
+    return { email: "", inviteToken: "" };
+  }
+}
 
 export default function LoginPage() {
   const { t } = useTranslation("auth");
@@ -60,9 +90,11 @@ export default function LoginPage() {
   const signUp = useSignUp();
   const setPasswordMutation = useSetPassword();
 
+  const [prefill] = useState<InvitePrefill>(readInvitePrefill);
   const [step, setStep] = useState<Step>("email");
   const [identity, setIdentity] = useState<Identity | null>(null);
-  const [email, setEmail] = useState("");
+  const [email, setEmail] = useState(prefill.email);
+  const [inviteToken, setInviteToken] = useState(prefill.inviteToken);
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -99,7 +131,7 @@ export default function LoginPage() {
     if (!identify.isSuccess || !identify.data) return;
     const next: Exclude<Step, "email"> =
       identify.data.status === "setup_required" ? "setup" : "password";
-    setIdentity({ email: email.trim(), name: identify.data.name, next });
+    setIdentity({ email: email.trim(), next });
     setStep(next);
     setPassword("");
     setConfirmPassword("");
@@ -115,11 +147,16 @@ export default function LoginPage() {
   useEffect(() => {
     if (hasUsers === undefined) return;
     const timer = window.setTimeout(() => {
-      const target = firstRun || step === "email" ? "auth-email" : "auth-password";
+      const target =
+        firstRun || step === "email"
+          ? "auth-email"
+          : step === "setup" && inviteToken.trim() === ""
+            ? "auth-invite-token"
+            : "auth-password";
       document.getElementById(target)?.focus();
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [hasUsers, firstRun, step]);
+  }, [hasUsers, firstRun, step, inviteToken]);
 
   const activeError: unknown = firstRun
     ? signUp.error
@@ -149,10 +186,13 @@ export default function LoginPage() {
           ? t("errors.network")
           : t("errors.generic");
       case "NOT_FOUND":
-        return firstRun ? t("errors.generic") : t("errors.notRegistered");
+        if (firstRun) return t("errors.generic");
+        // On the claim step a 404 means the invite token/email pair is not (or no longer)
+        // claimable — never reveal whether the email exists.
+        return step === "setup" ? t("errors.inviteInvalid") : t("errors.notRegistered");
       case "FORBIDDEN":
       case "INVALID_INPUT":
-        return !firstRun && step === "setup" ? t("errors.setupUnavailable") : t("errors.generic");
+        return !firstRun && step === "setup" ? t("errors.inviteInvalid") : t("errors.generic");
       case "EMAIL_TAKEN":
         return firstRun ? t("errors.emailTaken") : t("errors.generic");
       case "SIGNUPS_LOCKED":
@@ -175,6 +215,7 @@ export default function LoginPage() {
 
   function focusFirstError(errors: FieldErrors) {
     if (errors.email) document.getElementById("auth-email")?.focus();
+    else if (errors.inviteToken) document.getElementById("auth-invite-token")?.focus();
     else if (errors.password) document.getElementById("auth-password")?.focus();
     else if (errors.confirmPassword) document.getElementById("auth-confirm-password")?.focus();
   }
@@ -222,7 +263,10 @@ export default function LoginPage() {
 
   function submitSetup(current: Identity) {
     const errors: FieldErrors = {};
-    if (password.length < MIN_PASSWORD_LENGTH) {
+    const token = inviteToken.trim();
+    if (token === "") errors.inviteToken = t("errors.inviteTokenRequired");
+    else if (token.length < 16) errors.inviteToken = t("errors.inviteTokenInvalid");
+    if (password.length < PASSWORD_MIN_LENGTH) {
       errors.password =
         password === "" ? t("errors.passwordRequired") : t("errors.passwordTooShort");
     }
@@ -236,9 +280,23 @@ export default function LoginPage() {
       return;
     }
 
-    const parsed = setPasswordSchema.safeParse({ email: current.email, password });
+    const parsed = setPasswordSchema.safeParse({ email: current.email, password, inviteToken: token });
     if (!parsed.success) {
-      const errorsFromSchema: FieldErrors = { password: t("errors.passwordTooShort") };
+      const errorsFromSchema: FieldErrors = {};
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if (field === "inviteToken") {
+          errorsFromSchema.inviteToken =
+            token === "" ? t("errors.inviteTokenRequired") : t("errors.inviteTokenInvalid");
+        } else if (field === "password") {
+          errorsFromSchema.password = t("errors.passwordTooShort");
+        } else if (field === "email") {
+          errorsFromSchema.email = emailFieldError();
+        }
+      }
+      if (Object.keys(errorsFromSchema).length === 0) {
+        errorsFromSchema.inviteToken = t("errors.inviteTokenRequired");
+      }
       setFieldErrors(errorsFromSchema);
       focusFirstError(errorsFromSchema);
       return;
@@ -301,9 +359,7 @@ export default function LoginPage() {
         ? t("signIn.title")
         : step === "setup"
           ? t("setup.title")
-          : identity?.name
-            ? t("greeting.named", { name: identity.name })
-            : t("greeting.plain");
+          : t("greeting.plain");
 
   const subtitle = firstRun
     ? t("signUp.sub")
@@ -462,6 +518,50 @@ export default function LoginPage() {
                     <p className="field-error" id="auth-email-error" role="alert">
                       <IconAlertTriangle aria-hidden="true" />
                       {fieldErrors.email}
+                    </p>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {!firstRun && step === "setup" ? (
+                <div className="field">
+                  <label className="field-label" htmlFor="auth-invite-token">
+                    {t("fields.inviteToken")}
+                  </label>
+                  <input
+                    id="auth-invite-token"
+                    data-testid="auth-invite-token"
+                    className="input"
+                    type="text"
+                    name="invite-token"
+                    autoComplete="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={inviteToken}
+                    placeholder={t("fields.inviteTokenPlaceholder")}
+                    aria-invalid={fieldErrors.inviteToken ? true : undefined}
+                    aria-describedby={
+                      [
+                        "auth-invite-token-hint",
+                        fieldErrors.inviteToken ? "auth-invite-token-error" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
+                    onChange={(event) => {
+                      setInviteToken(event.target.value);
+                      clearFieldError("inviteToken");
+                    }}
+                    disabled={pending}
+                    required
+                  />
+                  <p className="field-hint" id="auth-invite-token-hint">
+                    {t("fields.inviteTokenHint")}
+                  </p>
+                  {fieldErrors.inviteToken ? (
+                    <p className="field-error" id="auth-invite-token-error" role="alert">
+                      <IconAlertTriangle aria-hidden="true" />
+                      {fieldErrors.inviteToken}
                     </p>
                   ) : null}
                 </div>

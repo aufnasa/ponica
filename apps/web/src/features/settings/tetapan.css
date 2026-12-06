@@ -111,6 +111,26 @@
 }
 
 /* ==========================================================================
+   Invite link — the one-time claim URL shown right after provisioning a member
+   --------------------------------------------------------------------------
+   The link is long base64url query data: it must wrap instead of forcing the
+   card wide, and the mono field makes it easy to compare before copying.
+   ========================================================================== */
+
+.page-tetapan .settings-invite .field {
+  margin: 0;
+}
+
+.page-tetapan .settings-invite .input {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+
+.page-tetapan .settings-invite .page-tetapan__actions .btn {
+  flex: 1 1 auto;
+}
+
+/* ==========================================================================
    Inline confirm / expandable form blocks (delete, remove user, sign out)
    ========================================================================== */
 

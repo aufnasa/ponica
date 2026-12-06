@@ -3,52 +3,47 @@ import {
   LOGIN_RATE_LIMIT,
   hitRateLimit,
   rateLimitBucketKey,
-  type KvLike,
+  type RateLimitStore,
 } from "./rate-limit.js";
 
 const NOW = Date.UTC(2027, 0, 12, 2, 0, 0);
 
-class MemoryKv implements KvLike {
-  store = new Map<string, string>();
-  ttls: number[] = [];
+/** In-memory stand-in for the D1 atomic counter (single-threaded test execution). */
+class MemoryStore implements RateLimitStore {
+  rows = new Map<string, { count: number; windowEnd: number }>();
 
-  async get(key: string): Promise<string | null> {
-    return this.store.get(key) ?? null;
-  }
-
-  async put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void> {
-    this.store.set(key, value);
-    if (options?.expirationTtl !== undefined) this.ttls.push(options.expirationTtl);
+  async increment(bucket: string, windowEnd: number, now: number): Promise<{ count: number }> {
+    const current = this.rows.get(bucket);
+    const count = !current || current.windowEnd <= now ? 1 : current.count + 1;
+    this.rows.set(bucket, { count, windowEnd });
+    return { count };
   }
 }
 
-describe("KV rate limiting", () => {
+describe("D1 rate limiting", () => {
   it("allows 10 attempts per window and then reports retryAfterSeconds", async () => {
-    const kv = new MemoryKv();
+    const store = new MemoryStore();
     const key = { scope: "signin", ip: "203.0.113.5", subject: "hash" };
     for (let attempt = 0; attempt < LOGIN_RATE_LIMIT.limit; attempt += 1) {
-      const result = await hitRateLimit(kv, key, LOGIN_RATE_LIMIT, NOW);
+      const result = await hitRateLimit(store, key, LOGIN_RATE_LIMIT, NOW);
       expect(result.limited).toBe(false);
     }
-    const blocked = await hitRateLimit(kv, key, LOGIN_RATE_LIMIT, NOW);
+    const blocked = await hitRateLimit(store, key, LOGIN_RATE_LIMIT, NOW);
     expect(blocked.limited).toBe(true);
-    expect(blocked.retryAfterSeconds).toBeGreaterThan(0);
-    expect(blocked.retryAfterSeconds).toBeLessThanOrEqual(LOGIN_RATE_LIMIT.windowSeconds);
-    // Windows are 5 minutes so retry is at most 5 minutes from now.
     expect(blocked.retryAfterSeconds).toBe(300);
   });
 
   it("buckets separate subjects and IPs independently", async () => {
-    const kv = new MemoryKv();
-    await hitRateLimit(kv, { scope: "signin", ip: "1.1.1.1", subject: "a" }, LOGIN_RATE_LIMIT, NOW);
+    const store = new MemoryStore();
+    await hitRateLimit(store, { scope: "signin", ip: "1.1.1.1", subject: "a" }, LOGIN_RATE_LIMIT, NOW);
     const otherSubject = await hitRateLimit(
-      kv,
+      store,
       { scope: "signin", ip: "1.1.1.1", subject: "b" },
       LOGIN_RATE_LIMIT,
       NOW,
     );
     const otherIp = await hitRateLimit(
-      kv,
+      store,
       { scope: "signin", ip: "2.2.2.2", subject: "a" },
       LOGIN_RATE_LIMIT,
       NOW,
@@ -58,21 +53,15 @@ describe("KV rate limiting", () => {
   });
 
   it("resets when the 5-minute window rolls over", async () => {
-    const kv = new MemoryKv();
+    const store = new MemoryStore();
     const key = { scope: "signin", ip: "1.1.1.1", subject: "a" };
     for (let attempt = 0; attempt < LOGIN_RATE_LIMIT.limit; attempt += 1) {
-      await hitRateLimit(kv, key, LOGIN_RATE_LIMIT, NOW);
+      await hitRateLimit(store, key, LOGIN_RATE_LIMIT, NOW);
     }
-    const blocked = await hitRateLimit(kv, key, LOGIN_RATE_LIMIT, NOW);
+    const blocked = await hitRateLimit(store, key, LOGIN_RATE_LIMIT, NOW);
     expect(blocked.limited).toBe(true);
-    const nextWindow = await hitRateLimit(kv, key, LOGIN_RATE_LIMIT, NOW + 300_000);
+    const nextWindow = await hitRateLimit(store, key, LOGIN_RATE_LIMIT, NOW + 300_000);
     expect(nextWindow.limited).toBe(false);
-  });
-
-  it("sets a KV TTL that covers the window", async () => {
-    const kv = new MemoryKv();
-    await hitRateLimit(kv, { scope: "signup", ip: "1.1.1.1" }, LOGIN_RATE_LIMIT, NOW);
-    expect(kv.ttls[0]).toBe(300);
   });
 
   it("has stable bucket keys", () => {

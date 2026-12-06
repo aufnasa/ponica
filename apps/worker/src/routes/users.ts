@@ -1,7 +1,8 @@
 import {
   createUserSchema,
   DEFAULT_LOCALE,
-  type UserResponse,
+  deleteMemberSchema,
+  type CreateUserResponse,
   type UsersResponse,
 } from "@ponica/shared";
 import { eq } from "drizzle-orm";
@@ -14,11 +15,17 @@ import {
   loadHouseholdUsers,
   loadUserRow,
 } from "../db/queries.js";
-import { users } from "../db/schema.js";
+import { auditEvents, users } from "../db/schema.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
-import { nowOf, readBody, requireUser } from "../lib/http.js";
+import { auditEvent } from "../lib/audit.js";
+import { clientIp, nowOf, readBody, requireUser } from "../lib/http.js";
 import { assertCanManageUsers, isRemovableHouseholdMember, sortHouseholdUsers } from "../services/household.js";
+import {
+  generateInviteToken,
+  hashInviteToken,
+  inviteExpiry,
+} from "../services/sessions.js";
 
 /**
  * Owner-only household member management (api-contract "Users"). A provisioned member
@@ -55,6 +62,10 @@ userRoutes.post("/", async (c) => {
 
   const id = crypto.randomUUID();
   const name = input.name && input.name.length > 0 ? input.name : null;
+  // Single-use invitation proof: the owner receives the raw token once; only its hash is
+  // stored, with a bounded lifetime, so an e-mail address alone cannot claim the account.
+  const inviteToken = generateInviteToken();
+  const inviteExpiresAt = inviteExpiry(now);
   try {
     await db.insert(users).values({
       id,
@@ -64,6 +75,8 @@ userRoutes.post("/", async (c) => {
       passwordHash: "",
       isOwner: false,
       householdId: user.id,
+      inviteTokenHash: await hashInviteToken(inviteToken),
+      inviteExpiresAt,
       createdAt: now,
       updatedAt: now,
     });
@@ -77,14 +90,28 @@ userRoutes.post("/", async (c) => {
 
   const row = await loadUserRow(db, id);
   if (!row) throw new ApiError("INTERNAL", "Member could not be created.", 500);
-  const body: UserResponse = { user: toUser(row) };
+  await auditEvent(
+    db,
+    { event: "invite.created", userId: user.id, detail: `member:${id}`, ip: clientIp(c) },
+    now,
+  );
+  // The token is returned exactly once, in the owner's authenticated response. It is
+  // never stored client-side or returned by GET /api/users.
+  const body: CreateUserResponse = {
+    user: toUser(row),
+    inviteToken,
+    inviteExpiresAt,
+  };
   return c.json(body);
 });
 
 userRoutes.delete("/:id", async (c) => {
+  const now = nowOf(c);
   const user = requireUser(c);
   assertCanManageUsers(user.isOwner);
+  // Server-side confirmation for a destructive owner action (the UI also confirms).
   const db = getDb(c.env.DB);
+  await readBody(c, deleteMemberSchema);
   const targetId = c.req.param("id");
   const target = await loadUserRow(db, targetId);
   if (!target || !isRemovableHouseholdMember(target, user.id)) {
@@ -92,5 +119,12 @@ userRoutes.delete("/:id", async (c) => {
   }
   // Membership rows only: the household garden data belongs to the owner account.
   await deleteAccountScopedRows(db, targetId);
+  // Account-scoped audit rows follow the account on removal.
+  await db.delete(auditEvents).where(eq(auditEvents.userId, targetId));
+  await auditEvent(
+    db,
+    { event: "member.removed", userId: user.id, detail: `member:${targetId}`, ip: clientIp(c) },
+    now,
+  );
   return c.body(null, 204);
 });
