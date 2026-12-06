@@ -207,6 +207,21 @@ Then commit the updated `wrangler.jsonc`. If Workers Builds reports an authentic
 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and
 secrets** (Workers Builds usually injects these automatically once the Worker is connected).
 
+#### Common first-build errors
+
+| Error in the build log | Cause / fix |
+|---|---|
+| `sh: 1: wrangler: not found` | Deploy command is still the Cloudflare default. Set **Deploy command** to `pnpm run deploy:ci` (or `pnpm --filter @ponica/worker exec wrangler deploy`). |
+| `The database 00000000-0000-0000-0000-000000000000 could not be found [code: 7404]` | The D1 placeholder id is still in `apps/worker/wrangler.jsonc`. Run `wrangler d1 create ponica-db`, paste the printed `database_id`, commit and push. This error comes from the remote-migration step of `deploy:ci`. |
+| `KV namespace … not found` / a binding validation error on upload | Create the KV namespace (`wrangler kv namespace create KV`) and paste its `id` into `kv_namespaces[0].id`; make sure the R2 bucket `ponica-photos` exists too. |
+| `Authentication error` / `Failed to authenticate` | Add `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and secrets**. |
+
+You can also run the migration by hand to confirm the ids before pushing:
+
+```bash
+pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote
+```
+
 Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. If you would rather
 not configure Workers Builds at all, the included `.github/workflows/deploy.yml` is a fully
 repository-preset alternative: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub
