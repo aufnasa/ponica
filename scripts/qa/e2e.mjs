@@ -34,7 +34,7 @@ import {
   probeServedApp,
   WorkerServer,
 } from "./lib/app.mjs";
-import { installCapture, settlePage } from "./lib/page-audit.mjs";
+import { collectReducedMotionAudit, installCapture, settlePage } from "./lib/page-audit.mjs";
 import { makeLeafPhotoPng, readPngSize } from "./lib/png.mjs";
 import { QaResults, printTable, printFailures, printSummary } from "./lib/results.mjs";
 import { writeQaReport } from "./lib/report.mjs";
@@ -344,6 +344,27 @@ async function goto(page, routePath, waitForTestId = null) {
   return page.url();
 }
 
+/**
+ * Wait for a bottom-sheet entrance animation to finish before interacting with controls
+ * inside it (the native pass animates the panel 340 ms; clicking mid-animation makes
+ * puppeteer's clickable-point math fail).
+ */
+async function waitSheetSettled(page, { timeoutMs = 8_000 } = {}) {
+  await page
+    .waitForFunction(
+      () => {
+        const panel = document.querySelector('.sheet-backdrop [role="dialog"]');
+        if (!panel) return false;
+        const animations = typeof panel.getAnimations === "function" ? panel.getAnimations() : [];
+        const running = animations.some((animation) => animation.playState === "running");
+        return !running;
+      },
+      { timeout: timeoutMs, polling: 50 },
+    )
+    .catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 80));
+}
+
 async function hasTestId(page, testid) {
   return page.evaluate((id) => Boolean(document.querySelector(`[data-testid="${id}"]`)), testid);
 }
@@ -502,6 +523,7 @@ async function main() {
         await goto(page, "/sistem", "page-sistem");
         await clickTestId(page, "system-create");
         await page.waitForSelector("#system-name", { visible: true, timeout: 15_000 });
+        await waitSheetSettled(page);
         await setInputValue(page, "#system-name", systemName);
         // Default method Kratky, 4+ slots, 7-day AB interval are contract defaults; leave them.
         const submitText = t("systems", "form.createSubmit");
@@ -629,6 +651,220 @@ async function main() {
           zeroGap: dashboard.zeroGap,
           textSnippet: text.slice(0, 500),
         },
+      };
+    });
+
+    /* ---------------- 5b. native interaction regression (task-9) ---------------- */
+    await step("Native interactions: route-enter/topbar elevation + sheet Escape/drag/backdrop/scroll-lock/focus-trap", async () => {
+      const evidence = {};
+
+      /* -- route-enter + topbar elevation (layout-neutral) -- */
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await goto(page, "/", "page-hari-ini");
+      assert(await page.$(".route-enter"), "route-enter wrapper missing from the shell");
+      const topbarRest = await page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="topbar"]');
+        const rect = bar.getBoundingClientRect();
+        return { height: Math.round(rect.height * 10) / 10, top: Math.round(rect.top), elevated: bar.classList.contains("is-elevated") };
+      });
+      assert(!topbarRest.elevated, "topbar is elevated at scroll-top (is-elevated should only appear on scroll)");
+      await page.evaluate(() => {
+        const main = document.querySelector("#main");
+        main.scrollTop = 360;
+      });
+      await waitFor(
+        async () =>
+          page.evaluate(() => document.querySelector('[data-testid="topbar"]')?.classList.contains("is-elevated") ?? false),
+        { label: "topbar is-elevated after scrolling", timeoutMs: 8_000 },
+      );
+      const topbarScrolled = await page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="topbar"]');
+        const rect = bar.getBoundingClientRect();
+        return { height: Math.round(rect.height * 10) / 10, top: Math.round(rect.top), elevated: bar.classList.contains("is-elevated") };
+      });
+      assert(
+        Math.abs(topbarScrolled.height - topbarRest.height) <= 0.5 && topbarScrolled.top === topbarRest.top,
+        `topbar elevation changed layout: height ${topbarRest.height}→${topbarScrolled.height}, top ${topbarRest.top}→${topbarScrolled.top}`,
+      );
+      // SPA navigation: route-enter present + main scroller reset to top + elevation cleared.
+      await clickTestId(page, "tab-sistem");
+      await page.waitForSelector('[data-testid="page-sistem"]', { visible: true, timeout: 15_000 });
+      await settlePage(page);
+      const afterNav = await page.evaluate(() => {
+        const bar = document.querySelector('[data-testid="topbar"]');
+        const main = document.querySelector("#main");
+        return {
+          routeEnter: Boolean(document.querySelector(".route-enter")),
+          scrollTop: main.scrollTop,
+          elevated: bar.classList.contains("is-elevated"),
+        };
+      });
+      assert(afterNav.routeEnter, "route-enter wrapper missing after SPA navigation");
+      assert(afterNav.scrollTop === 0, `main scroller not reset after SPA navigation: scrollTop=${afterNav.scrollTop}`);
+      assert(!afterNav.elevated, "topbar still elevated after navigation scroll reset");
+      evidence.routeAndTopbar = { rest: topbarRest, scrolled: topbarScrolled, afterNav };
+
+      /* -- toast region: mobile spans the gutter, desktop centres at the bottom -- */
+      const mobileToast = await page.evaluate(() => {
+        const region = document.querySelector('[data-testid="toast-region"]');
+        if (!region) return null;
+        const rect = region.getBoundingClientRect();
+        return { width: Math.round(rect.width), centerX: Math.round(rect.left + rect.width / 2), bottomGap: Math.round(window.innerHeight - rect.bottom) };
+      });
+      assert(mobileToast, "toast-region is not rendered");
+      evidence.toastRegion = { mobile: mobileToast };
+
+      /* -- sheet interaction regression on a real mobile sheet -- */
+      await goto(page, `/batch/${fixture.batchId}`, "page-batch");
+      const sheetOpen = () => page.evaluate(() => Boolean(document.querySelector('.sheet-backdrop [role="dialog"]')));
+      const openSheet = async () => {
+        await clickTestId(page, "ab-topup");
+        await page.waitForSelector('.sheet-backdrop [role="dialog"]', { visible: true, timeout: 10_000 });
+        // 340 ms iOS entrance + focus timer.
+        await waitSheetSettled(page);
+        await new Promise((resolve) => setTimeout(resolve, 220));
+      };
+      const waitSheetClosed = async (label) =>
+        waitFor(async () => ((await sheetOpen()) ? null : true), { label, timeoutMs: 10_000 });
+
+      await openSheet();
+      const sheetState = await page.evaluate(() => {
+        const panel = document.querySelector('.sheet-backdrop [role="dialog"]');
+        const main = document.querySelector("#main");
+        return {
+          ariaModal: panel.getAttribute("aria-modal"),
+          labelledBy: panel.getAttribute("aria-labelledby"),
+          focusInside: panel.contains(document.activeElement),
+          focusTag: document.activeElement?.tagName?.toLowerCase() ?? null,
+          mainOverflowY: getComputedStyle(main).overflowY,
+          mainScrollTop: main.scrollTop,
+          scrimPresent: Boolean(document.querySelector(".sheet-scrim")),
+        };
+      });
+      assert(sheetState.ariaModal === "true", `sheet role dialog aria-modal=${sheetState.ariaModal}`);
+      assert(sheetState.labelledBy, "sheet dialog has no aria-labelledby");
+      assert(sheetState.focusInside, `focus not moved into the sheet (activeElement=${sheetState.focusTag})`);
+      assert(sheetState.mainOverflowY === "hidden", `sheet scroll lock missing: #main overflow-y=${sheetState.mainOverflowY}`);
+      // The app main scroller must not move while the sheet is open.
+      await page.mouse.move(195, 300);
+      await page.mouse.wheel({ deltaY: 500 });
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      const scrollAfterWheel = await page.evaluate(() => document.querySelector("#main").scrollTop);
+      assert(
+        scrollAfterWheel === sheetState.mainScrollTop,
+        `main scroller moved while sheet open: ${sheetState.mainScrollTop} → ${scrollAfterWheel}`,
+      );
+      // Focus trap: Tab cycling stays inside the dialog.
+      let escapedAt = null;
+      for (let index = 0; index < 10; index += 1) {
+        await page.keyboard.press("Tab");
+        const inside = await page.evaluate(() =>
+          document.querySelector('.sheet-backdrop [role="dialog"]')?.contains(document.activeElement),
+        );
+        if (!inside) {
+          escapedAt = index;
+          break;
+        }
+      }
+      assert(escapedAt === null, `focus escaped the sheet after ${escapedAt} Tab press(es)`);
+      // Escape dismisses and restores focus to the trigger.
+      await page.keyboard.press("Escape");
+      await waitSheetClosed("sheet Escape close");
+      const restoredFocus = await page.evaluate(() => document.activeElement?.getAttribute("data-testid"));
+      assert(restoredFocus === "ab-topup", `focus not restored to the trigger after Escape (activeElement testid=${restoredFocus})`);
+      evidence.sheetEscape = { ...sheetState, restoredFocus };
+
+      // Pointer drag from the grabber: >30% down dismisses; mid-drag the panel must stay
+      // fully opaque (only the separate scrim layer may fade).
+      await openSheet();
+      const geometry = await page.evaluate(() => {
+        const panel = document.querySelector('.sheet-backdrop [role="dialog"]');
+        const grabber = document.querySelector(".sheet-grabber");
+        const panelRect = panel.getBoundingClientRect();
+        const grabberRect = grabber.getBoundingClientRect();
+        return {
+          panelHeight: panelRect.height,
+          grabberX: grabberRect.x + grabberRect.width / 2,
+          grabberY: grabberRect.y + grabberRect.height / 2,
+        };
+      });
+      await page.mouse.move(geometry.grabberX, geometry.grabberY);
+      await page.mouse.down();
+      const dragDistance = Math.round(geometry.panelHeight * 0.6);
+      let midDrag = null;
+      for (let index = 1; index <= 12; index += 1) {
+        await page.mouse.move(geometry.grabberX, geometry.grabberY + Math.round((dragDistance * index) / 12));
+        await new Promise((resolve) => setTimeout(resolve, 16));
+        if (index === 8) {
+          midDrag = await page.evaluate(() => {
+            const panel = document.querySelector('.sheet-backdrop [role="dialog"]');
+            let node = panel;
+            let minOpacity = 1;
+            const near = [];
+            while (node && node !== document.body) {
+              const opacity = Number.parseFloat(getComputedStyle(node).opacity);
+              if (Number.isFinite(opacity)) {
+                minOpacity = Math.min(minOpacity, opacity);
+                near.push({ tag: node.tagName.toLowerCase(), cls: String(node.className).slice(0, 40), opacity });
+              }
+              node = node.parentElement;
+            }
+            const scrim = document.querySelector(".sheet-scrim");
+            return {
+              minAncestorOpacity: Math.round(minOpacity * 1000) / 1000,
+              ancestors: near,
+              scrimOpacity: scrim ? Number.parseFloat(getComputedStyle(scrim).opacity) : null,
+              panelTransform: getComputedStyle(panel).transform,
+            };
+          });
+          await screenshot(page, "e2e-sheet-mid-drag.png");
+        }
+      }
+      await page.mouse.up();
+      assert(midDrag, "mid-drag sample was not captured");
+      assert(
+        midDrag.minAncestorOpacity >= 0.99,
+        `sheet panel visually faded mid-drag: min ancestor opacity=${midDrag.minAncestorOpacity} (expected 1; only .sheet-scrim may fade) — ${JSON.stringify(midDrag.ancestors)}`,
+      );
+      await waitSheetClosed("sheet drag dismiss");
+      evidence.sheetDrag = midDrag;
+
+      // Backdrop press dismisses.
+      await openSheet();
+      await page.mouse.click(195, 120);
+      await waitSheetClosed("sheet backdrop close");
+      evidence.sheetBackdrop = true;
+
+      // Reduced motion: the sheet must cross-fade in place (160 ms, opacity-only keyframes)
+      // and still be dismissible by Escape.
+      await openSheet();
+      const reducedRaw = await collectReducedMotionAudit(page);
+      const sheetAnimations = (reducedRaw.samples || []).filter((sample) =>
+        (sample.names || []).some((name) => /sheet-native/.test(name)),
+      );
+      assert(
+        sheetAnimations.length >= 2,
+        `expected .sheet + .sheet-scrim reduced-motion animations, found ${sheetAnimations.length} (${JSON.stringify((reducedRaw.samples || []).map((sample) => sample.selector))})`,
+      );
+      const reducedSheetEvidence = [];
+      for (const sample of sheetAnimations) {
+        for (const name of sample.names) {
+          const props = reducedRaw.keyframes?.[name]?.props ?? [];
+          assert(sample.animationDurationMax <= 0.2 + 1e-6, `${sample.selector} reduced-motion animation ${name} is ${sample.animationDurationMax}s (>200ms)`);
+          assert(
+            props.length > 0 && props.every((prop) => prop === "opacity"),
+            `${sample.selector} reduced-motion keyframes ${name} animate [${props.join(",")}], expected opacity only`,
+          );
+          reducedSheetEvidence.push({ selector: sample.selector, name, duration: sample.animationDurationMax, props });
+        }
+      }
+      await page.keyboard.press("Escape");
+      await waitSheetClosed("reduced-motion sheet Escape close");
+      evidence.sheetReducedMotion = reducedSheetEvidence;
+
+      return {
+        detail: `route-enter present + main scrollTop reset on SPA nav; topbar elevation layout-neutral (height ${topbarRest.height}px, top ${topbarRest.top}px); sheet: aria-modal + focus moved in + #main overflow hidden (scroll-locked, wheel Δ0) + focus trap 10 Tabs + Escape closes and restores focus to ab-topup + grabber drag >30% dismisses with panel ancestors opaque (min opacity ${midDrag.minAncestorOpacity}, scrim opacity ${midDrag.scrimOpacity?.toFixed(2)}) + backdrop press closes; reduce: ${reducedSheetEvidence.map((item) => `${item.selector} ${item.name} ${Math.round(item.duration * 1000)}ms opacity-only`).join(", ")}`,
+        evidence,
       };
     });
 
@@ -900,19 +1136,42 @@ async function main() {
         `stage chip visible=${chip} but suggestedStage=${scanResponse.suggestedStage} nextStage=${nextStageMap[batchBefore.batch.stage]}`,
       );
       await screenshot(page, "e2e-scan-result.png");
+      // Photo lightbox regression: scan photo is a button that opens the opaque viewer;
+      // Escape closes it and focus returns to the photo button (task-8 spec).
+      let lightbox = { opened: false, role: null, closed: false, focusRestored: false };
+      if (await page.$("button.wb-scan-photo-btn")) {
+        await page.click("button.wb-scan-photo-btn");
+        await page.waitForSelector('[data-testid="photo-viewer"]', { visible: true, timeout: 10_000 });
+        lightbox.opened = true;
+        lightbox.role = await page.$eval('[data-testid="photo-viewer"]', (el) => el.getAttribute("role"));
+        await page.keyboard.press("Escape");
+        await waitFor(async () => ((await page.$('[data-testid="photo-viewer"]')) ? null : true), {
+          label: "photo viewer to close on Escape",
+          timeoutMs: 8_000,
+        });
+        lightbox.closed = true;
+        lightbox.focusRestored = await page.evaluate(() =>
+          /wb-scan-photo-btn/.test(document.activeElement?.className || ""),
+        );
+        assert(lightbox.role === "dialog", `photo viewer role=${lightbox.role}, expected dialog`);
+        assert(lightbox.focusRestored, "focus was not restored to the scan photo button after Escape");
+      } else {
+        assert(false, "scan result photo is not a button (lightbox entry point missing)");
+      }
       const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
       assert((logs.logs || []).some((log) => log.logType === "ai_scan"), "ai_scan log row not stored");
       await clickTestId(page, "scan-save");
       await page.waitForSelector('[data-testid="page-batch"]', { visible: true, timeout: 20_000 });
       const timelineText = await bodyText(page);
       return {
-        detail: `engine=mock, health=${scanResponse.result.health_status}, estimatedStage=${scanResponse.result.estimated_stage}, suggestedStage=${scanResponse.suggestedStage ?? "null"}; footnote "${footnote}" shown; batch stage unchanged (${batchAfter.batch.stage}); stage chip ${shouldOfferChip ? "offered" : "correctly suppressed (mock estimate equals current stage)"}; ai_scan log stored; returned to batch timeline`,
+        detail: `engine=mock, health=${scanResponse.result.health_status}, estimatedStage=${scanResponse.result.estimated_stage}, suggestedStage=${scanResponse.suggestedStage ?? "null"}; photo lightbox opened/Escape-closed with focus restored=${lightbox.focusRestored}; footnote "${footnote}" shown; batch stage unchanged (${batchAfter.batch.stage}); stage chip ${shouldOfferChip ? "offered" : "correctly suppressed (mock estimate equals current stage)"}; ai_scan log stored; returned to batch timeline`,
         evidence: {
           engine: scanResponse.engine,
           result: scanResponse.result,
           suggestedStage: scanResponse.suggestedStage,
           chipVisible: chip,
           timelineHasScan: /Imbas|AI|cadangan/i.test(timelineText),
+          lightbox,
         },
       };
     });
@@ -998,6 +1257,7 @@ async function main() {
         const evidence = await page.evaluate(() => ({
           dataTheme: document.documentElement.getAttribute("data-theme"),
           canvas: getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim(),
+          statusBar: document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.getAttribute("content") ?? null,
           metas: [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => meta.getAttribute("content")),
           stored: (() => {
             try {
@@ -1012,10 +1272,12 @@ async function main() {
       await clickByText(page, [t("settings", "theme.dark")], { root: rootSelector, selectors: options });
       const darkEvidence = await expectTheme("dark", "Gelap");
       assert(darkEvidence.canvas.toLowerCase() === "#0a0e0b", `dark --canvas=${darkEvidence.canvas}`);
+      assert(darkEvidence.statusBar === "black", `iOS status-bar meta=${darkEvidence.statusBar} in dark, expected "black"`);
       await screenshot(page, "e2e-settings-dark.png");
       await clickByText(page, [t("settings", "theme.light")], { root: rootSelector, selectors: options });
       const lightEvidence = await expectTheme("light", "Terang");
       assert(lightEvidence.canvas.toLowerCase() === "#f4f6ef", `light --canvas=${lightEvidence.canvas}`);
+      assert(lightEvidence.statusBar === "default", `iOS status-bar meta=${lightEvidence.statusBar} in light, expected "default"`);
       await clickByText(page, [t("settings", "theme.system")], { root: rootSelector, selectors: options });
       const systemEvidence = await expectTheme("system", "Sistem");
       return {

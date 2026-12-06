@@ -929,46 +929,135 @@ export function keyboardAuditChecks(raw, { viewportId }) {
   return checks;
 }
 
-/** Reduced-motion: transitions/animations collapse to ~0. */
+/**
+ * Reduced-motion audit (semantics agreed with the Lead after the native-interaction pass):
+ * under `prefers-reduced-motion: reduce` —
+ *   1. every animation with `animation-name != none` must be opacity-only keyframes and
+ *      ≤200 ms (spatial properties transform/translate/rotate/scale are forbidden);
+ *   2. every computed transition-duration must be ≤20 ms (the base rule collapses these).
+ * Non-reduced motion expectations are unchanged and covered elsewhere.
+ * Keyframes are read from `document.styleSheets` (CSSKeyframesRule) so the check is
+ * evidence-based rather than a name allowlist.
+ */
 export async function collectReducedMotionAudit(page) {
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve(true))));
   const raw = await page.evaluate(() => {
+    const forbiddenProps = /^(transform|translate|rotate|scale)$/;
+    const keyframes = {};
+    const visitRules = (rules) => {
+      for (const rule of rules) {
+        try {
+          if (rule.type === 7 /* CSSKeyframesRule */ || (typeof CSSKeyframesRule !== "undefined" && rule instanceof CSSKeyframesRule)) {
+            const props = new Set();
+            for (const keyframe of rule.cssRules) {
+              const style = keyframe.style;
+              for (let index = 0; index < style.length; index += 1) props.add(style[index].toLowerCase());
+            }
+            keyframes[rule.name] = { props: [...props], text: rule.cssText.slice(0, 260) };
+          } else if (rule.cssRules) {
+            visitRules(rule.cssRules);
+          }
+        } catch {
+          /* a rule we cannot introspect is skipped; element-level evidence still fails */
+        }
+      }
+    };
+    for (const sheet of document.styleSheets) {
+      try {
+        visitRules(sheet.cssRules);
+      } catch {
+        /* cross-origin sheet */
+      }
+    }
+
+    const durationSeconds = (value) =>
+      String(value || "0s")
+        .split(",")
+        .map((part) => {
+          const trimmed = part.trim();
+          const numeric = Number.parseFloat(trimmed) || 0;
+          return /ms\s*$/.test(trimmed) ? numeric / 1000 : numeric;
+        });
+
     const samples = [];
     for (const el of document.querySelectorAll("body *")) {
-      if (samples.length >= 40) break;
+      if (samples.length >= 120) break;
       const rect = el.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) continue;
       const style = getComputedStyle(el);
-      const animationDuration = parseFloat(style.animationDuration) || 0;
-      const transitionDuration = Math.max(
-        ...(style.transitionDuration || "0s")
-          .split(",")
-          .map((part) => parseFloat(part) || 0),
-      );
+      const animationName = style.animationName;
+      const names =
+        animationName && animationName !== "none"
+          ? animationName.split(",").map((name) => name.trim()).filter(Boolean)
+          : [];
+      const animationDurationMax = Math.max(0, ...durationSeconds(style.animationDuration));
+      const transitionDurationMax = Math.max(0, ...durationSeconds(style.transitionDuration));
+      if (names.length === 0 && transitionDurationMax <= 0.0001) continue;
+      const testid = el.getAttribute("data-testid");
+      const classes = String(el.className || "").split(" ").filter(Boolean).slice(0, 3);
       samples.push({
-        selector: el.tagName.toLowerCase() + (el.className ? `.${[...el.classList].slice(0, 2).join(".")}` : ""),
-        animationDuration,
-        transitionDuration,
+        selector: `${el.tagName.toLowerCase()}${testid ? `[data-testid=${testid}]` : ""}${classes.length ? `.${classes.join(".")}` : ""}`,
+        animationName,
+        names,
+        animationDurationMax: Math.round(animationDurationMax * 1_000_000) / 1_000_000,
+        transitionDurationMax: Math.round(transitionDurationMax * 1_000_000) / 1_000_000,
+        forbiddenKeyframes: names.flatMap((name) =>
+          (keyframes[name]?.props || []).filter((prop) => forbiddenProps.test(prop)).map((prop) => `${name}:${prop}`),
+        ),
+        nonOpacityKeyframes: names.flatMap((name) =>
+          (keyframes[name]?.props || []).filter((prop) => prop !== "opacity" && !forbiddenProps.test(prop)).map((prop) => `${name}:${prop}`),
+        ),
+        uninspectableKeyframes: names.filter((name) => !keyframes[name]),
       });
     }
-    return { samples, reduceMatches: matchMedia("(prefers-reduced-motion: reduce)").matches };
+    return { samples, keyframes, reduceMatches: matchMedia("(prefers-reduced-motion: reduce)").matches };
   });
   await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "no-preference" }]);
   return raw;
 }
 
 export function reducedMotionChecks(raw, { viewportId }) {
-  const offenders = raw.samples.filter(
-    (sample) => sample.animationDuration > 0.02 || sample.transitionDuration > 0.02,
-  );
+  const scope = { viewport: viewportId };
+  const animationOffenders = [];
+  for (const sample of raw.samples || []) {
+    for (const name of sample.names || []) {
+      const problems = [];
+      if (sample.animationDurationMax > 0.2 + 1e-6) {
+        problems.push(`duration ${sample.animationDurationMax}s > 200ms`);
+      }
+      if (sample.uninspectableKeyframes.includes(name)) problems.push("keyframes not inspectable");
+      const forbidden = (sample.forbiddenKeyframes || []).filter((entry) => entry.startsWith(`${name}:`));
+      if (forbidden.length) problems.push(`spatial props [${forbidden.map((entry) => entry.split(":")[1]).join(",")}]`);
+      const nonOpacity = (sample.nonOpacityKeyframes || []).filter((entry) => entry.startsWith(`${name}:`));
+      if (nonOpacity.length) problems.push(`non-opacity props [${nonOpacity.map((entry) => entry.split(":")[1]).join(",")}]`);
+      if (problems.length) animationOffenders.push(`${sample.selector} ${name}: ${problems.join("; ")}`);
+    }
+  }
+  const transitionOffenders = (raw.samples || [])
+    .filter((sample) => sample.transitionDurationMax > 0.02 + 1e-6)
+    .map((sample) => `${sample.selector} transition-duration=${sample.transitionDurationMax}s`);
   return [
     {
       section: "a11y",
-      name: "prefers-reduced-motion collapses motion",
-      status: raw.reduceMatches && offenders.length === 0 ? "PASS" : "FAIL",
-      detail: `reduce media matched=${raw.reduceMatches}; ${raw.samples.length} element(s) sampled; ${offenders.length} still animating/transitioning${offenders.length ? ` — ${offenders.slice(0, 5).map((item) => `${item.selector}(${item.animationDuration}s/${item.transitionDuration}s)`).join(", ")}` : ""}`,
-      evidence: raw,
-      viewport: viewportId,
+      name: "Reduced motion: animations opacity-only ≤200ms",
+      status: raw.reduceMatches && animationOffenders.length === 0 ? "PASS" : "FAIL",
+      detail: `reduce media matched=${raw.reduceMatches}; ${(raw.samples || []).length} animated/transitioning element(s) sampled; ${animationOffenders.length} violation(s)${animationOffenders.length ? ` — ${animationOffenders.slice(0, 6).join(" | ")}` : ""}`,
+      evidence: {
+        reduceMatches: raw.reduceMatches,
+        offenders: animationOffenders.slice(0, 20),
+        animatedSamples: (raw.samples || []).filter((sample) => (sample.names || []).length > 0).slice(0, 20),
+        keyframes: Object.fromEntries(Object.entries(raw.keyframes || {}).slice(0, 20)),
+      },
+      ...scope,
+    },
+    {
+      section: "a11y",
+      name: "Reduced motion: transitions collapse ≤20ms",
+      status: raw.reduceMatches && transitionOffenders.length === 0 ? "PASS" : "FAIL",
+      detail: `${transitionOffenders.length} element(s) keep a transition above 20ms under reduce${transitionOffenders.length ? ` — ${transitionOffenders.slice(0, 6).join(" | ")}` : ""}`,
+      evidence: { offenders: transitionOffenders.slice(0, 20) },
+      ...scope,
     },
   ];
 }
