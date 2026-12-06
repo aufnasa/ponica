@@ -67,6 +67,19 @@ Setiap arahan mencetak satu **id**. Salin tiga nilai itu ke `apps/worker/wrangle
 pnpm deploy
 ```
 
+### Langkah 2b — Deploy automatik melalui Workers Builds (pilihan)
+
+Jika anda menyambungkan repo GitHub ke **Workers Builds** (bukan deploy manual), tetapkan dalam
+**Settings → Build**:
+
+- **Build command:** `pnpm build`
+- **Deploy command:** `pnpm run deploy:ci`
+- **Root directory:** akar repo (bukan `apps/worker`)
+
+Jangan guna arahan lalai `npx wrangler deploy`: `wrangler` hanya dipasang di dalam `apps/worker`
+dalam monorepo pnpm ini, jadi arahan itu gagal dengan `wrangler: not found` walaupun build berjaya.
+`pnpm run deploy:ci` memohon migrasi D1 remote dahulu, kemudian deploy Worker.
+
 ### Langkah 3 — Buka dan daftar
 
 1. Buka `https://ponica.<subdomain>.workers.dev` (URL dicetak selepas deploy).
@@ -250,6 +263,18 @@ Each command prints an **id**. Copy the three values into `apps/worker/wrangler.
 ```bash
 pnpm deploy
 ```
+
+### Step 2b — Automatic deploy with Workers Builds (optional)
+
+If you connect the GitHub repo to **Workers Builds** (instead of deploying manually), set:
+
+- **Build command:** `pnpm build`
+- **Deploy command:** `pnpm run deploy:ci`
+- **Root directory:** repository root (not `apps/worker`)
+
+Do not keep the default `npx wrangler deploy`: in this pnpm monorepo `wrangler` is installed inside
+`apps/worker`, so the default command fails with `wrangler: not found` even though the build
+succeeds. `pnpm run deploy:ci` applies the remote D1 migrations first, then deploys the Worker.
 
 ### Step 3 — Open and register
 

@@ -152,9 +152,21 @@ the member (valid 7 days; remove and re-add a member to renew it).
 
 In **Workers & Pages → ponica → Settings → Build**:
 
-- Build command: `pnpm install --frozen-lockfile && pnpm build`
-- Deploy command: `pnpm --filter @ponica/worker exec wrangler d1 migrations apply DB --remote && pnpm --filter @ponica/worker exec wrangler deploy`
-- Root directory: repository root
+- **Build command:** `pnpm build`
+- **Deploy command:** `pnpm run deploy:ci`
+- **Root directory:** repository root (not `apps/worker`)
+
+Workers Builds installs dependencies itself (`pnpm install --frozen-lockfile`), so the build command
+only needs to build. `pnpm run deploy:ci` runs the remote D1 migrations first, then
+`wrangler deploy` inside `apps/worker`.
+
+> **Why not `npx wrangler deploy`?** This is a pnpm monorepo: `wrangler` is a devDependency of
+> `apps/worker`, not the repo root, and there is no `wrangler.jsonc` at the root. The Cloudflare
+> default deploy command therefore fails with `wrangler: not found` (the build can still succeed).
+> Use `pnpm run deploy:ci`, or the explicit
+> `pnpm --filter @ponica/worker exec wrangler deploy`. Also make sure the D1/KV ids in
+> `apps/worker/wrangler.jsonc` are no longer the `00000000…` placeholders before the first deploy —
+> create the resources first (the optional button below does that automatically).
 
 Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. Alternatively use
 the included `.github/workflows/deploy.yml` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
