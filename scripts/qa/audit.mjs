@@ -38,6 +38,7 @@ import { seedQaFixture } from "./lib/api.mjs";
 import {
   installCapture,
   gotoAndSettle,
+  settlePage,
   collectPageAudit,
   pageAuditChecks,
   collectPwaAudit,
@@ -567,7 +568,7 @@ async function main() {
                       reachError = error.message;
                     }
                   }
-                  await page.waitForNetworkIdle({ idleTime: 200, timeout: 1_200 }).catch(() => {});
+                  await settlePage(page, { timeoutMs: 1_500 });
 
                   results.add({
                     section: "runtime",
@@ -827,10 +828,11 @@ async function main() {
 
 main().then(
   (code) => {
-    process.exitCode = code;
+    // Exit explicitly: browser/child-process pipe handles otherwise keep node alive.
+    process.exit(code ?? 0);
   },
   (error) => {
     console.error(`[qa] fatal: ${error.stack || error.message}`);
-    process.exitCode = 1;
+    process.exit(1);
   },
 );

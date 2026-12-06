@@ -38,16 +38,18 @@ export const ARTIFACTS_DIR = path.join(REPO_ROOT, "scripts/design/artifacts");
  * exact PWA install-screenshot sizes declared in vite.config.ts.
  */
 export const VIEWPORTS = [
-  { id: "320", width: 320, height: 568, mobile: true },
-  { id: "375", width: 375, height: 812, mobile: true },
-  { id: "390", width: 390, height: 844, mobile: true },
-  { id: "430", width: 430, height: 932, mobile: true },
-  { id: "768", width: 768, height: 1024, mobile: false },
-  { id: "1024", width: 1024, height: 768, mobile: false },
-  { id: "1440", width: 1440, height: 900, mobile: false },
+  { id: "320", width: 320, height: 568, mobile: true, shell: "mobile" },
+  { id: "375", width: 375, height: 812, mobile: true, shell: "mobile" },
+  { id: "390", width: 390, height: 844, mobile: true, shell: "mobile" },
+  { id: "430", width: 430, height: 932, mobile: true, shell: "mobile" },
+  { id: "768", width: 768, height: 1024, mobile: false, shell: "mobile" },
+  { id: "1024", width: 1024, height: 768, mobile: false, shell: "desktop" },
+  { id: "1440", width: 1440, height: 900, mobile: false, shell: "desktop" },
 ];
 
 export const MOBILE_MAX_WIDTH = 430;
+/** Shell layout breakpoint from design-system §5: mobile <56rem (896px), desktop ≥56rem. */
+export const SHELL_DESKTOP_MIN_WIDTH = 896;
 
 export const THEMES = ["light", "dark"];
 

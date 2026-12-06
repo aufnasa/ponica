@@ -34,7 +34,7 @@ import {
   probeServedApp,
   WorkerServer,
 } from "./lib/app.mjs";
-import { installCapture } from "./lib/page-audit.mjs";
+import { installCapture, settlePage } from "./lib/page-audit.mjs";
 import { makeLeafPhotoPng, readPngSize } from "./lib/png.mjs";
 import { QaResults, printTable, printFailures, printSummary } from "./lib/results.mjs";
 import { writeQaReport } from "./lib/report.mjs";
@@ -111,7 +111,16 @@ function addCheck(name, status, detail, evidence = null) {
 }
 
 async function screenshot(page, name, { public: publish = false } = {}) {
+  // The PWA manifest declares CSS-pixel sizes (390x844, 1440x900); a 2x DPR viewport
+  // would emit 780x1688. Capture at DPR 1 and restore afterwards.
+  const viewport = page.viewport();
+  if (viewport && viewport.deviceScaleFactor !== 1) {
+    await page.setViewport({ ...viewport, deviceScaleFactor: 1 });
+  }
   const buffer = await page.screenshot({ type: "png", fullPage: false, captureBeyondViewport: false });
+  if (viewport && viewport.deviceScaleFactor !== 1) {
+    await page.setViewport(viewport).catch(() => {});
+  }
   const shot = artifacts.writeBuffer(path.join("screenshots", name), buffer);
   const record = {
     name,
@@ -138,12 +147,15 @@ async function failScreenshot(page, name) {
 }
 
 async function step(name, fn, { critical = false } = {}) {
+  const started = Date.now();
   console.log(`[e2e] ${name}`);
   try {
     const outcome = (await fn()) || {};
+    console.log(`[e2e]   ✓ ${Date.now() - started}ms`);
     addCheck(name, "PASS", outcome.detail || "", outcome.evidence || null);
     return outcome;
   } catch (error) {
+    console.log(`[e2e]   ✗ ${Date.now() - started}ms: ${error.message}`);
     addCheck(name, "FAIL", error.message, {
       stack: String(error.stack || "").split("\n").slice(0, 8).join("\n"),
     });
@@ -155,6 +167,12 @@ async function step(name, fn, { critical = false } = {}) {
 
 function assert(condition, message) {
   if (!condition) throw new Error(message);
+}
+
+/** CSS may uppercase labels (e.g. "ANGGARAN PERINGKAT"); compare normalised. */
+function includesText(haystack, needle) {
+  const normalise = (value) => String(value || "").replace(/\s+/g, " ").trim().toLowerCase();
+  return normalise(haystack).includes(normalise(needle));
 }
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -274,7 +292,7 @@ async function clickByText(page, patterns, { root = null, selectors = "button, a
       ),
     { timeoutMs, label: `clickable text ${patterns.map(String).join(" | ")}` },
   );
-  await page.waitForNetworkIdle({ idleTime: 200, timeout: 2_000 }).catch(() => {});
+  await settlePage(page, { timeoutMs: 1_500 });
   return clicked;
 }
 
@@ -322,7 +340,7 @@ async function goto(page, routePath, waitForTestId = null) {
   if (waitForTestId) {
     await page.waitForSelector(`[data-testid="${waitForTestId}"]`, { visible: true, timeout: 25_000 });
   }
-  await page.waitForNetworkIdle({ idleTime: 250, timeout: 2_500 }).catch(() => {});
+  await settlePage(page);
   return page.url();
 }
 
@@ -468,8 +486,8 @@ async function main() {
       const text = await bodyText(page);
       const emptyTitle = t("dashboard", "firstRun.title");
       const cta = t("dashboard", "firstRun.cta");
-      assert(text.includes(emptyTitle), `dashboard does not show "${emptyTitle}" on first run. Text: ${text.slice(0, 300)}`);
-      assert(text.includes(cta), `dashboard first-run CTA "${cta}" missing. Text: ${text.slice(0, 300)}`);
+      assert(includesText(text, emptyTitle), `dashboard does not show "${emptyTitle}" on first run. Text: ${text.slice(0, 300)}`);
+      assert(includesText(text, cta), `dashboard first-run CTA "${cta}" missing. Text: ${text.slice(0, 300)}`);
       assert((await countTestId(page, "task-card")) === 0, "first-run dashboard shows task cards without data");
       const systems = await getApi(page, "/api/systems");
       assert((systems.systems || []).length === 0, "fresh instance already has systems");
@@ -543,13 +561,13 @@ async function main() {
         const reviewText = await bodyText(page);
         const reviewTitle = t("batch", "add.date.reviewTitle");
         const nextGerminateLabel = t("batch", "add.date.nextGerminateLine");
-        assert(reviewText.includes(reviewTitle), `step 3 review "${reviewTitle}" missing; text: ${reviewText.slice(0, 500)}`);
-        assert(reviewText.includes(nextGerminateLabel), `step 3 review lacks "${nextGerminateLabel}" (zero-gap consequence not shown)`);
+        assert(includesText(reviewText, reviewTitle), `step 3 review "${reviewTitle}" missing; text: ${reviewText.slice(0, 500)}`);
+        assert(includesText(reviewText, nextGerminateLabel), `step 3 review lacks "${nextGerminateLabel}" (zero-gap consequence not shown)`);
         const dateValue = await page.$eval("#add-date", (el) => el.value);
         assert(dateValue === startDate, `date field value is ${dateValue}, expected ${startDate}`);
         // The past date must be allowed but explained.
         const pastNote = t("batch", "add.date.pastNote");
-        assert(reviewText.includes(pastNote), `past-date note "${pastNote}" missing from step 3`);
+        assert(includesText(reviewText, pastNote), `past-date note "${pastNote}" missing from step 3`);
         await clickTestId(page, "add-submit");
         await page.waitForFunction(
           () => location.pathname.startsWith("/batch/") || Boolean(document.querySelector('[data-testid="page-hari-ini"]')),
@@ -600,7 +618,7 @@ async function main() {
       const overdueLabel = t("common", "status.overdue");
       const dueLabel = t("common", "status.due");
       assert(
-        text.includes(overdueLabel) || text.includes(dueLabel),
+        includesText(text, overdueLabel) || includesText(text, dueLabel),
         `dashboard does not print a due/overdue state label (looked for "${overdueLabel}" / "${dueLabel}")`,
       );
       const zeroGap = dashboard.zeroGap.find((item) => item.dueNow);
@@ -630,7 +648,7 @@ async function main() {
       const waitDashboard = async () => {
         await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 25_000 });
         await page.waitForSelector('[data-testid="zero-gap-card"]', { visible: true, timeout: 15_000 });
-        await page.waitForNetworkIdle({ idleTime: 200, timeout: 2_000 }).catch(() => {});
+        await settlePage(page);
       };
 
       // Mobile 390×844 — light.
@@ -711,13 +729,11 @@ async function main() {
         (json) => (json.batch.nextAbDueAt !== beforeDue ? json.batch : null),
         { label: "nextAbDueAt to change after top-up" },
       );
-      assert(after.log || true, "top-up returned no log");
       const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
       assert((logs.logs || []).some((log) => log.logType === "ab_topup"), "no ab_topup log row after topping up");
-      const text = await bodyText(page);
       return {
-        detail: `AB top-up recorded: nextAbDueAt ${beforeDue ? new Date(beforeDue).toISOString() : "null"} → ${new Date(after.batch.nextAbDueAt).toISOString()}; ab_topup log present`,
-        evidence: { beforeDue, afterDue: after.batch.nextAbDueAt, logs: logs.logs.slice(0, 5) },
+        detail: `AB top-up recorded: nextAbDueAt ${beforeDue ? new Date(beforeDue).toISOString() : "null"} → ${after.nextAbDueAt ? new Date(after.nextAbDueAt).toISOString() : "null"}; ab_topup log present; UI sheets closed`,
+        evidence: { beforeDue, afterDue: after.nextAbDueAt, logs: logs.logs.slice(0, 5) },
       };
     });
 
@@ -801,11 +817,11 @@ async function main() {
       assert(scanResponse?.engine === "mock", `AI scan engine=${scanResponse?.engine}, expected "mock" (DEV_MOCK_AI=1)`);
       const text = await bodyText(page);
       const footnote = t("scan", "result.footnote");
-      assert(text.includes(footnote), `AI result footnote "${footnote}" missing`);
+      assert(includesText(text, footnote), `AI result footnote "${footnote}" missing`);
       const healthLabel = t("common", `health.${scanResponse.result.health_status === "needs_attention" ? "needsAttention" : scanResponse.result.health_status}`);
-      assert(text.includes(healthLabel), `AI health badge "${healthLabel}" missing from result`);
+      assert(includesText(text, healthLabel), `AI health badge "${healthLabel}" missing from result`);
       const estimatedLabel = t("scan", "result.estimatedStage");
-      assert(text.includes(estimatedLabel), `estimated stage block "${estimatedLabel}" missing`);
+      assert(includesText(text, estimatedLabel), `estimated stage block "${estimatedLabel}" missing`);
       // Non-destructive: no auto-advance from the AI estimate.
       const batchAfter = await getApi(page, `/api/batches/${fixture.batchId}`);
       assert(batchAfter.batch.stage === batchBefore.batch.stage, "AI scan auto-advanced the batch stage (must be non-destructive)");
@@ -845,7 +861,7 @@ async function main() {
       await page.waitForSelector('[data-testid="harvest-confirm"]', { visible: true, timeout: 15_000 });
       const confirmText = await bodyText(page);
       assert(
-        confirmText.includes(t("batch", "harvest.title")),
+        includesText(confirmText, t("batch", "harvest.title")),
         `harvest confirmation title "${t("batch", "harvest.title")}" missing`,
       );
       assert(/slot/i.test(confirmText), "harvest confirmation does not explain the freed slots");
@@ -873,7 +889,7 @@ async function main() {
       await goto(page, "/tetapan", "page-tetapan");
       const settingsMs = await bodyText(page);
       const languageTitleMs = t("settings", "language.title");
-      assert(settingsMs.includes(languageTitleMs), `settings page in BM missing "${languageTitleMs}"`);
+      assert(includesText(settingsMs, languageTitleMs), `settings page in BM missing "${languageTitleMs}"`);
       await clickByText(page, [t("settings", "language.en")], {
         root: '[data-testid="settings-language"]',
         selectors: "button, label, [role=radio], [role=tab]",
@@ -881,7 +897,7 @@ async function main() {
       await waitFor(async () => ((await htmlLang(page)) === "en" ? true : null), { label: "html lang=en" });
       const settingsEn = await bodyText(page);
       const languageTitleEn = translator("en")("settings", "language.title");
-      assert(settingsEn.includes(languageTitleEn), `EN settings missing "${languageTitleEn}"`);
+      assert(includesText(settingsEn, languageTitleEn), `EN settings missing "${languageTitleEn}"`);
       assert(settingsEn !== settingsMs, "page text did not change after switching to EN");
       await page.reload({ waitUntil: "domcontentloaded" });
       await page.waitForSelector('[data-testid="page-tetapan"]', { visible: true, timeout: 25_000 });
@@ -950,8 +966,8 @@ async function main() {
       await page.waitForSelector('[data-testid="system-delete-confirm"]', { visible: true, timeout: 15_000 });
       const confirmText = await bodyText(page);
       assert(
-        confirmText.includes(t("systems", "detail.delete.confirmTitle").split("{{")[0].trim().slice(0, 20)) ||
-          confirmText.includes(t("systems", "detail.delete.cancel")),
+        includesText(confirmText, t("systems", "detail.delete.confirmTitle").split("{{")[0].trim().slice(0, 20)) ||
+          includesText(confirmText, t("systems", "detail.delete.cancel")),
         "delete confirmation copy not shown",
       );
       await clickByText(page, [t("systems", "detail.delete.cancel")], {
@@ -1001,7 +1017,11 @@ async function main() {
         const file = path.join(SCREENSHOTS_DIR, item.name);
         assert(fs.existsSync(file), `published screenshot ${item.name} missing`);
         const size = readPngSize(fs.readFileSync(file));
-        assert(size?.width === entry.sizes.split("x")[0] && size?.height === entry.sizes.split("x")[1], `${item.name} PNG is ${size?.width}×${size?.height}, manifest says ${entry.sizes}`);
+        const [declaredWidth, declaredHeight] = entry.sizes.split("x").map(Number);
+        assert(
+          size?.width === declaredWidth && size?.height === declaredHeight,
+          `${item.name} PNG is ${size?.width}×${size?.height}, manifest says ${entry.sizes}`,
+        );
         verified.push({ file: relFromRepo(file), sizes: entry.sizes, form_factor: entry.form_factor, label: entry.label });
       }
       screenshots.verified = verified
@@ -1100,10 +1120,12 @@ async function main() {
 
 main().then(
   () => {
-    /* exitCode set inside main */
+    // Chrome/child-process pipes can keep the event loop alive after a successful run;
+    // exit explicitly once all artifacts and the report are written.
+    process.exit(process.exitCode ?? 0);
   },
   (error) => {
     console.error(`[e2e] fatal: ${error.stack || error.message}`);
-    process.exitCode = 1;
+    process.exit(1);
   },
 );

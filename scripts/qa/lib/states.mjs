@@ -6,6 +6,8 @@
  * never by mutating internal state.
  */
 
+import { settlePage } from "./page-audit.mjs";
+
 const addBatchPath = "/tanam/baharu";
 
 async function clickByText(page, patterns, { selectors = "button, [role=button], a, .chip, .segment, .row, label", timeoutMs = 4_000 } = {}) {
@@ -43,7 +45,7 @@ async function clickByText(page, patterns, { selectors = "button, [role=button],
     const error = await page.evaluate(() => document.body?.innerText?.replace(/\s+/g, " ").slice(0, 400) || "");
     throw new Error(`Could not find clickable element matching ${patterns.map(String).join(" | ")} (page text: ${error})`);
   }
-  await page.waitForNetworkIdle({ idleTime: 200, timeout: Math.min(timeoutMs, 1_500) }).catch(() => {});
+  await settlePage(page, { timeoutMs: 1_500 });
   return result;
 }
 

@@ -65,6 +65,27 @@ export async function installCapture(page) {
   };
 }
 
+/**
+ * Wait until the app has stopped showing its loading skeletons. Much faster and more
+ * meaningful than `waitForNetworkIdle` (the service worker and background queries keep
+ * the network "busy", which cost ~8 s per state before this).
+ */
+export async function settlePage(page, { timeoutMs = 2_500 } = {}) {
+  await Promise.race([
+    page.evaluate(async () => {
+      if (document.fonts?.ready) await document.fonts.ready;
+      return true;
+    }).catch(() => null),
+    new Promise((resolve) => setTimeout(resolve, timeoutMs)),
+  ]);
+  await page
+    .waitForFunction(() => document.querySelectorAll(".skeleton, .skeleton-line").length === 0, {
+      timeout: Math.min(timeoutMs, 2_000),
+    })
+    .catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 80));
+}
+
 /** Navigate and wait for the page-specific marker; never throws — returns a status. */
 export async function gotoAndSettle(page, url, { waitFor = null, timeoutMs = 20_000 } = {}) {
   const started = Date.now();
@@ -76,11 +97,6 @@ export async function gotoAndSettle(page, url, { waitFor = null, timeoutMs = 20_
   }
   let readyError = null;
   if (!navigationError) {
-    try {
-      await page.waitForNetworkIdle({ idleTime: 250, timeout: 2_500 });
-    } catch {
-      /* busy pages keep polling; marker wait below is authoritative */
-    }
     if (waitFor) {
       const selector = Array.isArray(waitFor) ? waitFor.join(",") : waitFor;
       try {
@@ -89,6 +105,7 @@ export async function gotoAndSettle(page, url, { waitFor = null, timeoutMs = 20_
         readyError = error.message;
       }
     }
+    if (!readyError) await settlePage(page);
   }
   return {
     ok: !navigationError && !readyError,
@@ -470,6 +487,9 @@ export async function collectPageAudit(page, { viewport, theme }) {
 /** Turn the raw snapshot into contract checks. */
 export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, context = "main" }) {
   const checks = [];
+  // Shell layout breakpoint is 56rem (896px), not the touch-emulation breakpoint:
+  // 768px is a touch-less tablet but still uses the mobile top-bar + tab-bar shell.
+  const shellMobile = (viewport.shell || (viewport.width < 896 ? "mobile" : "desktop")) === "mobile";
   const scope = { state: stateId, viewport: viewport.id, theme };
   const add = (name, status, detail, evidence = null) =>
     checks.push({ section: "runtime", name, status, detail, evidence, ...scope });
@@ -577,33 +597,38 @@ export function pageAuditChecks(raw, { stateId, stateName, viewport, theme, cont
     raw.landmarks,
   );
 
-  if (viewport.mobile) {
-    // 10. 16px text fields on touch.
+  // Tap highlight + overscroll are global base styles, checked at every width.
+  add(
+    "Tap highlight transparent",
+    /rgba\(0, 0, 0, 0\)|transparent/i.test(raw.mobileNative.tapHighlightColor || "") ? "PASS" : "FAIL",
+    `html -webkit-tap-highlight-color=${raw.mobileNative.tapHighlightColor}`,
+    { tapHighlightColor: raw.mobileNative.tapHighlightColor, body: raw.mobileNative.tapHighlightColorBody },
+  );
+  add(
+    "overscroll-behavior: none (html+body)",
+    (raw.mobileNative.overscrollBehaviorHtml || "").includes("none") &&
+      (raw.mobileNative.overscrollBehaviorBody || "").includes("none")
+      ? "PASS"
+      : "FAIL",
+    `html=${raw.mobileNative.overscrollBehaviorHtml} body=${raw.mobileNative.overscrollBehaviorBody}`,
+    { html: raw.mobileNative.overscrollBehaviorHtml, body: raw.mobileNative.overscrollBehaviorBody },
+  );
+
+  if (shellMobile) {
+    // 10. 16px text fields on touch. Only required when the pointer is actually coarse
+    // (or the browser is touch-emulated): a fine-pointer tablet at 768px legitimately
+    // keeps the desktop 15px --text-field size from tokens.css.
     const smallFields = raw.mobileNative.textFields.filter((field) => field.fontSize < 16 - 0.01);
+    const touchFieldApplies = raw.mobileNative.pointerCoarse || Boolean(viewport.mobile);
+    const touchFieldStatus =
+      raw.mobileNative.textFields.length === 0 || !touchFieldApplies || smallFields.length === 0
+        ? "PASS"
+        : "FAIL";
     add(
       "Touch text fields ≥16px",
-      smallFields.length === 0 ? "PASS" : "FAIL",
-      `pointer: coarse=${raw.mobileNative.pointerCoarse}; ${raw.mobileNative.textFields.length} field(s) sampled; ${smallFields.length} under 16px${smallFields.length ? ` — ${smallFields.slice(0, 6).map((f) => `${f.selector}=${f.fontSizeRaw}`).join("; ")}` : ""}`,
+      touchFieldStatus,
+      `pointer: coarse=${raw.mobileNative.pointerCoarse}; ${raw.mobileNative.textFields.length} field(s) sampled; ${smallFields.length} under 16px${smallFields.length ? ` — ${smallFields.slice(0, 6).map((field) => `${field.selector}=${field.fontSizeRaw}`).join("; ")}` : ""}${!touchFieldApplies && smallFields.length ? " (fine pointer: 15px is the sanctioned desktop field size)" : ""}`,
       { fields: raw.mobileNative.textFields, pointerCoarse: raw.mobileNative.pointerCoarse },
-    );
-
-    // 11. Tap highlight transparent.
-    add(
-      "Tap highlight transparent",
-      /rgba\(0, 0, 0, 0\)|transparent/i.test(raw.mobileNative.tapHighlightColor || "") ? "PASS" : "FAIL",
-      `html -webkit-tap-highlight-color=${raw.mobileNative.tapHighlightColor}`,
-      { tapHighlightColor: raw.mobileNative.tapHighlightColor, body: raw.mobileNative.tapHighlightColorBody },
-    );
-
-    // 12. Overscroll behaviour none on html and body.
-    const overscrollOk =
-      (raw.mobileNative.overscrollBehaviorHtml || "").includes("none") &&
-      (raw.mobileNative.overscrollBehaviorBody || "").includes("none");
-    add(
-      "overscroll-behavior: none (html+body)",
-      overscrollOk ? "PASS" : "FAIL",
-      `html=${raw.mobileNative.overscrollBehaviorHtml} body=${raw.mobileNative.overscrollBehaviorBody}`,
-      { html: raw.mobileNative.overscrollBehaviorHtml, body: raw.mobileNative.overscrollBehaviorBody },
     );
 
     // 13. App shell height = dvh (no 100vh bug). The auth layout (LoginShell) is

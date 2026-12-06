@@ -12,7 +12,7 @@ export default defineConfig({
       filename: "sw.ts",
       registerType: "prompt",
       injectRegister: false,
-      includeAssets: ["icons/*", "screenshots/*"],
+      includeAssets: ["icons/*"],
       manifest: {
         name: "Ponica — Jurnal Hidroponik",
         short_name: "Ponica",
@@ -52,6 +52,8 @@ export default defineConfig({
       },
       injectManifest: {
         globPatterns: ["**/*.{js,css,html,svg,png,webp,woff2,ico,webmanifest}"],
+        // Install screenshots are manifest-only assets; keep them out of the offline precache.
+        globIgnores: ["screenshots/**"],
         maximumFileSizeToCacheInBytes: 1_500_000,
       },
       devOptions: { enabled: false },
