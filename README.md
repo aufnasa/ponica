@@ -150,29 +150,68 @@ the member (valid 7 days; remove and re-add a member to renew it).
 
 ### Continuous deployment with Cloudflare Workers Builds (recommended)
 
-In **Workers & Pages → ponica → Settings → Build**:
+Connect the repo once in **Workers & Pages → ponica → Settings → Build → Connect**, then set exactly
+these values (they match the screens in the Cloudflare dashboard):
 
-- **Build command:** `pnpm build`
-- **Deploy command:** `pnpm run deploy:ci`
-- **Root directory:** repository root (not `apps/worker`)
+| Setting | Value |
+|---|---|
+| Production branch | `main` |
+| Disable builds | off |
+| **Build command** | `pnpm build` |
+| **Deploy command** | `pnpm run deploy:ci` |
+| **Root directory** | `/` (repository root, **not** `apps/worker`) |
+| Build watch paths | include `*`; exclude `node_modules/**,.git/` |
 
 Workers Builds installs dependencies itself (`pnpm install --frozen-lockfile`), so the build command
-only needs to build. `pnpm run deploy:ci` runs the remote D1 migrations first, then
-`wrangler deploy` inside `apps/worker`.
+only needs to build the PWA. `pnpm run deploy:ci` applies the remote D1 migrations first, then runs
+`wrangler deploy` inside `apps/worker` — the same sequence as the GitHub Actions workflow.
 
-> **Why not `npx wrangler deploy`?** This is a pnpm monorepo: `wrangler` is a devDependency of
-> `apps/worker`, not the repo root, and there is no `wrangler.jsonc` at the root. The Cloudflare
-> default deploy command therefore fails with `wrangler: not found` (the build can still succeed).
-> Use `pnpm run deploy:ci`, or the explicit
-> `pnpm --filter @ponica/worker exec wrangler deploy`. Also make sure the D1/KV ids in
-> `apps/worker/wrangler.jsonc` are no longer the `00000000…` placeholders before the first deploy —
-> create the resources first (the optional button below does that automatically).
+#### Preset the settings (optional, from your terminal)
 
-Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. Alternatively use
-the included `.github/workflows/deploy.yml` with `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`
-repository secrets; that workflow runs `pnpm typecheck` and `pnpm test` before it touches D1 or the
-Worker, keeps those two Cloudflare secrets out of the install/build steps, and pins every action to a
-commit SHA.
+Cloudflare stores Workers Builds CI settings in Cloudflare itself — **not** in `wrangler.jsonc` or
+`package.json` — so a repository alone cannot preset them. You can set them through the Builds API
+instead of typing them in the dashboard:
+
+```bash
+# user-owned API token: Account → Workers Builds Configuration (Edit)
+#                        Account → Workers Scripts (Read)
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... pnpm setup:builds
+```
+
+This looks up the Worker tag and PATCHes `build_command`, `deploy_command` and `root_directory` to the
+values above; then check **Settings → Build** and select **Retry deployment**. Only the production
+branch is touched — Preview builds keep their own Preview command if you enable Previews. Under the
+hood it is the documented Builds API `PATCH /accounts/{account_id}/builds/workers/{worker_tag}`
+([Cloudflare docs](https://developers.cloudflare.com/workers/ci-cd/builds/api-reference/)).
+
+#### Why the default deploy command fails
+
+This is a pnpm monorepo: `wrangler` is a devDependency of `apps/worker`, not the repo root, and there
+is no `wrangler.jsonc` at the root. The Workers Builds default `npx wrangler deploy` therefore fails
+with **`wrangler: not found`** — even though the build step succeeds. Use `pnpm run deploy:ci` (or the
+explicit `pnpm --filter @ponica/worker exec wrangler deploy`).
+
+#### Before the first successful deploy
+
+`apps/worker/wrangler.jsonc` ships with placeholder D1/KV ids (`00000000…`). Create the resources and
+replace them before the first deploy (the optional button above does this automatically):
+
+```bash
+pnpm --filter @ponica/worker exec wrangler login
+pnpm --filter @ponica/worker exec wrangler d1 create ponica-db
+pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
+pnpm --filter @ponica/worker exec wrangler kv namespace create KV
+```
+
+Then commit the updated `wrangler.jsonc`. If Workers Builds reports an authentication error, add
+`CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` under **Settings → Build → Build variables and
+secrets** (Workers Builds usually injects these automatically once the Worker is connected).
+
+Every push to `main` then rebuilds the PWA, applies new migrations and redeploys. If you would rather
+not configure Workers Builds at all, the included `.github/workflows/deploy.yml` is a fully
+repository-preset alternative: add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` as GitHub
+Actions secrets and it runs `pnpm typecheck` + `pnpm test`, applies migrations and deploys, keeping
+the Cloudflare credentials out of the install/build steps and pinning every action to a commit SHA.
 
 ### Configuration
 
