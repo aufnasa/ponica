@@ -20,6 +20,7 @@ import { batchRoutes } from "./routes/batches.js";
 import { cropRoutes } from "./routes/crops.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
 import { registerMiscRoutes } from "./routes/misc.js";
+import { userRoutes } from "./routes/users.js";
 import { photoRoutes } from "./routes/photos.js";
 import { pushRoutes } from "./routes/push.js";
 import { systemRoutes } from "./routes/systems.js";
@@ -39,6 +40,7 @@ app.route("/api/batches", batchRoutes);
 app.route("/api/batches", aiRoutes);
 app.route("/api/photos", photoRoutes);
 app.route("/api/push", pushRoutes);
+app.route("/api/users", userRoutes);
 registerMiscRoutes(app);
 
 // `/api/*` misses are JSON 404s; everything else is the SPA shell (assets not-found

@@ -40,7 +40,7 @@ import { batches, type CropRow, type HydroSystemRow } from "../db/schema.js";
 import { ensurePresetsSeeded } from "../db/seeding.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
-import { nowOf, parseInput, readBody, readJson, requireUser } from "../lib/http.js";
+import { nowOf, parseInput, readBody, readJson, requireDataUserId } from "../lib/http.js";
 import { optionalClientId } from "../lib/validation.js";
 
 type Db = ReturnType<typeof getDb>;
@@ -126,7 +126,7 @@ async function replayMutation(
 
 batchRoutes.get("/", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
   const raw = c.req.query("status") ?? "all";
   if (!(STATUS_FILTERS as readonly string[]).includes(raw)) {
@@ -135,18 +135,18 @@ batchRoutes.get("/", async (c) => {
   const filter = raw as StatusFilter;
   let views: BatchView[];
   if (filter === "active") {
-    views = await loadBatchViews(db, user.id, ["active"]);
+    views = await loadBatchViews(db, dataUserId, ["active"]);
   } else if (filter === "completed") {
-    views = await loadBatchViews(db, user.id, ["completed"]);
+    views = await loadBatchViews(db, dataUserId, ["completed"]);
   } else if (filter === "ready") {
-    const all = await loadBatchViews(db, user.id);
+    const all = await loadBatchViews(db, dataUserId);
     views = all.filter(
       (batch) =>
         batch.status === "active" &&
         (batch.stage === "ready_to_harvest" || taskStateFor(batch.expectedHarvestAt, now) !== "ok"),
     );
   } else {
-    views = await loadBatchViews(db, user.id);
+    views = await loadBatchViews(db, dataUserId);
   }
   const body: BatchesResponse = { batches: views };
   return c.json(body);
@@ -154,7 +154,7 @@ batchRoutes.get("/", async (c) => {
 
 batchRoutes.post("/", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
   await ensurePresetsSeeded(db, now);
   const rawBody = await readJson(c);
@@ -171,17 +171,17 @@ batchRoutes.post("/", async (c) => {
       .limit(1);
     const row = existing[0];
     if (row) {
-      if (row.userId !== user.id) {
+      if (row.userId !== dataUserId) {
         throw new ApiError("INVALID_INPUT", "This clientId is already in use.", 409);
       }
-      const body: BatchResponse = { batch: await viewOrThrow(db, user.id, replayId) };
+      const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, replayId) };
       return c.json(body);
     }
   }
 
-  const system = await systemFor(db, user.id, input.systemId);
-  const crop = await cropFor(db, user.id, input.cropId);
-  const nextCrop = input.nextCropId ? await cropFor(db, user.id, input.nextCropId) : null;
+  const system = await systemFor(db, dataUserId, input.systemId);
+  const crop = await cropFor(db, dataUserId, input.cropId);
+  const nextCrop = input.nextCropId ? await cropFor(db, dataUserId, input.nextCropId) : null;
   await ensureCapacity(db, system, input.slotsUsed);
   const startedAt = normaliseStartedAt(now, input.startedAt);
   const dates = computeBatchDates({
@@ -194,7 +194,7 @@ batchRoutes.post("/", async (c) => {
   const id = replayId ?? crypto.randomUUID();
   await db.insert(batches).values({
     id,
-    userId: user.id,
+    userId: dataUserId,
     systemId: system.id,
     cropId: crop.id,
     nextCropId: nextCrop?.id ?? null,
@@ -215,41 +215,41 @@ batchRoutes.post("/", async (c) => {
     await insertLogIfAbsent(db, {
       id: crypto.randomUUID(),
       batchId: id,
-      userId: user.id,
+      userId: dataUserId,
       logType: "note",
       note: input.note,
       createdAt: now,
     });
   }
-  const body: BatchResponse = { batch: await viewOrThrow(db, user.id, id) };
+  const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, id) };
   return c.json(body);
 });
 
 batchRoutes.get("/:id", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await loadBatchRow(db, user.id, c.req.param("id"));
+  const batch = await loadBatchRow(db, dataUserId, c.req.param("id"));
   if (!batch) throw new ApiError("NOT_FOUND", "Batch not found.", 404);
-  const body: BatchResponse = { batch: await viewOrThrow(db, user.id, batch.id) };
+  const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, batch.id) };
   return c.json(body);
 });
 
 batchRoutes.patch("/:id", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, updateBatchSchema);
 
   const updates: Partial<typeof batches.$inferInsert> = {};
   if (input.slotsUsed !== undefined) {
-    const system = await systemFor(db, user.id, batch.systemId);
+    const system = await systemFor(db, dataUserId, batch.systemId);
     await ensureCapacity(db, system, input.slotsUsed, batch.id);
     updates.slotsUsed = input.slotsUsed;
   }
   if (input.nextCropId !== undefined) {
-    const crop = await cropFor(db, user.id, batch.cropId);
-    const nextCrop = input.nextCropId ? await cropFor(db, user.id, input.nextCropId) : null;
+    const crop = await cropFor(db, dataUserId, batch.cropId);
+    const nextCrop = input.nextCropId ? await cropFor(db, dataUserId, input.nextCropId) : null;
     const dates = computeBatchDates({
       startedAt: batch.startedAt,
       crop,
@@ -263,15 +263,15 @@ batchRoutes.patch("/:id", async (c) => {
     updates.updatedAt = now;
     await db.update(batches).set(updates).where(eq(batches.id, batch.id));
   }
-  const body: BatchResponse = { batch: await viewOrThrow(db, user.id, batch.id) };
+  const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, batch.id) };
   return c.json(body);
 });
 
 batchRoutes.post("/:id/start-nursery", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const parent = await batchOrThrow(db, user.id, c.req.param("id"));
+  const parent = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, startNurserySchema);
 
   if (parent.status !== "active") {
@@ -286,8 +286,8 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
     throw new ApiError("INVALID_INPUT", "This batch already has a nursery batch.", 409);
   }
 
-  const system = await systemFor(db, user.id, parent.systemId);
-  const crop = await cropFor(db, user.id, input.cropId ?? parent.nextCropId ?? parent.cropId);
+  const system = await systemFor(db, dataUserId, parent.systemId);
+  const crop = await cropFor(db, dataUserId, input.cropId ?? parent.nextCropId ?? parent.cropId);
   const slotsUsed = input.slotsUsed ?? 1;
   await ensureCapacity(db, system, slotsUsed);
   const startedAt = normaliseStartedAt(now, input.startedAt);
@@ -301,7 +301,7 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
   const id = crypto.randomUUID();
   await db.insert(batches).values({
     id,
-    userId: user.id,
+    userId: dataUserId,
     systemId: system.id,
     cropId: crop.id,
     nextCropId: null,
@@ -322,7 +322,7 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
     await insertLogIfAbsent(db, {
       id: crypto.randomUUID(),
       batchId: id,
-      userId: user.id,
+      userId: dataUserId,
       logType: "note",
       note: input.note,
       createdAt: now,
@@ -331,17 +331,17 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
   // The parent's next_germinate_at is retained for the record; the task disappears because
   // `childBatchId` becomes non-null in the hydrated view.
   const body: StartNurseryResponse = {
-    batch: await viewOrThrow(db, user.id, id),
-    parent: await viewOrThrow(db, user.id, parent.id),
+    batch: await viewOrThrow(db, dataUserId, id),
+    parent: await viewOrThrow(db, dataUserId, parent.id),
   };
   return c.json(body);
 });
 
 batchRoutes.post("/:id/cancel", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, cancelBatchSchema);
   if (batch.status !== "active") {
     throw new ApiError("INVALID_INPUT", "Only active batches can be cancelled.", 409);
@@ -354,24 +354,24 @@ batchRoutes.post("/:id/cancel", async (c) => {
     await insertLogIfAbsent(db, {
       id: input.clientId ?? crypto.randomUUID(),
       batchId: batch.id,
-      userId: user.id,
+      userId: dataUserId,
       logType: "note",
       note: input.note,
       createdAt: now,
     });
   }
-  const body: BatchResponse = { batch: await viewOrThrow(db, user.id, batch.id) };
+  const body: BatchResponse = { batch: await viewOrThrow(db, dataUserId, batch.id) };
   return c.json(body);
 });
 
 batchRoutes.patch("/:id/stage", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, advanceStageSchema);
 
-  const replayed = await replayMutation(db, user.id, batch.id, input.clientId);
+  const replayed = await replayMutation(db, dataUserId, batch.id, input.clientId);
   if (replayed) return c.json(replayed);
 
   if (batch.status !== "active") {
@@ -405,12 +405,12 @@ batchRoutes.patch("/:id/stage", async (c) => {
   const { row } = await insertLogIfAbsent(db, {
     id: input.clientId ?? crypto.randomUUID(),
     batchId: batch.id,
-    userId: user.id,
+    userId: dataUserId,
     logType: isHarvest ? "harvest" : "stage_change",
     createdAt: now,
   });
   const body: BatchMutationResponse = {
-    batch: await viewOrThrow(db, user.id, batch.id),
+    batch: await viewOrThrow(db, dataUserId, batch.id),
     log: toLogView(row),
   };
   return c.json(body);
@@ -418,22 +418,22 @@ batchRoutes.patch("/:id/stage", async (c) => {
 
 batchRoutes.post("/:id/ab-topup", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, abTopUpSchema);
 
-  const replayed = await replayMutation(db, user.id, batch.id, input.clientId);
+  const replayed = await replayMutation(db, dataUserId, batch.id, input.clientId);
   if (replayed) return c.json(replayed);
 
   if (batch.status !== "active") {
     throw new ApiError("INVALID_INPUT", "Only active batches can be topped up.", 409);
   }
-  const crop = await cropFor(db, user.id, batch.cropId);
+  const crop = await cropFor(db, dataUserId, batch.cropId);
   const { row } = await insertLogIfAbsent(db, {
     id: input.clientId ?? crypto.randomUUID(),
     batchId: batch.id,
-    userId: user.id,
+    userId: dataUserId,
     logType: "ab_topup",
     note: input.note ?? null,
     amountMl: input.amountMl ?? null,
@@ -445,7 +445,7 @@ batchRoutes.post("/:id/ab-topup", async (c) => {
     .set({ nextAbDueAt: nextAbDueAfterTopUp(now, crop.abIntervalDays), updatedAt: now })
     .where(eq(batches.id, batch.id));
   const body: BatchMutationResponse = {
-    batch: await viewOrThrow(db, user.id, batch.id),
+    batch: await viewOrThrow(db, dataUserId, batch.id),
     log: toLogView(row),
   };
   return c.json(body);
@@ -453,18 +453,18 @@ batchRoutes.post("/:id/ab-topup", async (c) => {
 
 batchRoutes.post("/:id/notes", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const input = await readBody(c, noteSchema);
 
-  const replayed = await replayMutation(db, user.id, batch.id, input.clientId);
+  const replayed = await replayMutation(db, dataUserId, batch.id, input.clientId);
   if (replayed) return c.json({ log: replayed.log } satisfies LogResponse);
 
   const { row } = await insertLogIfAbsent(db, {
     id: input.clientId ?? crypto.randomUUID(),
     batchId: batch.id,
-    userId: user.id,
+    userId: dataUserId,
     logType: "note",
     note: input.note,
     createdAt: now,
@@ -474,9 +474,9 @@ batchRoutes.post("/:id/notes", async (c) => {
 });
 
 batchRoutes.get("/:id/logs", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await batchOrThrow(db, user.id, c.req.param("id"));
-  const body: LogsResponse = { logs: await loadLogViews(db, user.id, batch.id) };
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
+  const body: LogsResponse = { logs: await loadLogViews(db, dataUserId, batch.id) };
   return c.json(body);
 });

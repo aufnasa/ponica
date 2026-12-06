@@ -17,10 +17,13 @@ import type {
   CreateBatchInput,
   CreateCropInput,
   CreateSystemInput,
+  CreateUserInput,
   Crop,
   CropResponse,
   CropsResponse,
   DashboardResponse,
+  IdentifyInput,
+  IdentifyResponse,
   Locale,
   LogResponse,
   LogsResponse,
@@ -29,6 +32,7 @@ import type {
   NoteInput,
   ScanResponse,
   SessionResponse,
+  SetPasswordInput,
   SettingsResponse,
   SignInInput,
   SignUpInput,
@@ -42,6 +46,8 @@ import type {
   UpdateCropInput,
   UpdateSettingsInput,
   UpdateSystemInput,
+  UserResponse,
+  UsersResponse,
   VersionResponse,
 } from "@ponica/shared";
 import { api, ApiError, isNetworkError } from "./api";
@@ -68,6 +74,7 @@ export const queryKeys = {
   logs: (id: string) => ["logs", id] as const,
   version: ["version"] as const,
   settings: ["settings"] as const,
+  users: ["users"] as const,
 };
 
 export const queryClient = new QueryClient({
@@ -91,6 +98,11 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// TEMP DEBUG (removed after sign-out 401 investigation)
+if (typeof window !== "undefined") {
+  (window as unknown as { __PONICA_QC?: QueryClient }).__PONICA_QC = queryClient;
+}
 
 export function sessionQueryOptions() {
   return {
@@ -162,6 +174,10 @@ function invalidateCrops(): void {
 
 function invalidateBatches(): void {
   void queryClient.invalidateQueries({ queryKey: ["batches"] });
+}
+
+function invalidateUsers(): void {
+  void queryClient.invalidateQueries({ queryKey: queryKeys.users });
 }
 
 function invalidateBatch(batchId: string): void {
@@ -403,6 +419,16 @@ export function useVersion(): UseQueryResult<VersionResponse, ApiError> {
   });
 }
 
+/** Owner-only household member list. */
+export function useUsers(enabled = true): UseQueryResult<UsersResponse, ApiError> {
+  return useQuery({
+    queryKey: queryKeys.users,
+    queryFn: () => api.users(),
+    enabled,
+    staleTime: 15_000,
+  });
+}
+
 /* ------------------------------------------------------------------ */
 /* Auth                                                                */
 /* ------------------------------------------------------------------ */
@@ -443,13 +469,65 @@ export function useSignUp(): UseMutationResult<AuthResponse, ApiError, SignUpInp
   });
 }
 
+/** Login step 1 — identify a provisioned account. Errors are handled inline by the screen. */
+export function useIdentify(): UseMutationResult<IdentifyResponse, ApiError, IdentifyInput> {
+  return useMutation({
+    mutationFn: (input: IdentifyInput) => api.identify(input),
+  });
+}
+
+/** First login — set the password on an owner-provisioned account, then sign in. */
+export function useSetPassword(): UseMutationResult<AuthResponse, ApiError, SetPasswordInput> {
+  return useMutation({
+    mutationFn: (input: SetPasswordInput) => api.setPassword(input),
+    onSuccess: (data) => {
+      applySession({
+        authenticated: true,
+        user: data.user,
+        settings: data.settings,
+        hasUsers: true,
+      });
+      invalidateDashboard();
+      invalidateSystems();
+      invalidateCrops();
+      invalidateBatches();
+      invalidateUsers();
+    },
+  });
+}
+
+/** Owner-only: provision a household member (they choose their password on first login). */
+export function useAddUser(
+  options?: HookOptions,
+): UseMutationResult<UserResponse, ApiError, CreateUserInput> {
+  const resolved = resolveOptions(options);
+  return useMutation({
+    mutationFn: (input: CreateUserInput) => api.addUser(input),
+    onSuccess: () => invalidateUsers(),
+    onError: (error) => notifyError(error, resolved.suppressErrorToast),
+  });
+}
+
+/** Owner-only: remove a household member account. */
+export function useRemoveUser(
+  options?: HookOptions,
+): UseMutationResult<void, ApiError, string> {
+  const resolved = resolveOptions(options);
+  return useMutation({
+    mutationFn: (id: string) => api.removeUser(id),
+    onSuccess: () => invalidateUsers(),
+    onError: (error) => notifyError(error, resolved.suppressErrorToast),
+  });
+}
+
 export function useSignOut(): UseMutationResult<void, ApiError, void> {
   return useMutation({
     mutationFn: () => api.signOut(),
     onSuccess: () => {
+      // Leave immediately with a full navigation: no still-mounted query can refetch with
+      // the dead session (which would log a console 401), and in-memory data is dropped.
       cacheSession(null);
-      queryClient.clear();
-      applySession({ authenticated: false, user: null, settings: null, hasUsers: true });
+      window.location.replace("/masuk");
     },
     onError: (error) => notifyError(error, false),
   });
@@ -458,9 +536,17 @@ export function useSignOut(): UseMutationResult<void, ApiError, void> {
 export function useDeleteAccount(): UseMutationResult<void, ApiError, void> {
   return useMutation({
     mutationFn: () => api.deleteAccount("DELETE"),
-    onSuccess: () => {
+    onSuccess: async () => {
       cacheSession(null);
-      queryClient.clear();
+      // The account row is gone, so the session query must flip to the accurate anonymous
+      // state BEFORE the route guard runs; otherwise /masuk sees a stale authenticated
+      // session and bounces the user back into a cookie-less shell. `api.session()` is
+      // public, so this never 401s.
+      try {
+        applySession(await api.session());
+      } catch {
+        applySession({ authenticated: false, user: null, settings: null, hasUsers: true });
+      }
     },
     onError: (error) => notifyError(error, false),
   });

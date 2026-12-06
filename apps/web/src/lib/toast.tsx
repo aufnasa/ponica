@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
 import { hapticError, hapticSuccess } from "./haptics";
+import { IconAlertCircle, IconCheckCircle, IconInfo } from "@/components/ui/icons";
 
 /**
  * Minimal toast store. `toast.success/error/info` works from anywhere (including
@@ -103,27 +104,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 }
 
 function ToastIcon({ tone }: { tone: ToastTone }) {
-  if (tone === "success") {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <path d="m5 12.5 4.5 4.5L19 7.5" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    );
-  }
-  if (tone === "error") {
-    return (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-        <circle cx="12" cy="12" r="9" />
-        <path d="M12 7.5v5.5" strokeLinecap="round" />
-        <circle cx="12" cy="16.5" r="1" fill="currentColor" stroke="none" />
-      </svg>
-    );
-  }
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 10.5V17" strokeLinecap="round" />
-      <circle cx="12" cy="7.5" r="1" fill="currentColor" stroke="none" />
-    </svg>
-  );
+  if (tone === "success") return <IconCheckCircle />;
+  if (tone === "error") return <IconAlertCircle />;
+  return <IconInfo />;
 }

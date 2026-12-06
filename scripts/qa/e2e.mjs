@@ -373,6 +373,38 @@ async function countTestId(page, testid) {
   return page.evaluate((id) => document.querySelectorAll(`[data-testid="${id}"]`).length, testid);
 }
 
+/** Type into an auth field (focus + real key events so React state updates). */
+async function fillAuthField(page, testid, value) {
+  const selector = `[data-testid="${testid}"]`;
+  await page.waitForSelector(selector, { visible: true, timeout: 20_000 });
+  await page.click(selector);
+  await page.keyboard.down("Control");
+  await page.keyboard.press("KeyA");
+  await page.keyboard.up("Control");
+  await page.type(selector, value, { delay: 5 });
+}
+
+/** Invite-only login step 1 → step 2: email → identify → password → sign in. */
+async function signInWithPassword(page, email, password) {
+  await goto(page, "/masuk", "page-masuk");
+  await fillAuthField(page, "auth-email", email);
+  await clickTestId(page, "auth-submit");
+  await page.waitForSelector('[data-testid="auth-password"]', { visible: true, timeout: 20_000 });
+  await fillAuthField(page, "auth-password", password);
+  await clickTestId(page, "auth-submit");
+  await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
+  await settlePage(page);
+}
+
+/** Settings → Log keluar (confirm) → /masuk. */
+async function signOut(page) {
+  await goto(page, "/tetapan", "page-tetapan");
+  await clickByText(page, [t("settings", "signOut.label")], { selectors: "button" });
+  await clickByText(page, [t("settings", "signOut.confirm")], { selectors: "button" });
+  await page.waitForSelector('[data-testid="page-masuk"]', { visible: true, timeout: 25_000 });
+  await settlePage(page);
+}
+
 /* ------------------------------- main flow ------------------------------- */
 
 async function main() {
@@ -470,32 +502,31 @@ async function main() {
       "First-run: create owner account through the UI",
       async () => {
         await goto(page, "/masuk", "page-masuk");
-        const firstRunCopy = t("auth", "firstRun.title");
         const signUpTitle = t("auth", "signUp.title");
-        // First run (no users) must land in sign-up mode; the mode toggle exists either way.
-        const mode = await waitFor(
-          async () => {
-            const text = await bodyText(page);
-            if (text.includes(signUpTitle)) return "signup";
-            if (text.includes(firstRunCopy) && (await hasTestId(page, "auth-mode-toggle"))) return "signup-hint";
-            return null;
-          },
-          { label: "sign-up mode on first run", timeoutMs: 15_000 },
-        );
+        // Invite-only model: first run (0 users) renders the owner-registration card with a
+        // confirm-password field and three setup steps; there is no mode toggle.
+        await page.waitForSelector('[data-testid="auth-confirm-password"]', { visible: true, timeout: 25_000 });
+        assert(!(await hasTestId(page, "auth-mode-toggle")), "legacy auth-mode-toggle is still rendered");
+        const registerText = await bodyText(page);
+        assert(includesText(registerText, signUpTitle), `first-run owner registration title "${signUpTitle}" missing`);
+        const stepCount = await page.$$eval(".auth-steps li", (items) => items.length).catch(() => 0);
+        assert(stepCount === 3, `first-run setup should show 3 steps, got ${stepCount}`);
         const email = `qa-e2e-${Date.now()}@ponica.test`;
         const password = "PonicaE2ePass123!";
         fixture.account = { email, password };
-        await page.type('[data-testid="auth-email"]', email, { delay: 8 });
-        await page.type('[data-testid="auth-password"]', password, { delay: 8 });
+        await fillAuthField(page, "auth-email", email);
+        await fillAuthField(page, "auth-password", password);
+        await fillAuthField(page, "auth-confirm-password", password);
         await clickTestId(page, "auth-submit");
         await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
         const session = await getApi(page, "/api/auth/session");
         assert(session.authenticated === true, "session is not authenticated after first-run sign-up");
         assert(session.user?.isOwner === true, "first registered account is not flagged owner");
+        assert(session.user?.status === "active", `owner status=${session.user?.status}, expected active`);
         assert(session.hasUsers === true, "hasUsers should be true after the first account exists");
         return {
-          detail: `signed up as ${email} (owner=true, mode detected: ${mode}); session persisted in the browser`,
-          evidence: { mode, user: session.user, settings: session.settings },
+          detail: `registered owner ${email} via the first-run card (email+password+confirm, 3 setup steps, no mode toggle); owner=true status=active; session persisted`,
+          evidence: { user: session.user, settings: session.settings, stepCount },
         };
       },
       { critical: true },
@@ -1316,6 +1347,138 @@ async function main() {
     });
 
     /* ------------------------- 15. console-clean + screenshots + manifest ------------------------- */
+    /* ---------------- 12b. invite-only household auth (task-12) ---------------- */
+    await step("Household auth: owner invites member → member creates password → shared data → member sign-in → owner removes member", async () => {
+      const memberEmail = `qa-member-${Date.now()}@ponica.test`;
+      const memberName = "QA Household Member";
+      const memberPassword = "PonicaMemberPass123!";
+      fixture.member = { email: memberEmail, name: memberName };
+
+      // Snapshot the owner's household data for the shared-data assertion.
+      const ownerDashboard = await getApi(page, "/api/dashboard");
+      const ownerSystems = await getApi(page, "/api/systems");
+      const ownerBatches = await getApi(page, "/api/batches?status=all");
+      const ownerSystemNames = (ownerSystems.systems || []).map((system) => system.name).sort();
+      const ownerBatchIds = (ownerBatches.batches || []).map((batch) => batch.id).sort();
+
+      /* 1. Owner provisions the member in Tetapan → Akaun. */
+      await goto(page, "/tetapan", "page-tetapan");
+      assert(await hasTestId(page, "settings-users"), "owner Tetapan has no settings-users card");
+      assert(!(await hasTestId(page, "settings-signups")), "legacy settings-signups toggle is still rendered");
+      const rowsBefore = await countTestId(page, "settings-user-row");
+      assert(rowsBefore === 1, `fresh household should list only the owner, got ${rowsBefore} row(s)`);
+      await clickTestId(page, "settings-add-user");
+      await page.waitForSelector('[data-testid="settings-add-user-email"]', { visible: true, timeout: 15_000 });
+      await fillAuthField(page, "settings-add-user-email", memberEmail);
+      await fillAuthField(page, "settings-add-user-name", memberName);
+      await clickTestId(page, "settings-add-user-submit");
+      await waitFor(
+        async () => ((await countTestId(page, "settings-user-row")) >= 2 ? true : null),
+        { label: "member row after add", timeoutMs: 20_000 },
+      );
+      const afterAddText = await bodyText(page);
+      assert(includesText(afterAddText, memberEmail), "new member email not shown in the users list");
+      assert(
+        includesText(afterAddText, t("settings", "account.users.statusInvited")),
+        `new member is not labelled "${t("settings", "account.users.statusInvited")}"`,
+      );
+      const usersAfterAdd = await getApi(page, "/api/users");
+      const invitedMember = (usersAfterAdd.users || []).find((user) => user.email === memberEmail);
+      assert(invitedMember, "GET /api/users does not include the provisioned member");
+      assert(invitedMember.isOwner === false, "provisioned member is flagged owner");
+      assert(invitedMember.status === "invited", `provisioned member status=${invitedMember.status}, expected invited`);
+      assert((usersAfterAdd.users || []).length === 2, `GET /api/users length=${usersAfterAdd.users?.length}, expected 2`);
+
+      /* 2. Sign out: login must be email-only and never offer registration. */
+      await signOut(page);
+      assert(!(await hasTestId(page, "auth-mode-toggle")), "registration mode toggle shown when users exist");
+      const loginText = await bodyText(page);
+      assert(!includesText(loginText, t("auth", "signUp.title")), `registration copy "${t("auth", "signUp.title")}" shown when users exist`);
+      assert(await hasTestId(page, "auth-email"), "login email step missing");
+      assert(!(await hasTestId(page, "auth-password")), "password field rendered before identify");
+      assert(!(await hasTestId(page, "auth-confirm-password")), "create-password field rendered before identify");
+
+      /* 3. Member identifies → create-password step → claims account → shared household. */
+      await fillAuthField(page, "auth-email", memberEmail);
+      await clickTestId(page, "auth-submit");
+      await page.waitForSelector('[data-testid="auth-confirm-password"]', { visible: true, timeout: 20_000 });
+      const setupText = await bodyText(page);
+      assert(
+        includesText(setupText, t("auth", "setup.title")),
+        `invited member did not land on the create-password step ("${t("auth", "setup.title")}")`,
+      );
+      assert(await hasTestId(page, "auth-identity"), "identity row missing on the create-password step");
+      const identityText = await page.$eval('[data-testid="auth-identity"]', (element) => element.innerText);
+      assert(includesText(identityText, memberEmail), `identity row does not show ${memberEmail}`);
+      await fillAuthField(page, "auth-password", memberPassword);
+      await fillAuthField(page, "auth-confirm-password", memberPassword);
+      await clickTestId(page, "auth-submit");
+      await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
+      await settlePage(page);
+      const memberSession = await getApi(page, "/api/auth/session");
+      assert(memberSession.authenticated === true, "member session not authenticated after setting password");
+      assert(memberSession.user?.email === memberEmail, `member session email=${memberSession.user?.email}`);
+      assert(memberSession.user?.isOwner === false, "member session is flagged owner");
+      assert(memberSession.user?.status === "active", `member status=${memberSession.user?.status}, expected active`);
+      const memberDashboard = await getApi(page, "/api/dashboard");
+      const memberSystems = await getApi(page, "/api/systems");
+      const memberBatches = await getApi(page, "/api/batches?status=all");
+      const memberSystemNames = (memberSystems.systems || []).map((system) => system.name).sort();
+      const memberBatchIds = (memberBatches.batches || []).map((batch) => batch.id).sort();
+      assert(memberDashboard.systemCount === ownerDashboard.systemCount, `member sees ${memberDashboard.systemCount} systems, owner sees ${ownerDashboard.systemCount}`);
+      assert(JSON.stringify(memberSystemNames) === JSON.stringify(ownerSystemNames), `member systems ${JSON.stringify(memberSystemNames)} ≠ owner systems ${JSON.stringify(ownerSystemNames)}`);
+      assert(JSON.stringify(memberBatchIds) === JSON.stringify(ownerBatchIds), "member does not see the same batch ids as the owner (household scoping broken)");
+      const memberHomeText = await bodyText(page);
+      assert(includesText(memberHomeText, systemName), "member Hari Ini does not show the shared household system");
+
+      /* 4. Member signs out and back in with the chosen password; member Tetapan hides user management. */
+      await signOut(page);
+      await signInWithPassword(page, memberEmail, memberPassword);
+      const secondSession = await getApi(page, "/api/auth/session");
+      assert(secondSession.user?.email === memberEmail && secondSession.user?.isOwner === false, "member password sign-in failed");
+      await goto(page, "/tetapan", "page-tetapan");
+      const memberSettingsText = await bodyText(page);
+      assert(includesText(memberSettingsText, t("settings", "account.title")), `member Tetapan missing "${t("settings", "account.title")}"`);
+      assert(!(await hasTestId(page, "settings-users")), "member Tetapan rendered the owner-only users list");
+      assert(!(await hasTestId(page, "settings-add-user")), "member Tetapan rendered the owner-only add-user control");
+
+      /* 5. Owner signs back in, removes the member, member disappears everywhere. */
+      await signOut(page);
+      await signInWithPassword(page, fixture.account.email, fixture.account.password);
+      await goto(page, "/tetapan", "page-tetapan");
+      await waitFor(
+        async () => ((await countTestId(page, "settings-user-row")) === 2 ? true : null),
+        { label: "owner + member rows before removal", timeoutMs: 15_000 },
+      );
+      await clickTestId(page, "settings-remove-user");
+      await page.waitForSelector(".tetapan-user__confirm", { visible: true, timeout: 15_000 });
+      await clickByText(page, [t("settings", "account.users.remove")], {
+        root: ".tetapan-user__confirm",
+        selectors: "button",
+      });
+      await waitFor(
+        async () => ((await countTestId(page, "settings-user-row")) <= 1 ? true : null),
+        { label: "member removed from the users list", timeoutMs: 20_000 },
+      );
+      const usersAfterRemove = await getApi(page, "/api/users");
+      assert((usersAfterRemove.users || []).length === 1, `GET /api/users length=${usersAfterRemove.users?.length} after removal, expected 1`);
+      assert(usersAfterRemove.users[0]?.isOwner === true, "remaining user is not the owner");
+      const afterRemoveText = await bodyText(page);
+      assert(!includesText(afterRemoveText, memberEmail), "removed member email still rendered in Tetapan");
+
+      return {
+        detail: `owner provisioned ${memberEmail} (status=invited, GET /api/users=2); login screen stayed email-only with no registration affordance; member identify→create-password→Hari Ini sees the same ${ownerSystemNames.length} systems / ${ownerBatchIds.length} batches as the owner; member re-signed-in and Tetapan shows "${t("settings", "account.title")}" with no user management; owner removed the member (rows 2→1, GET /api/users=1 owner)`,
+        evidence: {
+          memberEmail,
+          usersAfterAdd: usersAfterAdd.users,
+          owner: { systemCount: ownerDashboard.systemCount, systems: ownerSystemNames, batches: ownerBatchIds },
+          member: { systemCount: memberDashboard.systemCount, systems: memberSystemNames, batches: memberBatchIds },
+          identityStep: setupText.slice(0, 260),
+          usersAfterRemove: usersAfterRemove.users,
+        },
+      };
+    });
+
     await step("Console clean: 0 console.error / page exceptions / failed requests across the flow", async () => {
       const state = capture.state;
       const errors = [...state.consoleErrors, ...state.pageErrors];

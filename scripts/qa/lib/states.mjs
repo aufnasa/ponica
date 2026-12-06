@@ -93,6 +93,54 @@ export function buildStates(fixture) {
     return `add-step-${targetStep}`;
   };
 
+  /**
+   * Invite-only login steps (identify → password / create-password). These are audited on
+   * a small viewport subset only: /api/auth/identify is rate limited 10/5min per IP+email.
+   */
+  const typeInto = async (page, testid, value) => {
+    await page.waitForSelector(`[data-testid="${testid}"]`, { visible: true, timeout: 15_000 });
+    await page.click(`[data-testid="${testid}"]`);
+    await page.type(`[data-testid="${testid}"]`, value, { delay: 4 });
+  };
+  const identify = async (page, email) => {
+    await typeInto(page, "auth-email", email);
+    await page.click('[data-testid="auth-submit"]');
+  };
+  const authFlow = [
+    {
+      id: "login-password",
+      label: "Login — identify → password step",
+      path: "/masuk",
+      waitFor: '[data-testid="page-masuk"]',
+      context: "anonymous",
+      authFlow: true,
+      auditViewports: ["390", "1440"],
+      screenshot: true,
+      reach: async (page) => {
+        await identify(page, fixture.account.email);
+        await page.waitForSelector('[data-testid="auth-password"]', { visible: true, timeout: 20_000 });
+        return "password-step";
+      },
+    },
+  ];
+  if (fixture.memberEmail) {
+    authFlow.push({
+      id: "login-setup",
+      label: "Login — invited member create-password step",
+      path: "/masuk",
+      waitFor: '[data-testid="page-masuk"]',
+      context: "anonymous",
+      authFlow: true,
+      auditViewports: ["390", "1440"],
+      screenshot: true,
+      reach: async (page) => {
+        await identify(page, fixture.memberEmail);
+        await page.waitForSelector('[data-testid="auth-confirm-password"]', { visible: true, timeout: 20_000 });
+        return "setup-step";
+      },
+    });
+  }
+
   return [
     {
       id: "hari-ini",
@@ -159,12 +207,13 @@ export function buildStates(fixture) {
     },
     {
       id: "login",
-      label: "Login / locked sign-ups",
+      label: "Login — invite-only email step",
       path: "/masuk",
       waitFor: '[data-testid="page-masuk"]',
       context: "anonymous",
       screenshot: true,
     },
+    ...authFlow,
   ];
 }
 

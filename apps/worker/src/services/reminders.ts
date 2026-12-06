@@ -38,6 +38,43 @@ export interface ReminderInput {
   batch: ReminderBatch;
 }
 
+/** One due batch and the household owner (dataUserId) whose garden it belongs to. */
+export interface HouseholdReminderBatch {
+  ownerId: string;
+  batch: ReminderBatch;
+}
+
+/** An active member of a household: their own locale, push preferences and devices. */
+export interface HouseholdMember {
+  userId: string;
+  locale: Locale;
+  prefs: ReminderPrefs;
+}
+
+/**
+ * Cron fan-out: a household garden can have several active members, and each gets the
+ * reminder in their own language and subject to their own push preferences. Unknown
+ * owners (e.g. a membership removed mid-run) simply produce no reminders.
+ */
+export function buildHouseholdReminderInputs(
+  batches: HouseholdReminderBatch[],
+  membersByOwner: Map<string, HouseholdMember[]>,
+): ReminderInput[] {
+  const inputs: ReminderInput[] = [];
+  for (const { ownerId, batch } of batches) {
+    const members = [...(membersByOwner.get(ownerId) ?? [])].sort((left, right) =>
+      left.userId.localeCompare(right.userId),
+    );
+    for (const member of members) {
+      inputs.push({
+        owner: { userId: member.userId, locale: member.locale, prefs: member.prefs },
+        batch,
+      });
+    }
+  }
+  return inputs;
+}
+
 export interface Reminder {
   userId: string;
   locale: Locale;

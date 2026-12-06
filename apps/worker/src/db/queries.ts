@@ -11,7 +11,7 @@ import {
   type RecentActivity,
   type SystemView,
 } from "@ponica/shared";
-import { and, desc, eq, inArray, or } from "drizzle-orm";
+import { and, count, desc, eq, inArray, ne, or } from "drizzle-orm";
 import type { Db } from "./context.js";
 import {
   photoUrlFor,
@@ -25,6 +25,9 @@ import {
   batches,
   crops,
   hydroSystems,
+  sessions,
+  userSettings,
+  users,
   pushSubscriptions,
   type BatchLogRow,
   type BatchRow,
@@ -388,6 +391,48 @@ export async function deleteSystemCascade(db: Db, systemId: string): Promise<voi
   await db.delete(hydroSystems).where(eq(hydroSystems.id, systemId));
 }
 
+/* ---------------------------- household accounts ---------------------------- */
+
+export async function loadUserRow(
+  db: Db,
+  userId: string,
+): Promise<import("./schema.js").UserRow | null> {
+  const rows = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  return rows[0] ?? null;
+}
+
+/** Owner account + every member pointing at it (owner is included). */
+export async function loadHouseholdUsers(
+  db: Db,
+  ownerId: string,
+): Promise<import("./schema.js").UserRow[]> {
+  return db
+    .select()
+    .from(users)
+    .where(or(eq(users.id, ownerId), eq(users.householdId, ownerId)));
+}
+
+/** Members only (excludes the owner), used for deletion guards. */
+export async function countHouseholdMembers(db: Db, ownerId: string): Promise<number> {
+  const rows = await db
+    .select({ value: count() })
+    .from(users)
+    .where(and(eq(users.householdId, ownerId), ne(users.id, ownerId)));
+  return Number(rows[0]?.value ?? 0);
+}
+
+/**
+ * Account-scoped rows only: sessions, settings and push subscriptions. Household garden
+ * data (systems/batches/logs/crops) is owned by `dataUserId` and is never touched here.
+ */
+export async function deleteAccountScopedRows(db: Db, userId: string): Promise<void> {
+  await db.delete(sessions).where(eq(sessions.userId, userId));
+  await db.delete(userSettings).where(eq(userSettings.userId, userId));
+  await db.delete(pushSubscriptions).where(eq(pushSubscriptions.userId, userId));
+  await db.delete(users).where(eq(users.id, userId));
+}
+
+/** Full household cascade for the sole owner (data + account rows). */
 export async function deleteAccountCascade(db: Db, userId: string): Promise<void> {
   await db.delete(batchLogs).where(eq(batchLogs.userId, userId));
   await db.delete(batches).where(eq(batches.userId, userId));

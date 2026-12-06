@@ -5,13 +5,18 @@ import {
   type VersionResponse,
 } from "@ponica/shared";
 import type { Hono } from "hono";
-import { countUsers, loadUserSettings, setSignupsOpen } from "../db/config.js";
+import { loadUserSettings } from "../db/config.js";
 import { getDb } from "../db/context.js";
-import { deleteAccountCascade } from "../db/queries.js";
+import {
+  countHouseholdMembers,
+  deleteAccountCascade,
+  deleteAccountScopedRows,
+} from "../db/queries.js";
 import { userSettings } from "../db/schema.js";
 import type { AppEnv } from "../env.js";
-import { ApiError } from "../lib/api-error.js";
-import { clearSessionCookie, nowOf, readBody, requireUser } from "../lib/http.js";
+import { nowOf, readBody, requireUser } from "../lib/http.js";
+import { clearSessionCookie } from "../lib/http.js";
+import { accountDeletionPlan } from "../services/household.js";
 import { getVersionResponse } from "../services/updater.js";
 
 export function registerMiscRoutes(app: Hono<AppEnv>): void {
@@ -31,6 +36,7 @@ export function registerMiscRoutes(app: Hono<AppEnv>): void {
     return c.json(body);
   });
 
+  // Account-scoped preferences (not shared household data).
   app.get("/api/settings", async (c) => {
     const user = requireUser(c);
     const db = getDb(c.env.DB);
@@ -43,10 +49,6 @@ export function registerMiscRoutes(app: Hono<AppEnv>): void {
     const user = requireUser(c);
     const db = getDb(c.env.DB);
     const input = await readBody(c, updateSettingsSchema);
-
-    if (input.signupsOpen !== undefined && !user.isOwner) {
-      throw new ApiError("FORBIDDEN", "Only the instance owner can change sign-ups.", 403);
-    }
 
     const current = await loadUserSettings(db, user.id);
     const merged = {
@@ -63,24 +65,28 @@ export function registerMiscRoutes(app: Hono<AppEnv>): void {
         target: userSettings.userId,
         set: { ...merged, updatedAt: now },
       });
-    if (input.signupsOpen !== undefined) {
-      await setSignupsOpen(db, input.signupsOpen, now);
-    }
     const body: SettingsResponse = { settings: await loadUserSettings(db, user.id) };
     return c.json(body);
   });
 
-  // Sole-owner instance: removing the account removes its whole data tree, then clears
-  // the session cookie. R2 photos are left orphaned, as documented in api-contract.
+  /**
+   * `DELETE /api/account` (api-contract "Users"):
+   * - member: removes only their membership/account rows; the household garden stays;
+   * - owner with members: 409 INVALID_INPUT, members must be removed first;
+   * - sole owner: full household cascade (data + account + push subscriptions).
+   * R2 photos are left orphaned, as before.
+   */
   app.delete("/api/account", async (c) => {
     const user = requireUser(c);
     await readBody(c, deleteAccountSchema);
     const db = getDb(c.env.DB);
-    await deleteAccountCascade(db, user.id);
-    // A sole-owner instance that removes its last account becomes freshly deployable
-    // again: sign-ups reopen so the owner can set the instance up once more.
-    if ((await countUsers(db)) === 0) {
-      await setSignupsOpen(db, true, nowOf(c));
+
+    const memberCount = user.isOwner ? await countHouseholdMembers(db, user.id) : 0;
+    const plan = accountDeletionPlan(user.isOwner, memberCount);
+    if (plan === "cascade-household") {
+      await deleteAccountCascade(db, user.id);
+    } else {
+      await deleteAccountScopedRows(db, user.id);
     }
     clearSessionCookie(c);
     return c.body(null, 204);

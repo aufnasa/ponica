@@ -6,7 +6,10 @@ import {
   createBatchSchema,
   createCropSchema,
   createSystemSchema,
+  createUserSchema,
   deleteAccountSchema,
+  identifySchema,
+  setPasswordSchema,
   signInSchema,
   signUpSchema,
   subscribeSchema,
@@ -138,7 +141,23 @@ describe("push and settings schemas", () => {
   it("accepts partial settings updates", () => {
     expect(updateSettingsSchema.safeParse({ language: "en" }).success).toBe(true);
     expect(updateSettingsSchema.safeParse({ theme: "sepia" }).success).toBe(false);
-    expect(updateSettingsSchema.safeParse({ signupsOpen: false }).success).toBe(true);
+    expect(updateSettingsSchema.safeParse({ pushAb: false }).success).toBe(true);
+  });
+
+  it("identifies an existing account without accepting unknown fields as registration", () => {
+    expect(identifySchema.safeParse({ email: "  Grower@Example.com " }).success).toBe(true);
+    expect(identifySchema.safeParse({ email: "nope", password: "x" }).success).toBe(false);
+  });
+
+  it("requires a valid first-login password choice", () => {
+    expect(setPasswordSchema.safeParse({ email: "a@b.co", password: "longenough" }).success).toBe(true);
+    expect(setPasswordSchema.safeParse({ email: "a@b.co", password: "short" }).success).toBe(false);
+  });
+
+  it("provisions a household member with an email and optional name", () => {
+    expect(createUserSchema.safeParse({ email: "spouse@example.com" }).success).toBe(true);
+    expect(createUserSchema.safeParse({ email: "spouse@example.com", name: "Aisyah" }).success).toBe(true);
+    expect(createUserSchema.safeParse({ email: "nope" }).success).toBe(false);
   });
 
   it("requires the explicit DELETE confirmation for account deletion", () => {

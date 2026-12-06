@@ -7,7 +7,7 @@ import { toLogView } from "../db/mappers.js";
 import { insertLogIfAbsent, loadBatchRow } from "../db/queries.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
-import { nowOf, requireUser } from "../lib/http.js";
+import { nowOf, requireDataUserId, requireUser } from "../lib/http.js";
 import {
   MAX_SCAN_IMAGE_BYTES,
   buildPhotoKey,
@@ -35,9 +35,11 @@ function resolveLocale(raw: string | null, fallback: Locale): Locale {
 
 aiRoutes.post("/:id/ai-scan", async (c) => {
   const now = nowOf(c);
+  // The account supplies locale fallback; the batch/photo/R2 keys are household-scoped.
   const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const batch = await loadBatchRow(db, user.id, c.req.param("id"));
+  const batch = await loadBatchRow(db, dataUserId, c.req.param("id"));
   if (!batch) throw new ApiError("NOT_FOUND", "Batch not found.", 404);
 
   const declaredLength = Number.parseInt(c.req.header("content-length") ?? "", 10);
@@ -81,7 +83,7 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
   const localeField = form.get("locale");
   const locale = resolveLocale(typeof localeField === "string" ? localeField : null, settings.language);
 
-  const key = buildPhotoKey(user.id, batch.id, now, extensionForImageMime(sniffed));
+  const key = buildPhotoKey(dataUserId, batch.id, now, extensionForImageMime(sniffed));
   await c.env.PHOTOS.put(key, buffer, {
     httpMetadata: {
       contentType: sniffed,
@@ -102,7 +104,7 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
   const { row } = await insertLogIfAbsent(db, {
     id: crypto.randomUUID(),
     batchId: batch.id,
-    userId: user.id,
+    userId: dataUserId,
     logType: "ai_scan",
     photoR2Key: key,
     aiHealthStatus: outcome.result.health_status,

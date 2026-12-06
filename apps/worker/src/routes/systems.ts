@@ -23,7 +23,7 @@ import {
 import { batches, hydroSystems, type NewHydroSystemRow } from "../db/schema.js";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
-import { nowOf, readBody, requireUser } from "../lib/http.js";
+import { nowOf, readBody, requireDataUserId } from "../lib/http.js";
 
 type Db = ReturnType<typeof getDb>;
 
@@ -42,10 +42,10 @@ async function systemViewFor(db: Db, userId: string, systemId: string): Promise<
 }
 
 systemRoutes.get("/", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
-  const systemRows = await loadSystemRows(db, user.id);
-  const activeBatches = await loadBatchViews(db, user.id, ["active"]);
+  const systemRows = await loadSystemRows(db, dataUserId);
+  const activeBatches = await loadBatchViews(db, dataUserId, ["active"]);
   const body: SystemsResponse = {
     systems: deriveSystemViews(systemRows.map(toHydroSystem), activeBatches),
   };
@@ -54,14 +54,14 @@ systemRoutes.get("/", async (c) => {
 
 systemRoutes.post("/", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const input = await readBody(c, createSystemSchema);
   const db = getDb(c.env.DB);
 
   const id = crypto.randomUUID();
   const row: NewHydroSystemRow = {
     id,
-    userId: user.id,
+    userId: dataUserId,
     name: input.name,
     method: input.method,
     totalSlots: input.totalSlots,
@@ -70,22 +70,22 @@ systemRoutes.post("/", async (c) => {
     createdAt: now,
   };
   await db.insert(hydroSystems).values(row);
-  const body: SystemResponse = { system: await systemViewFor(db, user.id, id) };
+  const body: SystemResponse = { system: await systemViewFor(db, dataUserId, id) };
   return c.json(body);
 });
 
 systemRoutes.get("/:id", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const systemId = c.req.param("id");
   const db = getDb(c.env.DB);
-  const row = await loadSystemRow(db, user.id, systemId);
+  const row = await loadSystemRow(db, dataUserId, systemId);
   if (!row) throw new ApiError("NOT_FOUND", "System not found.", 404);
   const batchRows = await db
     .select()
     .from(batches)
-    .where(and(eq(batches.userId, user.id), eq(batches.systemId, systemId)))
+    .where(and(eq(batches.userId, dataUserId), eq(batches.systemId, systemId)))
     .orderBy(desc(batches.createdAt));
-  const batchViews = await hydrateBatchViews(db, user.id, batchRows);
+  const batchViews = await hydrateBatchViews(db, dataUserId, batchRows);
   const system = deriveSystemViews([toHydroSystem(row)], batchViews)[0];
   if (!system) throw new ApiError("INTERNAL", "System could not be loaded.", 500);
   const body: SystemDetailResponse = { system, batches: batchViews };
@@ -93,11 +93,11 @@ systemRoutes.get("/:id", async (c) => {
 });
 
 systemRoutes.patch("/:id", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const systemId = c.req.param("id");
   const input = await readBody(c, updateSystemSchema);
   const db = getDb(c.env.DB);
-  const row = await loadSystemRow(db, user.id, systemId);
+  const row = await loadSystemRow(db, dataUserId, systemId);
   if (!row) throw new ApiError("NOT_FOUND", "System not found.", 404);
 
   if (input.totalSlots !== undefined) {
@@ -121,15 +121,15 @@ systemRoutes.patch("/:id", async (c) => {
   if (Object.keys(update).length > 0) {
     await db.update(hydroSystems).set(update).where(eq(hydroSystems.id, systemId));
   }
-  const body: SystemResponse = { system: await systemViewFor(db, user.id, systemId) };
+  const body: SystemResponse = { system: await systemViewFor(db, dataUserId, systemId) };
   return c.json(body);
 });
 
 systemRoutes.delete("/:id", async (c) => {
-  const user = requireUser(c);
+  const dataUserId = requireDataUserId(c);
   const systemId = c.req.param("id");
   const db = getDb(c.env.DB);
-  const row = await loadSystemRow(db, user.id, systemId);
+  const row = await loadSystemRow(db, dataUserId, systemId);
   if (!row) throw new ApiError("NOT_FOUND", "System not found.", 404);
   await deleteSystemCascade(db, systemId);
   return c.body(null, 204);

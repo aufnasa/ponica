@@ -22,6 +22,9 @@ export type TaskKind = "germinate" | "ab_topup" | "harvest";
 
 export type ThemePreference = "system" | "light" | "dark";
 
+/** `invited` = owner-provisioned account that has not set a password yet. */
+export type UserStatus = "active" | "invited";
+
 export type Tone = "leaf" | "water" | "sun" | "clay" | "sky" | "plum" | "slate";
 
 export interface HydroSystem {
@@ -88,13 +91,13 @@ export interface User {
   email: string;
   name: string | null;
   isOwner: boolean;
+  status: UserStatus;
   createdAt: number;
 }
 
 export interface UserSettings {
   language: Locale;
   theme: ThemePreference;
-  signupsOpen: boolean;
   pushGerminate: boolean;
   pushAb: boolean;
   pushHarvest: boolean;
@@ -234,6 +237,21 @@ export interface ScanResponse {
 export interface AuthResponse {
   user: User;
   settings: UserSettings;
+}
+
+/** Login step 1: does this e-mail belong to a provisioned account? Never registers. */
+export interface IdentifyResponse {
+  status: "password_required" | "setup_required";
+  /** Display name for the greeting; null when not set. */
+  name: string | null;
+}
+
+export interface UsersResponse {
+  users: User[];
+}
+
+export interface UserResponse {
+  user: User;
 }
 
 export interface SessionResponse {

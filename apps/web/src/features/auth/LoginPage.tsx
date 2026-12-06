@@ -1,55 +1,132 @@
-/** Masuk — sign in / first-run owner account. Design-system §8.8, frontend contract §12. */
+/**
+ * Masuk — invite-only sign-in and first-run owner registration. Design-system §8.8.
+ *
+ * Ponica has no public registration after the first account. The screen therefore has two
+ * shapes: first run (no users) registers the owner, and afterwards one calm card walks the
+ * visitor through identify → password, or identify → create-password for an owner-provisioned
+ * account. Visual language follows the Finora/Fiskal auth card; icons come from the shared
+ * Tabler adapter (`@/components/ui/icons`).
+ */
 import { useEffect, useMemo, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import type { ApiErrorCode, Locale } from "@ponica/shared";
-import { signInSchema, signUpSchema } from "@ponica/shared";
+import { identifySchema, setPasswordSchema, signInSchema, signUpSchema } from "@ponica/shared";
 import { ApiError } from "@/lib/api";
-import { Button, Card, CardBody, Field, Input, Note, PageHead, Segmented } from "@/components/ui";
-import { useSession, useSignIn, useSignUp } from "@/lib/hooks";
+import { Button, Field, IconButton, Input, Note, Segmented, Skeleton } from "@/components/ui";
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconCalendar,
+  IconEye,
+  IconEyeOff,
+  IconInfo,
+  IconLock,
+  IconMail,
+  IconShieldCheck,
+  IconSystems,
+  IconUserPlus,
+} from "@/components/ui/icons";
+import { useIdentify, useSession, useSetPassword, useSignIn, useSignUp } from "@/lib/hooks";
 import { setLocale, useLocale } from "@/lib/i18n";
 import { navigateTo } from "@/router";
 import "./masuk.css";
 
-type AuthMode = "signin" | "signup";
+type Step = "email" | "password" | "setup";
+
+interface Identity {
+  email: string;
+  name: string | null;
+  next: Exclude<Step, "email">;
+}
 
 interface FieldErrors {
   email?: string;
   password?: string;
+  confirmPassword?: string;
 }
+
+/** Mirrors signUpSchema/setPasswordSchema's password floor. */
+const MIN_PASSWORD_LENGTH = 8;
 
 export default function LoginPage() {
   const { t } = useTranslation("auth");
   const locale = useLocale();
 
   const sessionQuery = useSession();
+  const identify = useIdentify();
   const signIn = useSignIn();
   const signUp = useSignUp();
+  const setPasswordMutation = useSetPassword();
 
-  const [mode, setMode] = useState<AuthMode>("signin");
+  const [step, setStep] = useState<Step>("email");
+  const [identity, setIdentity] = useState<Identity | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
 
-  const pending = signIn.isPending || signUp.isPending;
   const hasUsers = sessionQuery.data?.hasUsers;
+  const firstRun = hasUsers === false;
+  const inviteFlow = hasUsers === true;
+  const pending =
+    identify.isPending || signIn.isPending || signUp.isPending || setPasswordMutation.isPending;
 
   // Already signed in: go to the dashboard.
   useEffect(() => {
     if (sessionQuery.data?.authenticated) navigateTo("/");
   }, [sessionQuery.data]);
 
-  // First run: no account exists yet, so lead with the owner-account form.
+  // Successful auth mutations update the session cache themselves; move to Hari Ini.
   useEffect(() => {
-    if (hasUsers === false) setMode("signup");
-  }, [hasUsers]);
+    if (signIn.isSuccess || signUp.isSuccess || setPasswordMutation.isSuccess) navigateTo("/");
+  }, [signIn.isSuccess, signUp.isSuccess, setPasswordMutation.isSuccess]);
 
-  // A successful auth mutation invalidates the session query; move to Hari Ini.
+  // A first-run registration that hits an existing account means this card is stale
+  // (another device created the owner): refresh the session and switch to sign-in.
   useEffect(() => {
-    if (signIn.isSuccess || signUp.isSuccess) navigateTo("/");
-  }, [signIn.isSuccess, signUp.isSuccess]);
+    if (!signUp.isError || !(signUp.error instanceof ApiError)) return;
+    const code = signUp.error.code;
+    if (code !== "SIGNUPS_LOCKED" && code !== "EMAIL_TAKEN") return;
+    void sessionQuery.refetch();
+  }, [signUp.isError, signUp.error, sessionQuery.refetch]);
 
-  const activeError: unknown = mode === "signin" ? signIn.error : signUp.error;
+  // Identify result decides the second step: existing password, or owner-provisioned setup.
+  useEffect(() => {
+    if (!identify.isSuccess || !identify.data) return;
+    const next: Exclude<Step, "email"> =
+      identify.data.status === "setup_required" ? "setup" : "password";
+    setIdentity({ email: email.trim(), name: identify.data.name, next });
+    setStep(next);
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setFieldErrors({});
+    // `email` is read from the closure captured when identify resolved; it cannot change
+    // while the request is in flight because the field is disabled.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [identify.isSuccess, identify.data]);
+
+  // Focus the first field of whatever the card is currently asking for.
+  useEffect(() => {
+    if (hasUsers === undefined) return;
+    const timer = window.setTimeout(() => {
+      const target = firstRun || step === "email" ? "auth-email" : "auth-password";
+      document.getElementById(target)?.focus();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [hasUsers, firstRun, step]);
+
+  const activeError: unknown = firstRun
+    ? signUp.error
+    : step === "email"
+      ? identify.error
+      : step === "password"
+        ? signIn.error
+        : setPasswordMutation.error;
 
   const serverError = useMemo(() => {
     if (!activeError) return null;
@@ -58,12 +135,6 @@ export default function LoginPage() {
       activeError instanceof ApiError ? activeError.retryAfterSeconds : undefined;
 
     switch (code) {
-      case "INVALID_CREDENTIALS":
-        return t("errors.invalidCredentials");
-      case "SIGNUPS_LOCKED":
-        return t("errors.signupsLocked");
-      case "EMAIL_TAKEN":
-        return t("errors.emailTaken");
       case "RATE_LIMITED":
         if (typeof retryAfter === "number" && retryAfter > 0) {
           if (retryAfter >= 60) {
@@ -76,18 +147,21 @@ export default function LoginPage() {
         return activeError instanceof ApiError && activeError.status === 0
           ? t("errors.network")
           : t("errors.generic");
+      case "NOT_FOUND":
+        return firstRun ? t("errors.generic") : t("errors.notRegistered");
+      case "FORBIDDEN":
+      case "INVALID_INPUT":
+        return !firstRun && step === "setup" ? t("errors.setupUnavailable") : t("errors.generic");
+      case "EMAIL_TAKEN":
+        return firstRun ? t("errors.emailTaken") : t("errors.generic");
+      case "SIGNUPS_LOCKED":
+        return firstRun ? t("errors.signupsLocked") : t("errors.invalidCredentials");
+      case "INVALID_CREDENTIALS":
+        return step === "password" ? t("errors.invalidCredentials") : t("errors.notRegistered");
       default:
         return t("errors.generic");
     }
-  }, [activeError, t]);
-
-  function switchMode(next: AuthMode) {
-    if (next === mode) return;
-    setMode(next);
-    setFieldErrors({});
-    signIn.reset();
-    signUp.reset();
-  }
+  }, [activeError, firstRun, step, t]);
 
   function clearFieldError(field: keyof FieldErrors) {
     setFieldErrors((previous) => {
@@ -98,172 +172,408 @@ export default function LoginPage() {
     });
   }
 
-  function reportIssues(issues: ReadonlyArray<{ path: ReadonlyArray<PropertyKey> }>) {
-    const errors: FieldErrors = {};
-    for (const issue of issues) {
-      const field = issue.path[0];
-      if (field === "email") {
-        errors.email = email.trim() === "" ? t("errors.emailRequired") : t("errors.emailInvalid");
-      } else if (field === "password") {
-        errors.password =
-          password === "" ? t("errors.passwordRequired") : t("errors.passwordTooShort");
-      }
-    }
-    setFieldErrors(errors);
+  function focusFirstError(errors: FieldErrors) {
     if (errors.email) document.getElementById("auth-email")?.focus();
     else if (errors.password) document.getElementById("auth-password")?.focus();
+    else if (errors.confirmPassword) document.getElementById("auth-confirm-password")?.focus();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (mode === "signup") {
-      const parsed = signUpSchema.safeParse({ email: email.trim(), password, locale });
-      if (!parsed.success) {
-        reportIssues(parsed.error.issues);
-        return;
-      }
-      setFieldErrors({});
-      signUp.mutate(parsed.data);
+  function emailFieldError(): string {
+    return email.trim() === "" ? t("errors.emailRequired") : t("errors.emailInvalid");
+  }
+
+  function backToEmail() {
+    setStep("email");
+    setIdentity(null);
+    setPassword("");
+    setConfirmPassword("");
+    setShowPassword(false);
+    setShowConfirmPassword(false);
+    setFieldErrors({});
+    identify.reset();
+    signIn.reset();
+    setPasswordMutation.reset();
+  }
+
+  function submitIdentify() {
+    const parsed = identifySchema.safeParse({ email: email.trim() });
+    if (!parsed.success) {
+      const errors: FieldErrors = { email: emailFieldError() };
+      setFieldErrors(errors);
+      focusFirstError(errors);
       return;
     }
+    setFieldErrors({});
+    identify.mutate(parsed.data);
+  }
 
-    const parsed = signInSchema.safeParse({ email: email.trim(), password });
+  function submitPassword(current: Identity) {
+    const parsed = signInSchema.safeParse({ email: current.email, password });
     if (!parsed.success) {
-      reportIssues(parsed.error.issues);
+      const errors: FieldErrors = { password: t("errors.passwordRequired") };
+      setFieldErrors(errors);
+      focusFirstError(errors);
       return;
     }
     setFieldErrors({});
     signIn.mutate(parsed.data);
   }
 
+  function submitSetup(current: Identity) {
+    const errors: FieldErrors = {};
+    if (password.length < MIN_PASSWORD_LENGTH) {
+      errors.password =
+        password === "" ? t("errors.passwordRequired") : t("errors.passwordTooShort");
+    }
+    if (confirmPassword === "") errors.confirmPassword = t("errors.confirmRequired");
+    else if (confirmPassword !== password) {
+      errors.confirmPassword = t("errors.passwordMismatch");
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstError(errors);
+      return;
+    }
+
+    const parsed = setPasswordSchema.safeParse({ email: current.email, password });
+    if (!parsed.success) {
+      const errorsFromSchema: FieldErrors = { password: t("errors.passwordTooShort") };
+      setFieldErrors(errorsFromSchema);
+      focusFirstError(errorsFromSchema);
+      return;
+    }
+    setFieldErrors({});
+    setPasswordMutation.mutate(parsed.data);
+  }
+
+  function submitOwnerSignup() {
+    const errors: FieldErrors = {};
+    if (confirmPassword === "") errors.confirmPassword = t("errors.confirmRequired");
+    else if (confirmPassword !== password) {
+      errors.confirmPassword = t("errors.passwordMismatch");
+    }
+
+    const parsed = signUpSchema.safeParse({ email: email.trim(), password, locale });
+    if (!parsed.success) {
+      for (const issue of parsed.error.issues) {
+        const field = issue.path[0];
+        if (field === "email") errors.email = emailFieldError();
+        else if (field === "password") {
+          errors.password =
+            password === "" ? t("errors.passwordRequired") : t("errors.passwordTooShort");
+        }
+      }
+    }
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      focusFirstError(errors);
+      return;
+    }
+    if (!parsed.success) return;
+    setFieldErrors({});
+    signUp.mutate(parsed.data);
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (firstRun) {
+      submitOwnerSignup();
+      return;
+    }
+    if (step === "email") {
+      submitIdentify();
+      return;
+    }
+    if (!identity) {
+      backToEmail();
+      return;
+    }
+    if (step === "password") submitPassword(identity);
+    else submitSetup(identity);
+  }
+
+  const title = firstRun
+    ? t("signUp.title")
+    : hasUsers === undefined
+      ? t("loading.title")
+      : step === "email"
+        ? t("signIn.title")
+        : step === "setup"
+          ? t("setup.title")
+          : identity?.name
+            ? t("greeting.named", { name: identity.name })
+            : t("greeting.plain");
+
+  const subtitle = firstRun
+    ? t("signUp.sub")
+    : hasUsers === undefined
+      ? t("loading.sub")
+      : step === "email"
+        ? t("signIn.sub")
+        : step === "setup"
+          ? t("setup.sub")
+          : t("greeting.sub");
+
+  const passwordHint =
+    inviteFlow && step === "password" ? undefined : t("fields.passwordHintSignUp");
+
+  const submitLabel = firstRun
+    ? t("actions.signUp")
+    : step === "email"
+      ? t("actions.continue")
+      : step === "setup"
+        ? t("setup.submit")
+        : t("actions.signIn");
+  const submitPendingLabel = firstRun
+    ? t("actions.creating")
+    : step === "email"
+      ? t("actions.continuing")
+      : step === "setup"
+        ? t("setup.saving")
+        : t("actions.signingIn");
+  const submitIcon = firstRun ? <IconUserPlus size={18} /> : <IconArrowRight size={18} />;
+
   return (
-    <div className="page page-masuk" data-testid="page-masuk">
-      <div className="page-masuk__lang">
-        <Segmented<Locale>
-          name="masuk-language"
-          label={t("language.label")}
-          value={locale}
-          options={[
-            { value: "ms", label: t("language.ms") },
-            { value: "en", label: t("language.en") },
-          ]}
-          onChange={(next) => setLocale(next)}
-          data-testid="masuk-language"
-        />
-      </div>
+    <div className="auth-screen page-masuk" data-testid="page-masuk">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <header className="auth-head">
+          <div className="auth-brand-row">
+            <span className="auth-brand">
+              <img
+                className="auth-brand-tile"
+                src="/icons/brand-tile.svg"
+                width={36}
+                height={36}
+                alt=""
+              />
+              <span className="auth-brand-word">ponica</span>
+            </span>
+            <div className="auth-lang">
+              <Segmented<Locale>
+                name="masuk-language"
+                label={t("language.label")}
+                value={locale}
+                options={[
+                  { value: "ms", label: t("language.msShort") },
+                  { value: "en", label: t("language.enShort") },
+                ]}
+                onChange={(next) => setLocale(next, { syncServer: false })}
+                data-testid="masuk-language"
+              />
+            </div>
+          </div>
 
-      <PageHead
-        title={mode === "signup" ? t("signUp.title") : t("signIn.title")}
-        sub={mode === "signup" ? t("signUp.sub") : t("signIn.sub")}
-      />
+          <h1 className="auth-title" id="auth-title">
+            {title}
+          </h1>
+          <p className="auth-sub">{subtitle}</p>
+        </header>
 
-      <div className="page-masuk__mode">
-        <Segmented<AuthMode>
-          name="auth-mode"
-          label={t("mode.label")}
-          value={mode}
-          options={[
-            { value: "signin", label: t("mode.signIn") },
-            { value: "signup", label: t("mode.signUp") },
-          ]}
-          onChange={switchMode}
-          data-testid="auth-mode-toggle"
-        />
-      </div>
+        {firstRun ? (
+          <ul className="auth-steps" aria-label={t("firstRun.title")}>
+            <li>
+              <span className="auth-step-icon auth-step-icon--leaf" aria-hidden="true">
+                <IconUserPlus size={16} />
+              </span>
+              <span>{t("firstRun.steps.account")}</span>
+            </li>
+            <li>
+              <span className="auth-step-icon auth-step-icon--water" aria-hidden="true">
+                <IconSystems size={16} />
+              </span>
+              <span>{t("firstRun.steps.system")}</span>
+            </li>
+            <li>
+              <span className="auth-step-icon auth-step-icon--sun" aria-hidden="true">
+                <IconCalendar size={16} />
+              </span>
+              <span>{t("firstRun.steps.succession")}</span>
+            </li>
+          </ul>
+        ) : null}
 
-      {mode === "signup" ? (
-        <Card className="page-masuk__steps">
-          <CardBody className="page-masuk__stack">
-            <h2 className="page-masuk__steps-title">{t("firstRun.title")}</h2>
-            <p className="page-masuk__body">{t("firstRun.intro")}</p>
-            <ol className="page-masuk__step-list">
-              <li>{t("firstRun.steps.account")}</li>
-              <li>{t("firstRun.steps.system")}</li>
-              <li>{t("firstRun.steps.succession")}</li>
-            </ol>
-          </CardBody>
-        </Card>
-      ) : null}
-
-      {hasUsers === false && mode === "signin" ? (
-        <Note tone="info" title={t("firstRun.title")}>
-          <p className="page-masuk__body">{t("firstRun.noOwnerYet")}</p>
-          <div className="page-masuk__inline-action">
-            <Button variant="primary" onClick={() => switchMode("signup")}>
-              {t("firstRun.createOwner")}
+        {inviteFlow && identity ? (
+          <div
+            className="auth-identity"
+            role="group"
+            aria-label={t("identity.label")}
+            data-testid="auth-identity"
+          >
+            <span className="auth-identity-main">
+              <span className="auth-identity-icon" aria-hidden="true">
+                <IconMail size={16} />
+              </span>
+              <span className="auth-identity-email">{identity.email}</span>
+            </span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="auth-change-email"
+              icon={<IconArrowLeft size={16} />}
+              onClick={backToEmail}
+              data-testid="auth-back"
+            >
+              {t("identity.changeEmail")}
             </Button>
           </div>
-        </Note>
-      ) : null}
+        ) : null}
 
-      <Card>
-        <CardBody className="page-masuk__stack">
-          <form className="page-masuk__form" onSubmit={handleSubmit} noValidate aria-busy={pending}>
-            {serverError ? (
-              <Note tone="danger" title={t("errors.title")}>
-                {serverError}
-              </Note>
+        {hasUsers === undefined ? (
+          <div className="auth-loading">
+            <Skeleton lines={3} height="2.75rem" />
+          </div>
+        ) : (
+          <form className="auth-form" onSubmit={handleSubmit} noValidate aria-busy={pending}>
+            {serverError ? <Note tone="danger">{serverError}</Note> : null}
+
+            {firstRun || step === "email" ? (
+              <Field label={t("fields.email")} htmlFor="auth-email" error={fieldErrors.email}>
+                <div className="auth-control">
+                  <span className="auth-control-icon" aria-hidden="true">
+                    <IconMail size={18} />
+                  </span>
+                  <Input
+                    id="auth-email"
+                    data-testid="auth-email"
+                    className="auth-input"
+                    type="email"
+                    inputMode="email"
+                    autoComplete="username"
+                    enterKeyHint={firstRun ? "next" : "go"}
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    value={email}
+                    onChange={(event) => {
+                      setEmail(event.target.value);
+                      clearFieldError("email");
+                    }}
+                    placeholder={t("fields.emailPlaceholder")}
+                    aria-invalid={fieldErrors.email ? true : undefined}
+                    aria-describedby={fieldErrors.email ? "auth-email-error" : undefined}
+                    disabled={pending}
+                    required
+                  />
+                </div>
+              </Field>
             ) : null}
 
-            <Field label={t("fields.email")} htmlFor="auth-email" error={fieldErrors.email}>
-              <Input
-                id="auth-email"
-                data-testid="auth-email"
-                type="email"
-                inputMode="email"
-                autoComplete="email"
-                enterKeyHint="next"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value);
-                  clearFieldError("email");
-                }}
-                placeholder={t("fields.emailPlaceholder")}
-                disabled={pending}
-                required
-              />
-            </Field>
+            {firstRun || step === "password" || step === "setup" ? (
+              <Field
+                label={t("fields.password")}
+                htmlFor="auth-password"
+                hint={passwordHint}
+                error={fieldErrors.password}
+              >
+                <div className="auth-control">
+                  <span className="auth-control-icon" aria-hidden="true">
+                    <IconLock size={18} />
+                  </span>
+                  <Input
+                    id="auth-password"
+                    data-testid="auth-password"
+                    className="auth-input"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete={inviteFlow && step === "password" ? "current-password" : "new-password"}
+                    enterKeyHint={firstRun || step === "setup" ? "next" : "go"}
+                    value={password}
+                    aria-invalid={fieldErrors.password ? true : undefined}
+                    aria-describedby={
+                      [
+                        passwordHint ? "auth-password-hint" : null,
+                        fieldErrors.password ? "auth-password-error" : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" ") || undefined
+                    }
+                    onChange={(event) => {
+                      setPassword(event.target.value);
+                      clearFieldError("password");
+                      if (firstRun || step === "setup") clearFieldError("confirmPassword");
+                    }}
+                    disabled={pending}
+                    required
+                  />
+                  <IconButton
+                    label={showPassword ? t("a11y.hidePassword") : t("a11y.showPassword")}
+                    className="auth-reveal"
+                    icon={showPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                    onClick={() => setShowPassword((previous) => !previous)}
+                    data-testid="auth-reveal-password"
+                  />
+                </div>
+              </Field>
+            ) : null}
 
-            <Field
-              label={t("fields.password")}
-              htmlFor="auth-password"
-              hint={mode === "signup" ? t("fields.passwordHintSignUp") : t("fields.passwordHintSignIn")}
-              error={fieldErrors.password}
-            >
-              <Input
-                id="auth-password"
-                data-testid="auth-password"
-                type="password"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                enterKeyHint="go"
-                value={password}
-                onChange={(event) => {
-                  setPassword(event.target.value);
-                  clearFieldError("password");
-                }}
-                disabled={pending}
-                required
-              />
-            </Field>
+            {firstRun || step === "setup" ? (
+              <Field
+                label={t("fields.confirmPassword")}
+                htmlFor="auth-confirm-password"
+                error={fieldErrors.confirmPassword}
+              >
+                <div className="auth-control">
+                  <span className="auth-control-icon" aria-hidden="true">
+                    <IconLock size={18} />
+                  </span>
+                  <Input
+                    id="auth-confirm-password"
+                    data-testid="auth-confirm-password"
+                    className="auth-input"
+                    type={showConfirmPassword ? "text" : "password"}
+                    autoComplete="new-password"
+                    enterKeyHint="go"
+                    value={confirmPassword}
+                    aria-invalid={fieldErrors.confirmPassword ? true : undefined}
+                    aria-describedby={
+                      fieldErrors.confirmPassword ? "auth-confirm-password-error" : undefined
+                    }
+                    onChange={(event) => {
+                      setConfirmPassword(event.target.value);
+                      clearFieldError("confirmPassword");
+                    }}
+                    disabled={pending}
+                    required
+                  />
+                  <IconButton
+                    label={showConfirmPassword ? t("a11y.hidePassword") : t("a11y.showPassword")}
+                    className="auth-reveal"
+                    icon={showConfirmPassword ? <IconEyeOff size={18} /> : <IconEye size={18} />}
+                    onClick={() => setShowConfirmPassword((previous) => !previous)}
+                    data-testid="auth-reveal-confirm"
+                  />
+                </div>
+              </Field>
+            ) : null}
 
             <Button
               type="submit"
+              className="auth-submit"
               variant="primary"
+              size="lg"
               block
               loading={pending}
+              icon={submitIcon}
               data-testid="auth-submit"
             >
-              {mode === "signup" ? t("actions.signUp") : t("actions.signIn")}
+              {pending ? submitPendingLabel : submitLabel}
             </Button>
           </form>
-        </CardBody>
-      </Card>
+        )}
 
-      <Note tone="inset" title={t("firstRun.selfHostedTitle")}>
-          {t("firstRun.selfHostedBody")}
-      </Note>
+        {inviteFlow && step === "email" ? (
+          <p className="auth-inline-note">
+            <IconInfo size={16} aria-hidden="true" />
+            <span>{t("identity.hint")}</span>
+          </p>
+        ) : null}
+
+        <footer className="auth-foot">
+          <p className="auth-privacy">
+            <IconShieldCheck size={16} aria-hidden="true" />
+            <span>{t("firstRun.selfHostedBody")}</span>
+          </p>
+        </footer>
+      </section>
     </div>
   );
 }

@@ -130,6 +130,12 @@ export class ApiClient {
   signIn(input) {
     return this.post("/api/auth/sign-in", input);
   }
+  identify(input) {
+    return this.post("/api/auth/identify", input);
+  }
+  setPassword(input) {
+    return this.post("/api/auth/set-password", input);
+  }
   signOut() {
     return this.post("/api/auth/sign-out", {});
   }
@@ -186,6 +192,16 @@ export class ApiClient {
   }
   version() {
     return this.get("/api/version");
+  }
+  /* ---- owner-managed household members (invite-only model) ---- */
+  users() {
+    return this.get("/api/users");
+  }
+  addUser(input) {
+    return this.post("/api/users", input);
+  }
+  removeUser(id) {
+    return this.request("DELETE", `/api/users/${id}`).then((response) => response.json ?? null);
   }
 }
 
@@ -278,6 +294,22 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
     step("batches", `reusing ${existing.length} existing batches from kept QA state`, {
       dashboard: summarizeDashboard(dashboard),
     });
+    let memberEmail = null;
+    let memberId = null;
+    try {
+      const listing = await client.users();
+      const member = (listing.users || []).find((user) => !user.isOwner && user.email === "qa-member@ponica.test");
+      if (member) {
+        memberEmail = member.email;
+        memberId = member.id;
+      } else if (!(listing.users || []).some((user) => user.email === "qa-member@ponica.test")) {
+        const created = await client.addUser({ email: "qa-member@ponica.test", name: "QA Member" });
+        memberEmail = created.user.email;
+        memberId = created.user.id;
+      }
+    } catch {
+      /* kept state may be owned by a different account; auth-flow states are then skipped */
+    }
     const fixture = {
       client,
       account: QA_ACCOUNT,
@@ -286,6 +318,8 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
       batchAId: existing.find((b) => b.crop?.id === "kangkung")?.id ?? existing[0].id,
       batchBId: existing.find((b) => b.crop?.id === "sawi")?.id ?? existing[0].id,
       batchCId: existing.find((b) => b.crop?.id === "bayam")?.id ?? null,
+      memberEmail,
+      memberId,
       dashboard,
       steps,
       reused: true,
@@ -331,6 +365,27 @@ export async function seedQaFixture({ baseUrl, artifacts = null } = {}) {
     batchA: { id: batchA.id, nextGerminateAt: batchA.nextGerminateAt, nextAbDueAt: batchA.nextAbDueAt },
     batchB: { id: batchB.id, expectedHarvestAt: batchB.expectedHarvestAt },
     batchC: { id: batchC.id },
+  });
+
+  // Provision a household member so the audit can exercise the invite-only
+  // identify → create-password step without mutating the owner's own account.
+  const memberEmail = "qa-member@ponica.test";
+  const memberName = "QA Member";
+  let member = null;
+  try {
+    const created = await client.addUser({ email: memberEmail, name: memberName });
+    member = created.user;
+  } catch (error) {
+    if (error.code === "EMAIL_TAKEN") {
+      const listing = await client.users();
+      member = (listing.users || []).find((user) => user.email === memberEmail) || null;
+    }
+    if (!member) throw error;
+  }
+  step("member", `household member ready (${memberEmail}, status=${member.status})`, {
+    memberId: member.id,
+    status: member.status,
+    isOwner: member.isOwner,
   });
 
   const dashboard = await client.dashboard();
@@ -399,6 +454,8 @@ function serializeFixture(fixture) {
     batchAId: fixture.batchAId,
     batchBId: fixture.batchBId,
     batchCId: fixture.batchCId,
+    memberEmail: fixture.memberEmail,
+    memberId: fixture.memberId,
     reused: Boolean(fixture.reused),
     steps: fixture.steps,
     dashboard: summarizeDashboard(fixture.dashboard),

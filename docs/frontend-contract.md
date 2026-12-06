@@ -111,6 +111,11 @@ export const api: {
   signUp(input: SignUpInput): Promise<AuthResponse>;
   signIn(input: SignInInput): Promise<AuthResponse>;
   signOut(): Promise<void>;
+  identify(input: IdentifyInput): Promise<IdentifyResponse>;
+  setPassword(input: SetPasswordInput): Promise<AuthResponse>;
+  users(): Promise<UsersResponse>;
+  addUser(input: CreateUserInput): Promise<UserResponse>;
+  removeUser(id: string): Promise<void>;
   dashboard(): Promise<DashboardResponse>;
   systems(): Promise<SystemsResponse>;
   system(id: string): Promise<SystemDetailResponse>;
@@ -152,6 +157,7 @@ TanStack Query v5 wrappers. Queries:
 | Hook | Returns |
 |---|---|
 | `useSession()` | `UseQueryResult<SessionResponse>` (staleTime ∞, invalidated on sign in/out) |
+| `useUsers(enabled = true)` | `UseQueryResult<UsersResponse>` (owner-only; pass `session.user.isOwner`) |
 | `useDashboard()` | `UseQueryResult<DashboardResponse>` |
 | `useSystems()` | `UseQueryResult<SystemsResponse>` |
 | `useSystem(id: string)` | `UseQueryResult<SystemDetailResponse>` |
@@ -169,6 +175,10 @@ themselves — pages do not need to duplicate that):
 | `useSignIn()` | `SignInInput` |
 | `useSignUp()` | `SignUpInput` |
 | `useSignOut()` | `void` |
+| `useIdentify()` | `IdentifyInput` (login step 1; inline errors, no toast) |
+| `useSetPassword()` | `SetPasswordInput` (first login for an owner-provisioned account; applies session + invalidates) |
+| `useAddUser()` | `CreateUserInput` (owner-only) |
+| `useRemoveUser()` | `string` (member id, owner-only) |
 | `useCreateSystem()` | `CreateSystemInput` |
 | `useUpdateSystem()` | `{ id: string } & UpdateSystemInput` |
 | `useDeleteSystem()` | `{ id: string }` |
@@ -313,7 +323,10 @@ Required `data-testid` values:
 - tanam: `page-tanam`, `batch-filter`, `crop-list`, `crop-create`, `crop-form`
 - settings: `page-tetapan`, `settings-language`, `settings-theme`, `settings-push`,
   `settings-signups`, `settings-version`, `settings-signout`
-- auth: `page-masuk`, `auth-email`, `auth-password`, `auth-submit`, `auth-mode-toggle`
+- auth: `page-masuk`, `auth-email`, `auth-password`, `auth-confirm-password`, `auth-back`,
+  `auth-identity`, `auth-submit`
+- settings users: `settings-users`, `settings-add-user`, `settings-add-user-submit`,
+  `settings-user-row`, `settings-remove-user`
 
 ## 12. Page requirements (summary — full visual detail in design-system §8)
 
@@ -349,13 +362,16 @@ strings; no fabricated numbers (dates come from the API/shared scheduler).
   grid with presets + custom crops (total days, AB interval); custom crop form with BM/EN names,
   day fields, AB interval, inline validation (total ≤ 365).
 - **Tetapan**: cards for Bahasa (instant), Paparan (System/Light/Dark), Peringatan (permission state,
-  test notification, per-type switches), Sistem (manage), Akaun (owner, sign-ups lock toggle,
-  sign out), Data (delete all with inline confirm), Perihal (version, update check, self-hosted
-  note), destructive Log keluar row at the very bottom.
-- **Masuk**: email + password; sign-in / create-owner-account modes; first-run explains the
-  three-step setup in one sentence and shows that this is a self-hosted instance; inline specific
-  errors (wrong password, locked sign-ups, rate limit with retry); no social login; BM primary,
-  language switch available before auth.
+  test notification, per-type switches), Sistem (manage), **Pengguna/Akaun** (owner: household member
+  list with role/status, add member by e-mail + optional name, remove member with inline confirm;
+  member: own account + owner-managed note; sign out), Data (delete account with inline confirm),
+  Perihal (version, update check, self-hosted note), destructive Log keluar row at the very bottom.
+- **Masuk**: no public registration. First run (0 users) shows owner registration (email + password +
+  confirm, three first-run steps, self-hosted note). Once accounts exist it is a 3-step card: email →
+  `useIdentify` → password (`useSignIn`) or create-password (`useSetPassword`, password + confirm);
+  identity row with "tukar e-mel"; inline specific errors (unknown e-mail → ask the owner to add you,
+  wrong password, rate limit with retry, mismatch); no social login; BM primary, language switch
+  available before auth. No registration affordance when users exist.
 
 ## 13. Definition of done per workstream
 

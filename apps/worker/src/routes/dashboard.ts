@@ -12,7 +12,7 @@ import { toHydroSystem } from "../db/mappers.js";
 import { loadBatchViews, loadRecentActivities, loadSystemRows } from "../db/queries.js";
 import { ensurePresetsSeeded } from "../db/seeding.js";
 import type { AppEnv } from "../env.js";
-import { nowOf, requireUser } from "../lib/http.js";
+import { nowOf, requireDataUserId } from "../lib/http.js";
 
 /**
  * `GET /api/dashboard` — one request for Hari Ini. Everything is derived with the shared
@@ -22,15 +22,16 @@ export const dashboardRoutes = new Hono<AppEnv>();
 
 dashboardRoutes.get("/", async (c) => {
   const now = nowOf(c);
-  const user = requireUser(c);
+  // Dashboard is shared household data: members see the owner's garden.
+  const dataUserId = requireDataUserId(c);
   const db = getDb(c.env.DB);
 
   await ensurePresetsSeeded(db, now);
 
   const [systemRows, allBatches, recentLogs] = await Promise.all([
-    loadSystemRows(db, user.id),
-    loadBatchViews(db, user.id),
-    loadRecentActivities(db, user.id, 3),
+    loadSystemRows(db, dataUserId),
+    loadBatchViews(db, dataUserId),
+    loadRecentActivities(db, dataUserId, 3),
   ]);
   const activeBatches = allBatches.filter((batch) => batch.status === "active");
   const systems = deriveSystemViews(systemRows.map(toHydroSystem), activeBatches);

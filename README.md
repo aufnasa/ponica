@@ -40,6 +40,8 @@ sow the replacement in the nursery tray so the next seedling is ready the moment
 - **Offline-first PWA.** Offline shell, dashboard snapshot, queued log writes that sync when you
   reconnect, installable manifest, light/dark themes, safe-area aware.
 - **Bilingual everywhere.** BM primary, EN mirror — UI, dates, notifications and AI summaries.
+- **Household-ready.** No public registration: the owner adds family members from Tetapan → Akaun, each
+  sets their own password on first sign-in, and everyone shares the same systems, batches and logs.
 - **Self-hosted update path.** In-app "update available" banner, 1-click GitHub Actions update that
   preserves your Cloudflare resource ids, and automatic D1 migrations on deploy.
 
@@ -85,8 +87,10 @@ pnpm db:migrate:local     # create the local D1 schema
 pnpm dev                  # web on :5173, worker on :8787 (vite proxies /api)
 ```
 
-Open <http://localhost:5173>. The first account you create becomes the instance owner and public
-sign-ups close automatically (re-open them in **Tetapan → Akaun** if you want invitations).
+Open <http://localhost:5173>. The first account you create becomes the instance owner. There is **no
+public registration**: after that, the owner adds household members in **Tetapan → Akaun**, and each
+member chooses their own password the first time they sign in. Household members share the same
+garden log.
 Local AI scans use the deterministic mock (`DEV_MOCK_AI=1` in `apps/worker/.dev.vars`) unless you
 run the worker with `--remote` against a real Cloudflare AI binding.
 
@@ -138,7 +142,7 @@ pnpm deploy
 ```
 
 Then open `https://ponica.<your-subdomain>.workers.dev` (or attach a custom domain) and create the
-owner account. The first account locks public sign-ups.
+owner account. There is no public sign-up: the owner adds household members from **Tetapan → Akaun**.
 
 ### Continuous deployment with Cloudflare Workers Builds (recommended)
 
@@ -201,7 +205,9 @@ No Git CLI is required for either step.
 - Photos are private: served only through an authenticated route that checks ownership; the R2
   bucket has no public URL.
 - Sessions: HttpOnly, SameSite=Lax cookies; tokens are stored hashed (SHA-256); passwords use
-  PBKDF2-SHA256 with a per-user salt. Sign-ups close after the first account.
+  PBKDF2-SHA256 with a per-user salt. There is no public registration: only the first-run owner
+  account can be created publicly; the owner provisions household members inside the app and each
+  member sets their own password on first sign-in. Members share the owner's garden data.
 - Account deletion removes the account and its records; R2 photo objects are orphaned on delete by
   design (documented limitation) — delete the bucket to purge.
 

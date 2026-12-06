@@ -126,3 +126,72 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--line);
 }
+
+/* ---------- Household users (Pengguna) ---------- */
+
+.tetapan-users {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  min-width: 0;
+}
+
+.tetapan-user {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.tetapan-user__main {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.tetapan-user__name {
+  font-size: var(--text-body);
+  font-weight: 650;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.tetapan-user__email {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+  overflow-wrap: anywhere;
+}
+
+.tetapan-user__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  min-width: 0;
+}
+
+.tetapan-user__action {
+  margin-left: auto;
+}
+
+.tetapan-user__confirm {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--line);
+}
+
+.tetapan-add-user {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}

@@ -12,12 +12,18 @@ export const users = sqliteTable(
     id: text("id").primaryKey(),
     email: text("email").notNull(),
     name: text("name"),
+    /** Empty string ("" ) is the sentinel for an invited member who has not set a password. */
     passwordHash: text("password_hash").notNull(),
     isOwner: integer("is_owner", { mode: "boolean" }).notNull().default(false),
+    /** Owner account id that scopes the shared household data. */
+    householdId: text("household_id"),
     createdAt: integer("created_at").notNull(),
     updatedAt: integer("updated_at").notNull(),
   },
-  (table) => [uniqueIndex("idx_users_email").on(table.email)],
+  (table) => [
+    uniqueIndex("idx_users_email").on(table.email),
+    index("idx_users_household").on(table.householdId),
+  ],
 );
 
 export const sessions = sqliteTable(
@@ -36,6 +42,11 @@ export const sessions = sqliteTable(
   ],
 );
 
+/**
+ * Legacy key/value table from the pre-household auth model. Kept so existing D1
+ * databases keep their migration history intact; the Worker no longer reads or writes
+ * it (sign-ups are closed by the account model itself: only 0 users may sign up).
+ */
 export const appConfig = sqliteTable("app_config", {
   key: text("key").primaryKey(),
   value: text("value").notNull(),

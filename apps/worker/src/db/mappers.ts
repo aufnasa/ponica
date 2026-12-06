@@ -12,6 +12,7 @@ import type {
   Tone,
   User,
 } from "@ponica/shared";
+import { userStatusForPasswordHash } from "../services/household.js";
 import type {
   BatchLogRow,
   BatchRow,
@@ -25,12 +26,14 @@ import type {
  * against `packages/shared/src/types.ts`.
  */
 
+/** `household_id` is internal scoping data and is never exposed through the API. */
 export function toUser(row: UserRow): User {
   return {
     id: row.id,
     email: row.email,
     name: row.name,
     isOwner: row.isOwner,
+    status: userStatusForPasswordHash(row.passwordHash),
     createdAt: row.createdAt,
   };
 }

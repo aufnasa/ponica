@@ -27,6 +27,13 @@
       "denied": "Reminders are blocked by the browser. Allow them in your browser settings.",
       "unsubscribed": "Reminders are not on for this device yet."
     },
+    "badge": {
+      "on": "On",
+      "off": "Not enabled",
+      "blocked": "Blocked",
+      "checking": "Checking",
+      "unsupported": "Unsupported"
+    },
     "enable": "Turn on reminders",
     "disable": "Turn off reminders",
     "test": "Send test",
@@ -36,14 +43,7 @@
     "typesHint": "Choose which reminders you receive. The choice is saved to your account.",
     "germinate": "When to sow the next crop",
     "ab": "AB solution top-up",
-    "harvest": "When a crop is ready to harvest",
-    "badge": {
-      "on": "On",
-      "off": "Not enabled",
-      "blocked": "Blocked",
-      "checking": "Checking",
-      "unsupported": "Unsupported"
-    }
+    "harvest": "When a crop is ready to harvest"
   },
   "systems": {
     "title": "Systems",
@@ -53,15 +53,33 @@
     "manage": "Manage systems"
   },
   "account": {
-    "title": "Account",
-    "role": "Instance owner",
-    "roleMember": "Member",
+    "title": "Your account",
     "email": "Email",
-    "signups": {
-      "label": "Allow new sign-ups",
-      "hint": "When off, nobody else can create an account on this instance."
-    },
-    "roleLabel": "Role"
+    "name": "Name",
+    "roleLabel": "Role",
+    "users": {
+      "title": "Users",
+      "intro": "New members sign in with this email to set their own password.",
+      "addTitle": "Add user",
+      "email": "Member email",
+      "name": "Name (optional)",
+      "add": "Add user",
+      "added": "{{email}} has been added. They can sign in to set their password.",
+      "roleOwner": "Owner",
+      "roleMember": "Member",
+      "statusActive": "Active",
+      "statusInvited": "Waiting for password",
+      "waiting": "New users stay in the waiting state until they set a password.",
+      "remove": "Remove",
+      "removeConfirm": "Remove {{name}} from this account? Their systems, batches and logs will be deleted.",
+      "lockedNote": "Only the owner can add or remove users.",
+      "emailTaken": "This email already has an account.",
+      "emailRequired": "Enter the member's email.",
+      "emailInvalid": "Enter a valid email address.",
+      "nameTooLong": "The name can be at most 80 characters.",
+      "addFailed": "The user could not be added. Try again.",
+      "removeFailed": "The user could not be removed. Try again."
+    }
   },
   "data": {
     "title": "Data",
@@ -74,7 +92,8 @@
     "confirmError": "Type DELETE exactly as shown.",
     "submit": "Delete account",
     "cancel": "Cancel",
-    "error": "The account could not be deleted. Try again."
+    "error": "The account could not be deleted. Try again.",
+    "membersFirst": "Remove all users in Settings → Users first, then delete the owner account."
   },
   "version": {
     "title": "About",

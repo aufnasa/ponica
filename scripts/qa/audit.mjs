@@ -94,14 +94,38 @@ const STATE_CONTRACT = {
   },
   tanam: { required: ["page-tanam", "batch-filter", "crop-list"], mustContain: [], optional: ["crop-create"] },
   tetapan: {
-    required: ["page-tetapan", "settings-language", "settings-theme", "settings-push", "settings-version", "settings-signout"],
-    mustContain: [],
-    optional: ["settings-signups"],
+    required: [
+      "page-tetapan",
+      "settings-language",
+      "settings-theme",
+      "settings-push",
+      "settings-version",
+      "settings-signout",
+      "settings-users",
+      "settings-add-user",
+    ],
+    mustContain: [["settings-user-row", 1]],
+    optional: ["settings-remove-user"],
+    absent: ["settings-signups"],
   },
   login: {
-    required: ["page-masuk", "auth-email", "auth-password", "auth-submit"],
+    // Invite-only model: the first screen is email-only (no password, no registration).
+    required: ["page-masuk", "auth-email", "auth-submit"],
     mustContain: [],
-    optional: ["auth-mode-toggle"],
+    optional: ["masuk-language"],
+    absent: ["auth-mode-toggle", "auth-password", "auth-confirm-password"],
+  },
+  "login-password": {
+    required: ["page-masuk", "auth-identity", "auth-password", "auth-submit", "auth-back"],
+    mustContain: [],
+    optional: ["auth-reveal-password"],
+    absent: ["auth-email", "auth-confirm-password", "auth-mode-toggle"],
+  },
+  "login-setup": {
+    required: ["page-masuk", "auth-identity", "auth-password", "auth-confirm-password", "auth-submit", "auth-back"],
+    mustContain: [],
+    optional: ["auth-reveal-password", "auth-reveal-confirm"],
+    absent: ["auth-email", "auth-mode-toggle"],
   },
 };
 
@@ -153,7 +177,7 @@ async function checkStateContract(page, state, scope) {
   const checks = [];
   if (!contract) return checks;
   const sample = await page.evaluate(
-    async ({ required, mustContain, optional }) => {
+    async ({ required, mustContain, optional, absent }) => {
       const isVisible = (el) => {
         if (!el) return false;
         const rect = el.getBoundingClientRect();
@@ -166,9 +190,15 @@ async function checkStateContract(page, state, scope) {
       for (const testid of required) result[testid] = { present: Boolean(one(testid)), visible: isVisible(one(testid)) };
       for (const [testid] of mustContain) result[testid] = { present: Boolean(one(testid)), visible: isVisible(one(testid)), count: count(testid) };
       for (const testid of optional) result[testid] = { present: Boolean(one(testid)), visible: isVisible(one(testid)), optional: true };
+      for (const testid of absent) result[testid] = { present: Boolean(one(testid)), visible: isVisible(one(testid)), absentExpected: true };
       return result;
     },
-    { required: contract.required, mustContain: contract.mustContain, optional: contract.optional },
+    {
+      required: contract.required,
+      mustContain: contract.mustContain,
+      optional: contract.optional,
+      absent: contract.absent || [],
+    },
   );
 
   const missing = contract.required.filter((testid) => !sample[testid]?.present);
@@ -193,6 +223,21 @@ async function checkStateContract(page, state, scope) {
       status: entry?.count >= minCount ? "PASS" : "FAIL",
       detail: `count=${entry?.count ?? 0} visible=${entry?.visible ?? false} (expected ≥${minCount})`,
       evidence: entry || null,
+      ...scope,
+    });
+  }
+  const absentIds = contract.absent || [];
+  if (absentIds.length > 0) {
+    const unexpected = absentIds.filter((testid) => sample[testid]?.present);
+    checks.push({
+      section: "runtime",
+      name: "Removed/absent test ids stay absent",
+      status: unexpected.length === 0 ? "PASS" : "FAIL",
+      detail:
+        unexpected.length === 0
+          ? `absent as expected: [${absentIds.join(", ")}]`
+          : `unexpectedly present: [${unexpected.join(", ")}] (frontend contract removed these)`,
+      evidence: Object.fromEntries(absentIds.map((testid) => [testid, sample[testid] || null])),
       ...scope,
     });
   }
@@ -479,7 +524,13 @@ async function main() {
 
           if (fixture) {
             const states = pickStates(buildStates(fixture));
-            meta.states = states.map((state) => ({ id: state.id, label: state.label, context: state.context || "main" }));
+            meta.states = states.map((state) => ({
+              id: state.id,
+              label: state.label,
+              context: state.context || "main",
+              authFlow: Boolean(state.authFlow),
+              auditViewports: state.auditViewports || null,
+            }));
             results.add({
               section: "fixture",
               name: "Audited state list",
@@ -536,7 +587,10 @@ async function main() {
                 // Fallback: sign in through the UI once (also exercises the login form).
                 try {
                   await gotoAndSettle(mainPage, appUrl("/masuk"), { waitFor: '[data-testid="page-masuk"]' });
+                  await mainPage.waitForSelector('[data-testid="auth-email"]', { visible: true, timeout: 15_000 });
                   await mainPage.type('[data-testid="auth-email"]', fixture.account.email, { delay: 5 });
+                  await mainPage.click('[data-testid="auth-submit"]');
+                  await mainPage.waitForSelector('[data-testid="auth-password"]', { visible: true, timeout: 20_000 });
                   await mainPage.type('[data-testid="auth-password"]', fixture.account.password, { delay: 5 });
                   await mainPage.click('[data-testid="auth-submit"]');
                   await mainPage.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 20_000 });
@@ -740,6 +794,86 @@ async function main() {
                           ...scope,
                         });
                       }
+                    }
+                  }
+                }
+
+                // Invite-only login steps (identify → password / create-password). Audited on
+                // a deliberately small viewport subset: /api/auth/identify is rate limited
+                // 10/5min per IP+email and the full interactive matrix is covered by e2e.
+                const authFlowStates = states.filter((state) => state.authFlow);
+                for (const state of authFlowStates) {
+                  for (const viewportId of state.auditViewports || ["390"]) {
+                    const viewport = viewports.find((item) => item.id === viewportId);
+                    if (!viewport) continue;
+                    await applyViewport(anonPage, viewport);
+                    await emulateColorScheme(anonPage, "light");
+                    anonCapture.reset();
+                    const navigation = await gotoAndSettle(anonPage, appUrl(state.path), {
+                      waitFor: state.waitFor,
+                      timeoutMs: 20_000,
+                    });
+                    let reached = true;
+                    let reachError = null;
+                    if (navigation.ok) {
+                      try {
+                        await reachState(anonPage, state, fixture);
+                      } catch (error) {
+                        reached = false;
+                        reachError = error.message;
+                      }
+                    }
+                    const scope = { state: state.id, viewport: viewport.id, theme: "light", context: "anonymous" };
+                    results.add({
+                      section: "runtime",
+                      name: "State reachable",
+                      status: navigation.ok && reached ? "PASS" : "FAIL",
+                      detail:
+                        navigation.ok && reached
+                          ? `${state.path} → ${state.label} reached in ${navigation.elapsedMs}ms`
+                          : `navigation=${navigation.navigationError || "ok"} ready=${navigation.readyError || "ok"} reach=${reachError || "ok"}`,
+                      evidence: { url: navigation.url, navigation, reachError },
+                      ...scope,
+                    });
+                    results.addMany(captureChecks(anonCapture, scope));
+                    if (!navigation.ok || !reached) {
+                      await artifacts
+                        .screenshot(anonPage, `audit-fail-${state.id}-${viewport.id}.png`)
+                        .catch(() => null);
+                      continue;
+                    }
+                    try {
+                      await settlePage(anonPage, { timeoutMs: 1_500 });
+                      const raw = await collectPageAudit(anonPage, { viewport, theme: "light" });
+                      results.addMany(
+                        pageAuditChecks(raw, {
+                          stateId: state.id,
+                          stateName: state.label,
+                          viewport,
+                          theme: "light",
+                          context: "anonymous",
+                        }),
+                      );
+                      results.addMany(await checkStateContract(anonPage, state, scope));
+                      if (state.screenshot) {
+                        const shot = await artifacts.screenshot(anonPage, `audit-${state.id}-${viewport.id}.png`);
+                        screenshots.push({
+                          state: state.id,
+                          viewport: viewport.id,
+                          theme: "light",
+                          file: shot.rel,
+                          bytes: shot.buffer.length,
+                          size: readPngSize(shot.buffer),
+                        });
+                      }
+                    } catch (error) {
+                      results.add({
+                        section: "runtime",
+                        name: "Page audit executed",
+                        status: "FAIL",
+                        detail: `auth-flow audit evaluation failed: ${error.message}`,
+                        ...scope,
+                      });
                     }
                   }
                 }

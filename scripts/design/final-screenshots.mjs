@@ -116,8 +116,28 @@ async function signIn(page) {
     page.waitForSelector('[data-testid="page-hari-ini"]', { timeout: 20000 }).then(() => "app"),
   ]).catch(() => "unknown");
   if (state === "login") {
-    await page.type('[data-testid="auth-email"]', "demo@ponica.local");
-    await page.type('[data-testid="auth-password"]', "demo-password-123");
+    // Invite-only flow: e-mail → identify → password step. Fill React-controlled inputs
+    // deterministically (keystroke bursts can be dropped on slow headless runs).
+    const fill = async (testid, value) => {
+      await page.waitForSelector(`[data-testid="${testid}"]`, { timeout: 20000 });
+      await page.evaluate(
+        (id, next) => {
+          const el = document.querySelector(`[data-testid="${id}"]`);
+          if (!(el instanceof HTMLInputElement)) throw new Error(`not an input: ${id}`);
+          el.focus();
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+          setter?.call(el, next);
+          el.dispatchEvent(new Event("input", { bubbles: true }));
+        },
+        testid,
+        value,
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    };
+    await fill("auth-email", "demo@ponica.local");
+    await page.click('[data-testid="auth-submit"]');
+    await page.waitForSelector('[data-testid="auth-password"]', { timeout: 20000 });
+    await fill("auth-password", "demo-password-123");
     await page.click('[data-testid="auth-submit"]');
   }
   await page.waitForSelector('[data-testid="page-hari-ini"]', { timeout: 30000 });

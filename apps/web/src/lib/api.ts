@@ -10,15 +10,19 @@ import type {
   CreateBatchInput,
   CreateCropInput,
   CreateSystemInput,
+  CreateUserInput,
   CropResponse,
   CropsResponse,
   DashboardResponse,
+  IdentifyInput,
+  IdentifyResponse,
   Locale,
   LogResponse,
   LogsResponse,
   NoteInput,
   ScanResponse,
   SessionResponse,
+  SetPasswordInput,
   SettingsResponse,
   SignInInput,
   SignUpInput,
@@ -34,6 +38,8 @@ import type {
   UpdateCropInput,
   UpdateSettingsInput,
   UpdateSystemInput,
+  UserResponse,
+  UsersResponse,
   VapidKeyResponse,
   VersionResponse,
 } from "@ponica/shared";
@@ -176,6 +182,25 @@ export const api = {
   },
   signOut(): Promise<void> {
     return request<void>("/auth/sign-out", { method: "POST" });
+  },
+  /** Step 1 of sign-in: identify a provisioned account (never registers). */
+  identify(input: IdentifyInput): Promise<IdentifyResponse> {
+    return request<IdentifyResponse>("/auth/identify", jsonInit("POST", input));
+  },
+  /** First login for an owner-provisioned account: choose a password and sign in. */
+  setPassword(input: SetPasswordInput): Promise<AuthResponse> {
+    return request<AuthResponse>("/auth/set-password", jsonInit("POST", input));
+  },
+
+  /* ---- household users (owner-managed) ---- */
+  users(): Promise<UsersResponse> {
+    return request<UsersResponse>("/users");
+  },
+  addUser(input: CreateUserInput): Promise<UserResponse> {
+    return request<UserResponse>("/users", jsonInit("POST", input));
+  },
+  removeUser(id: string): Promise<void> {
+    return request<void>(`/users/${segment(id)}`, { method: "DELETE" });
   },
 
   /* ---- dashboard ---- */

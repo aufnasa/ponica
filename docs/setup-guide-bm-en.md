@@ -71,8 +71,9 @@ pnpm deploy
 
 1. Buka `https://ponica.<subdomain>.workers.dev` (URL dicetak selepas deploy).
 2. Skrin **Masuk** muncul dalam Bahasa Melayu.
-3. Pilih **Cipta akaun** — akaun pertama menjadi **pemilik** dan pendaftaran awam ditutup
-   secara automatik.
+3. Pilih **Cipta akaun** — akaun pertama menjadi **pemilik** instance. Selepas itu tiada
+   pendaftaran awam: pemilik menambah ahli keluarga di **Tetapan → Akaun**, dan setiap ahli
+   menetapkan kata laluan sendiri semasa log masuk pertama.
 4. Masukkan emel + kata laluan (minimum 8 aksara) dan masuk.
 
 ### Langkah 4 — Cipta sistem pertama
@@ -93,7 +94,7 @@ sudah dipasang di skrin utama (iOS 16.4 ke atas).
 ### Selesai — semak senarai ini
 
 - [ ] URL produksi dibuka dan skrin Masuk berbahasa Melayu kelihatan
-- [ ] Akaun pemilik dicipta; pendaftaran awam ditutup di **Tetapan → Akaun**
+- [ ] Akaun pemilik dicipta; tiada pendaftaran awam (ahli ditambah di **Tetapan → Akaun**)
 - [ ] Satu sistem + satu batch berjaya dicipta dan muncul di **Hari Ini**
 - [ ] Tarikh tuaian dan tarikh semai seterusnya dipaparkan pada kad hijau Zero-Gap
 - [ ] Aplikasi dipasang di telefon dan peringatan dihidupkan
@@ -175,8 +176,9 @@ pnpm deploy
 
 1. Open `https://ponica.<subdomain>.workers.dev` (the URL printed after deploy).
 2. The **Masuk / Sign in** screen appears (BM by default — switch to EN at the top).
-3. Choose **Create account** — the first account becomes the **owner** and public sign-ups close
-   automatically.
+3. Choose **Create account** — the first account becomes the instance **owner**. After that there is
+   no public sign-up: the owner adds household members in **Tetapan → Akaun**, and each member sets
+   their own password on first sign-in.
 4. Enter an email + password (8 characters minimum) and sign in.
 
 ### Step 4 — Create your first system
@@ -197,7 +199,7 @@ reminders at 08:00. On iPhone, notifications only work for the PWA installed to 
 ### Done — check this list
 
 - [ ] Production URL opens with the BM sign-in screen
-- [ ] Owner account created; public sign-ups are closed in **Tetapan → Akaun**
+- [ ] Owner account created; no public sign-up (members are added in **Tetapan → Akaun**)
 - [ ] One system + one batch created and visible on **Hari Ini**
 - [ ] Harvest date and next sow date shown on the deep-green Zero-Gap card
 - [ ] App installed on the phone and reminders enabled

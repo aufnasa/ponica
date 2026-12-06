@@ -1,8 +1,11 @@
 import type { PushPayload } from "./web-push.js";
 import { describe, expect, it } from "vitest";
 import {
+  buildHouseholdReminderInputs,
   buildReminderNotifications,
   testNotification,
+  type HouseholdMember,
+  type HouseholdReminderBatch,
   type ReminderBatch,
   type ReminderInput,
 } from "./reminders.js";
@@ -125,5 +128,102 @@ describe("reminder builder", () => {
       locale: "ms",
     });
     expect(testNotification("en").title).toBe("Test notification");
+  });
+});
+
+describe("cron fan-out across household members", () => {
+  it("builds one localized notification per active member for a shared due batch", () => {
+    const dueBatch: HouseholdReminderBatch = {
+      ownerId: "owner-1",
+      batch: {
+        batchId: "batch-1",
+        systemName: "Sistem Balkoni",
+        cropNameEn: "Water Spinach",
+        cropNameMs: "Kangkung",
+        stage: "vegetative",
+        nextGerminateAt: null,
+        nextAbDueAt: NOW,
+        expectedHarvestAt: NOW + 10 * DAY,
+        childBatchId: null,
+      },
+    };
+    const membersByOwner = new Map<string, HouseholdMember[]>([
+      [
+        "owner-1",
+        [
+          { userId: "owner-1", locale: "ms", prefs: PREFS },
+          { userId: "member-1", locale: "en", prefs: PREFS },
+          // invited accounts cannot sign in yet and must not receive reminders
+        ],
+      ],
+    ]);
+    const inputs = buildHouseholdReminderInputs([dueBatch], membersByOwner);
+    expect(inputs).toHaveLength(2);
+    const reminders = buildReminderNotifications(inputs, NOW);
+    expect(reminders.map((reminder) => `${reminder.userId}:${reminder.kind}`)).toEqual([
+      "member-1:ab_topup",
+      "owner-1:ab_topup",
+    ]);
+    const byUser = new Map(reminders.map((reminder) => [reminder.userId, reminder.notification]));
+    expect(byUser.get("owner-1")?.body).toBe("Top-up AB untuk Sistem Balkoni hari ini.");
+    expect(byUser.get("member-1")?.body).toBe("AB top-up for Sistem Balkoni today.");
+    expect(byUser.get("member-1")?.locale).toBe("en");
+  });
+
+  it("respects each member's own push preferences", () => {
+    const dueBatch: HouseholdReminderBatch = {
+      ownerId: "owner-1",
+      batch: {
+        batchId: "batch-1",
+        systemName: "Sistem Balkoni",
+        cropNameEn: "Water Spinach",
+        cropNameMs: "Kangkung",
+        stage: "vegetative",
+        nextGerminateAt: NOW,
+        nextAbDueAt: NOW,
+        expectedHarvestAt: NOW + 10 * DAY,
+        childBatchId: null,
+      },
+    };
+    const membersByOwner = new Map<string, HouseholdMember[]>([
+      [
+        "owner-1",
+        [
+          { userId: "owner-1", locale: "ms", prefs: PREFS },
+          {
+            userId: "member-1",
+            locale: "ms",
+            prefs: { pushGerminate: true, pushAb: false, pushHarvest: false },
+          },
+        ],
+      ],
+    ]);
+    const notifications = buildReminderNotifications(
+      buildHouseholdReminderInputs([dueBatch], membersByOwner),
+      NOW,
+    );
+    expect(notifications.map((reminder) => `${reminder.userId}:${reminder.kind}`)).toEqual([
+      "member-1:germinate",
+      "owner-1:germinate",
+      "owner-1:ab_topup",
+    ]);
+  });
+
+  it("produces no inputs for a household with no active members", () => {
+    const dueBatch: HouseholdReminderBatch = {
+      ownerId: "owner-without-members",
+      batch: {
+        batchId: "batch-1",
+        systemName: "S",
+        cropNameEn: "Lettuce",
+        cropNameMs: "Salad",
+        stage: "vegetative",
+        nextGerminateAt: null,
+        nextAbDueAt: NOW,
+        expectedHarvestAt: NOW + 5 * DAY,
+        childBatchId: null,
+      },
+    };
+    expect(buildHouseholdReminderInputs([dueBatch], new Map())).toEqual([]);
   });
 });

@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env.js";
 import { ApiError } from "../lib/api-error.js";
-import { requireUser } from "../lib/http.js";
+import { requireDataUserId } from "../lib/http.js";
 
 /**
  * `GET /api/photos/:key{.+}` — private R2 proxy. The key is namespaced by user id, so a
@@ -10,9 +10,11 @@ import { requireUser } from "../lib/http.js";
 export const photoRoutes = new Hono<AppEnv>();
 
 photoRoutes.get("/:key{.+}", async (c) => {
-  const user = requireUser(c);
+  // Shared household photos are namespaced by the owner (dataUserId): every member who
+  // belongs to that household can read them.
+  const dataUserId = requireDataUserId(c);
   const key = c.req.param("key");
-  if (!key.startsWith(`photos/${user.id}/`)) {
+  if (!key.startsWith(`photos/${dataUserId}/`)) {
     throw new ApiError("NOT_FOUND", "Photo not found.", 404);
   }
   const object = await c.env.PHOTOS.get(key);

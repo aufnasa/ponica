@@ -1,70 +1,314 @@
-/* Masuk page — scoped by .page-masuk. Tokens only. */
+/* Auth screens (Masuk) — Finora-style calm card on the canvas. Tokens only. */
 
-.page-masuk {
+.auth-screen {
   display: grid;
-  gap: var(--space-5);
+  place-items: center;
   width: 100%;
-  max-width: 28rem;
-  margin-inline: auto;
+  min-height: 100dvh;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--space-6))
+    calc(env(safe-area-inset-right, 0px) + var(--gutter))
+    calc(env(safe-area-inset-bottom, 0px) + var(--space-6))
+    calc(env(safe-area-inset-left, 0px) + var(--gutter));
+  background: var(--canvas);
 }
 
-.page-masuk__lang {
+.auth-card {
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(26rem, 100%);
+  padding: var(--space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--r-2xl);
+  box-shadow: var(--shadow-sm);
 }
 
-.page-masuk__mode {
-  display: grid;
+@media (min-width: 30rem) {
+  .auth-card {
+    padding: var(--space-6);
+  }
 }
 
-.page-masuk__stack {
-  display: grid;
+/* ---------- Head ---------- */
+
+.auth-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.auth-brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-3);
   min-width: 0;
 }
 
-.page-masuk__steps-title {
-  margin: 0;
+.auth-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.auth-brand-tile {
+  display: block;
+  border-radius: var(--r-sm);
+  flex: 0 0 auto;
+}
+
+.auth-brand-word {
   font-size: var(--text-h2);
-  font-weight: 650;
-  line-height: 1.25;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1;
   color: var(--text);
 }
 
-.page-masuk__body {
-  margin: 0;
-  font-size: var(--text-body);
-  line-height: 1.55;
-  color: var(--text-2);
+.auth-lang {
+  flex: 0 0 auto;
 }
 
-.page-masuk__step-list {
-  display: grid;
-  gap: var(--space-2);
-  margin: 0;
-  padding-inline-start: var(--space-5);
-  font-size: var(--text-body);
-  line-height: 1.55;
-  color: var(--text-2);
+.auth-lang .segmented {
+  width: auto;
 }
 
-.page-masuk__step-list li::marker {
-  color: var(--leaf);
+.auth-lang .segment {
+  padding-inline: var(--space-3);
+  font-size: var(--text-2xs);
   font-weight: 650;
 }
 
-.page-masuk__form {
+.auth-title {
+  margin: var(--space-3) 0 0;
+  font-size: var(--text-title);
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  line-height: 1.12;
+  color: var(--text);
+  text-wrap: balance;
+}
+
+.auth-sub {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  color: var(--text-2);
+  text-wrap: pretty;
+}
+
+/* ---------- Mode + first-run steps ---------- */
+
+.auth-mode {
+  margin-top: calc(var(--space-1) * -1);
+}
+
+.auth-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.auth-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
+}
+
+.auth-step-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-xs);
+}
+
+.auth-step-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.auth-step-icon--leaf {
+  background: var(--tone-leaf-bg);
+  color: var(--tone-leaf-fg);
+}
+
+.auth-step-icon--water {
+  background: var(--tone-water-bg);
+  color: var(--tone-water-fg);
+}
+
+.auth-step-icon--sun {
+  background: var(--tone-sun-bg);
+  color: var(--tone-sun-fg);
+}
+
+.auth-inline-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--water-soft);
+  color: var(--water);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.auth-inline-note svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+}
+
+/* ---------- Form ---------- */
+
+.auth-form {
   display: grid;
   gap: var(--space-4);
+  min-width: 0;
 }
 
-.page-masuk__inline-action {
+.auth-control {
+  position: relative;
   display: flex;
-  margin-top: var(--space-3);
+  align-items: center;
+  min-width: 0;
 }
 
-@media (min-width: 56rem) {
-  .page-masuk {
-    max-width: 32rem;
-  }
+.auth-control-icon {
+  position: absolute;
+  left: var(--space-3);
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  pointer-events: none;
+}
+
+.auth-control-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.auth-input.input {
+  /* room for the leading icon and the trailing reveal button (≥44 px target) */
+  padding-left: calc(var(--space-3) + 18px + var(--space-2));
+  padding-right: calc(var(--tap) + var(--space-1));
+}
+
+.auth-control:focus-within .auth-control-icon {
+  color: var(--leaf-strong);
+}
+
+.auth-reveal.icon-btn {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: var(--tap);
+  height: var(--tap);
+  color: var(--text-3);
+}
+
+.auth-reveal.icon-btn:active {
+  transform: translateY(-50%) scale(0.94);
+}
+
+.auth-submit {
+  margin-top: var(--space-1);
+}
+
+.auth-form-note {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+}
+
+.auth-form-note svg {
+  flex: 0 0 auto;
+  color: var(--alert);
+}
+
+/* ---------- Foot ---------- */
+
+.auth-foot {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.auth-privacy {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-2xs);
+  line-height: 1.5;
+}
+
+.auth-privacy svg {
+  flex: 0 0 auto;
+  margin-top: 1px;
+  color: var(--leaf-strong);
+}
+
+/* ---------- Invite-only flow: identity row + loading ---------- */
+
+.auth-identity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.auth-identity-main {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.auth-identity-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+.auth-identity-email {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 650;
+  color: var(--text);
+}
+
+.auth-change-email {
+  flex: 0 0 auto;
+}
+
+.auth-loading {
+  display: grid;
+  min-width: 0;
 }

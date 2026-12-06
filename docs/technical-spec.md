@@ -255,7 +255,9 @@ All `/api/*` routes (except `/api/auth/*` and `/api/health`) require a valid **B
 
 | Method | Endpoint | Purpose |
 |:---|:---|:---|
-| `ALL` | `/api/auth/*` | Better Auth sign-up, login, session management |
+| `ALL` | `/api/auth/*` | Session management; first-run owner registration only (`sign-up`), then `identify` → `set-password` for owner-provisioned members |
+| `GET/POST` | `/api/users` | Owner-only household member provisioning |
+| `DELETE` | `/api/users/:id` | Owner-only member removal |
 | `GET` | `/api/dashboard` | Today's tasks (germinate, AB top-up, harvest), active batches, overlap timeline |
 | `GET/POST` | `/api/systems` | List / create hydroponic setups |
 | `PATCH/DELETE` | `/api/systems/:id` | Update / delete a setup |
@@ -333,7 +335,9 @@ Uses the **D1 binding name (`DB`)** so migrations succeed even if the user renam
 ## 9. Security & Cost Guardrails
 
 * **Zero Surprise Billing:** Runs entirely on Cloudflare's Free Tier (Workers, D1, R2, KV, Workers AI 10K Neurons/day). Workers AI free tier hard-stops with an error rather than billing overages.
-* **Single-Owner Lock Option:** Because each instance is private/self-hosted, Better Auth supports an `ALLOW_SIGNUPS` / first-user-locks-registration pattern (first registered account becomes the owner; optional toggle in Settings to disable public signups so strangers can't register on a user's `.workers.dev` URL).
+* **Registration model (as built):** there is no public registration. A fresh instance lets the first
+  visitor create the owner account; every later account is provisioned by the owner in Settings and
+  completes a first-login password setup. Household members share the owner's garden data.
 * **Photo Access Control:** R2 bucket is private (no public URL); photos are served through an authenticated Hono route (`GET /api/photos/:key`) that verifies `batch.user_id === session.user.id`.
 
 ---

@@ -53,36 +53,37 @@ async function evaluateRetry(fn, attempts = 8) {
 }
 
 /* ---------------- boot + login ---------------- */
-await page.goto(`${BASE}/`, { waitUntil: "networkidle2", timeout: 45000 });
-const landing = await page.waitForSelector('[data-testid="page-masuk"], [data-testid="page-hari-ini"]', { timeout: 20000 });
-const landingId = await landing.evaluate((el) => el.getAttribute("data-testid"));
-if (landingId === "page-masuk") {
-  // The dev instance rate-limits repeated sign-ins (10/5 min) — that is real behaviour.
-  // Wait out a 429 once instead of mis-reporting the app as broken.
-  for (let attempt = 1; attempt <= 2; attempt += 1) {
-    await page.type('[data-testid="auth-email"]', "lead-dev@ponica.local");
-    await page.type('[data-testid="auth-password"]', "lead-dev-password");
-    await page.click('[data-testid="auth-submit"]');
-    try {
-      await page.waitForSelector('[data-testid="page-hari-ini"]', { timeout: 12000 });
-      break;
-    } catch (error) {
-      const retryHint = await page.evaluate(() => document.body.innerText.match(/(\d+)\s*(saat|seconds?)/i)?.[1] ?? null);
-      if (attempt === 2) throw error;
-      await delay(Number(retryHint ?? 20) * 1000 + 2000);
-      await page.evaluate(() => {
-        const email = document.querySelector('[data-testid="auth-email"]');
-        if (email instanceof HTMLInputElement) email.value = "";
-      });
-      await page.click('[data-testid="auth-email"]', { clickCount: 3 });
-      await page.keyboard.press("Backspace");
-      await page.click('[data-testid="auth-password"]', { clickCount: 3 });
-      await page.keyboard.press("Backspace");
+// Sign in through the API (the invite-only UI flow itself is covered by auth-flow-check and
+// QA's e2e) and hand the session cookie to the browser — deterministic and rate-limit aware.
+async function apiSessionCookie() {
+  const credentials = { email: "lead-dev@ponica.local", password: "lead-dev-password" };
+  for (let attempt = 1; attempt <= 3; attempt += 1) {
+    const response = await fetch(`${BASE}/api/auth/sign-in`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(credentials),
+    });
+    if (response.ok) {
+      const cookies = typeof response.headers.getSetCookie === "function" ? response.headers.getSetCookie() : [];
+      const session = cookies.find((cookie) => cookie.startsWith("ponica_session="));
+      if (!session) throw new Error("sign-in returned no session cookie");
+      return session.split(";")[0].split("=")[1];
     }
+    if (response.status === 429) {
+      const body = await response.json().catch(() => null);
+      const waitMs = Number(body?.error?.retryAfterSeconds ?? 15) * 1000 + 2000;
+      await delay(waitMs);
+      continue;
+    }
+    throw new Error(`Sign-in failed: ${response.status}`);
   }
-} else {
-  await page.waitForSelector('[data-testid="page-hari-ini"]', { timeout: 30000 });
+  throw new Error("Sign-in kept being rate limited");
 }
+
+const sessionToken = await apiSessionCookie();
+await page.setCookie({ name: "ponica_session", value: sessionToken, url: BASE });
+await page.goto(`${BASE}/`, { waitUntil: "networkidle2", timeout: 45000 });
+await page.waitForSelector('[data-testid="page-hari-ini"]', { timeout: 30000 });
 await page.waitForNetworkIdle({ timeout: 12000 }).catch(() => {});
 await delay(900);
 check("app boots signed-in on the dashboard", true);

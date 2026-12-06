@@ -86,11 +86,17 @@ export function applyLocale(locale: Locale): void {
 }
 
 /** Switch the UI language instantly, persist it, and sync the server when signed in. */
-export function setLocale(locale: Locale): void {
+export interface SetLocaleOptions {
+  /** Skip the fire-and-forget server sync (used by the anonymous auth screen). */
+  syncServer?: boolean;
+}
+
+export function setLocale(locale: Locale, options?: SetLocaleOptions): void {
   if (!isLocale(locale)) return;
   const changed = getLocale() !== locale;
   applyLocale(locale);
   if (!changed) return;
+  if (options?.syncServer === false) return;
   // Fire-and-forget: unauthenticated use must never surface an error.
   void import("./api")
     .then(({ api }) => api.updateSettings({ language: locale }))

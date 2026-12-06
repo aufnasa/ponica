@@ -131,10 +131,26 @@ export const unsubscribeSchema = z.object({
 export const updateSettingsSchema = z.object({
   language: localeSchema.optional(),
   theme: themeSchema.optional(),
-  signupsOpen: z.boolean().optional(),
   pushGerminate: z.boolean().optional(),
   pushAb: z.boolean().optional(),
   pushHarvest: z.boolean().optional(),
+});
+
+/** Login step 1 — identify an existing, owner-provisioned account. */
+export const identifySchema = z.object({
+  email: emailSchema,
+});
+
+/** First login for an owner-provisioned account: choose a password, then sign in. */
+export const setPasswordSchema = z.object({
+  email: emailSchema,
+  password: z.string().min(8).max(200),
+});
+
+/** Owner-only: provision a household member (password is set by the member on first login). */
+export const createUserSchema = z.object({
+  email: emailSchema,
+  name: z.string().trim().max(80).optional(),
 });
 
 export const deleteAccountSchema = z.object({
@@ -158,6 +174,9 @@ export type CancelBatchInput = z.infer<typeof cancelBatchSchema>;
 export type AiScanResultInput = z.infer<typeof aiScanResultSchema>;
 export type SubscribeInput = z.infer<typeof subscribeSchema>;
 export type UpdateSettingsInput = z.infer<typeof updateSettingsSchema>;
+export type IdentifyInput = z.infer<typeof identifySchema>;
+export type SetPasswordInput = z.infer<typeof setPasswordSchema>;
+export type CreateUserInput = z.infer<typeof createUserSchema>;
 
 /** Map-friendly labels used by the UI for the three task kinds. */
 export const TASK_KINDS = ["germinate", "ab_topup", "harvest"] as const;

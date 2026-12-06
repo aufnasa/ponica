@@ -22,6 +22,17 @@ export function requireUser(c: AppContext): AuthUser {
   return user;
 }
 
+/**
+ * Owner account id that owns the shared household garden data. Domain routes must scope
+ * queries with this (not `requireUser(c).id`) so every household member sees one garden.
+ */
+export function requireDataUserId(c: AppContext): string {
+  requireUser(c);
+  const dataUserId = c.get("dataUserId");
+  if (!dataUserId) throw new ApiError("AUTH_REQUIRED", "Sign in required.", 401);
+  return dataUserId;
+}
+
 export function isSecureRequest(c: AppContext): boolean {
   return isHttpsRequest(c.req.url, c.req.header("x-forwarded-proto"));
 }

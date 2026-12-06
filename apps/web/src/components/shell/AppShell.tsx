@@ -31,6 +31,12 @@ function LoginShell() {
   useEffect(() => {
     document.title = `${t("nav.masuk")} · ${t("app.name")}`;
   }, [t, i18n.language]);
+
+  // Signed out (or first visit): drop the previous account's cached domain data here, after
+  // navigation, so no mounted query refetches with a dead session.
+  useEffect(() => {
+    queryClient.clear();
+  }, []);
   return (
     <ToastProvider>
       <div className="app">

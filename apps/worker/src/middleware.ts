@@ -6,6 +6,7 @@ import { toUser } from "./db/mappers.js";
 import { sessions, users } from "./db/schema.js";
 import type { AppEnv } from "./env.js";
 import { ApiError } from "./lib/api-error.js";
+import { dataUserIdFor } from "./services/household.js";
 import { SESSION_COOKIE, hashSessionToken } from "./services/sessions.js";
 
 /**
@@ -19,6 +20,7 @@ import { SESSION_COOKIE, hashSessionToken } from "./services/sessions.js";
 export const attachNow: MiddlewareHandler<AppEnv> = async (c, next) => {
   c.set("now", Date.now());
   c.set("user", null);
+  c.set("dataUserId", "");
   c.set("tokenHash", null);
   await next();
 };
@@ -83,7 +85,14 @@ export const attachSession: MiddlewareHandler<AppEnv> = async (c, next) => {
     const row = rows[0];
     if (row) {
       if (row.expiresAt > c.get("now")) {
-        c.set("user", toUser(row.user));
+        const user = toUser(row.user);
+        c.set("user", user);
+        // Shared household garden data is scoped to the owner account id.
+        c.set("dataUserId", dataUserIdFor({
+          id: row.user.id,
+          isOwner: row.user.isOwner,
+          householdId: row.user.householdId,
+        }));
       } else {
         await db.delete(sessions).where(eq(sessions.tokenHash, tokenHash));
       }

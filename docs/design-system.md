@@ -64,8 +64,12 @@ hydroponics (net pots/slots) and as a beginning (one plant), and it scales to a 
 - Primary lockup: mark in a 32 px rounded-square tile + wordmark `ponica` in the display face, lowercase,
   with the dot of the `i` left as a normal tittle (no leaf substitution).
 - Do not put the mark on a photo, in a gradient, or inside another shape.
-- The mark is a **concept**: draw the SVG once, generate favicon/PWA icons from it, never hand-edit raster
-  assets. Until the SVG exists, ship the wordmark alone rather than a placeholder glyph.
+- The mark is implemented once as SVG (`apps/web/public/icons/brand-mark.svg`); favicon and PWA icons are
+  generated from it by `scripts/generate-icons.mjs`. Never hand-edit raster assets.
+- **UI icons are [Tabler Icons](https://tabler.io/icons)**, wrapped in one adapter
+  (`apps/web/src/components/ui/icons.tsx`, 20 px default, 1.75 stroke, `currentColor`, always
+  `aria-hidden`). Swap the library in that file only. The brand mark, crop glyphs (`CropIcon`) and
+  hydroponic method glyphs (`MethodIcon`) are identity drawings, not UI icons, and stay hand-drawn.
 
 ### 2.2 Voice
 
@@ -226,6 +230,7 @@ primitives from a view. Everything below is a class/behaviour contract, not a co
 | Sheets | `.sheet` (grabber, backdrop) → `.sheet-head`, `.sheet-body` (the only nested scroller), `.sheet-foot` (sticky primary). Mobile bottom sheet; desktop centred dialog ≤40rem. Focus trap, Escape, focus restore, scroll lock, reduced motion → no slide |
 | Feedback | `.note` + `--warn/--danger/--info/--leaf/--inset` > `.note-icon + .note-body`; `.toast-region > .toast`; `.empty`; `.disclosure`; `.stat`/`.stat-grid`; `.chip`; `.avatar`; `.table-wrap` (desktop only) |
 | PWA | `.update-banner` (top, in-flow, one primary "Muat semula" + dismiss); `.push-prompt` (explains value before the browser permission); `.offline-banner` ("Luar talian — log disimpan pada peranti") |
+| Auth (Masuk) | `.auth-screen` (canvas, safe-area padded, one centred card) > `.auth-card` with `.auth-brand-row` (mark + wordmark + BM/EN segmented), `.auth-title`/`.auth-sub`, `.auth-identity` row (email + "tukar e-mel"), `.auth-steps` (first-run owner registration rows with icon tiles), `.auth-form`, `.auth-control` (icon-led input) + `.auth-reveal` (44 px password reveal), one primary submit, `.auth-privacy` footnote (shield + self-hosted line). Reference: Finora auth screen; identity stays Ponica. |
 
 ### 7.1 Product components
 
@@ -310,9 +315,10 @@ germination/seedling/vegetative days, AB interval; validation that the total is 
 
 Cards: **Bahasa** (BM/EN segmented, instant, persisted), **Paparan** (System/Light/Dark; same behaviour as
 Finora), **Peringatan** (push permission state, test notification, per-type switches for semai/AB/tuai),
-**Sistem** (manage systems), **Akaun** (owner, sign-ups locked, sign out), **Data** (export/backup if
-present; delete all with inline confirm), **Perihal** (version, update check, self-hosted note), and the
-**Log keluar** destructive row at the very bottom.
+**Sistem** (manage systems), **Pengguna** (owner-only: household member list with role/status, add a
+member by e-mail + optional name, remove a member with inline confirm; members see their own account
+row and a note that the owner manages users), **Data** (delete account with inline confirm), **Perihal**
+(version, update check, self-hosted note), and the **Log keluar** destructive row at the very bottom.
 
 ### 8.8 Login and first run
 
@@ -458,7 +464,12 @@ not a screenshot.
 9. **No yield/EC/pH claims.** Out of scope for v1 and absent from the implemented UI and copy.
 10. **One intentional layout addition:** pages with a sticky action footer (Batch detail) clear the raised
     `+ Rekod` FAB so the two controls never overlap (`.sticky-foot` mobile padding).
-11. **Native interaction layer is implemented:** pointer-tracked bottom sheet (1:1 drag, velocity dismissal,
+11. **Invite-only household model:** registration exists only for the first (owner) account. The owner
+    provisions household members from Tetapan → Pengguna; members set their own password on first
+    sign-in and share the owner's garden data. Invitations are conveyed out-of-band (no e-mail
+    delivery). The `identify` step necessarily reveals whether an e-mail is provisioned on this
+    self-hosted instance; that is an accepted trade-off, rate-limited (10/5 min per IP+e-mail).
+12. **Native interaction layer is implemented:** pointer-tracked bottom sheet (1:1 drag, velocity dismissal,
     rubber-banded overshoot, keyboard-inset aware, background scroll locked), in-app photo lightbox instead
     of a new browser tab, route enter transition, scroll-to-top on tab re-tap, top-bar scroll edge effect,
     iOS standalone status-bar meta sync, and best-effort haptics. Hardware-only items (safe areas, keyboard,

@@ -5,9 +5,11 @@ import { deleteSubscriptionsByIds, loadSubscriptionsForUsers } from "./db/querie
 import { batches, crops, hydroSystems, userSettings, users } from "./db/schema.js";
 import type { Env } from "./env.js";
 import {
+  buildHouseholdReminderInputs,
   buildReminderNotifications,
+  type HouseholdMember,
+  type HouseholdReminderBatch,
   type ReminderBatch,
-  type ReminderInput,
   type ReminderPrefs,
 } from "./services/reminders.js";
 import {
@@ -18,9 +20,10 @@ import {
 } from "./services/web-push.js";
 
 /**
- * Cron reminder job (`0 0 * * *` = 08:00 MYT). Reads due batches, builds one localized
- * notification per due item respecting per-user preferences, sends it to the owner's
- * subscriptions, and prunes 404/410 endpoints. Writes no domain rows.
+ * Cron reminder job (`0 0 * * *` = 08:00 MYT). Due batches are household-scoped: each
+ * household member (owner + active members) receives the localized germinate/AB/harvest
+ * reminders for the shared garden, subject to their own preferences and locale, on their
+ * own subscriptions. Writes no domain rows; prunes 404/410 endpoints.
  */
 export interface ReminderJobResult {
   reminders: number;
@@ -40,25 +43,28 @@ function prefsFor(row: { pushGerminate: boolean; pushAb: boolean; pushHarvest: b
 export async function runReminderJob(env: Env, now: number): Promise<ReminderJobResult> {
   const db = getDb(env.DB);
 
-  const [rows, childRows] = await Promise.all([
+  const [rows, childRows, accountRows] = await Promise.all([
     db
       .select({
         batch: batches,
         system: hydroSystems,
         crop: crops,
-        user: users,
-        settings: userSettings,
+        owner: users,
       })
       .from(batches)
       .innerJoin(hydroSystems, eq(batches.systemId, hydroSystems.id))
       .innerJoin(crops, eq(batches.cropId, crops.id))
+      // Domain rows are owned by the household owner's account id (`dataUserId`).
       .innerJoin(users, eq(batches.userId, users.id))
-      .leftJoin(userSettings, eq(userSettings.userId, batches.userId))
       .where(eq(batches.status, "active")),
     db
       .select({ parentBatchId: batches.parentBatchId })
       .from(batches)
       .where(isNotNull(batches.parentBatchId)),
+    db
+      .select({ user: users, settings: userSettings })
+      .from(users)
+      .leftJoin(userSettings, eq(userSettings.userId, users.id)),
   ]);
 
   const children = new Set(
@@ -67,8 +73,22 @@ export async function runReminderJob(env: Env, now: number): Promise<ReminderJob
       .filter((id): id is string => typeof id === "string"),
   );
 
-  const inputs: ReminderInput[] = rows.map((row) => {
+  // Active members grouped by the household (owner account id) they share.
+  const membersByOwner = new Map<string, HouseholdMember[]>();
+  for (const row of accountRows) {
+    if (row.user.passwordHash === "") continue; // invited, cannot sign in yet
+    const householdId = row.user.isOwner ? row.user.id : row.user.householdId ?? row.user.id;
     const locale = (row.settings?.language ?? DEFAULT_LOCALE) as Locale;
+    const list = membersByOwner.get(householdId) ?? [];
+    list.push({
+      userId: row.user.id,
+      locale,
+      prefs: prefsFor(row.settings),
+    });
+    membersByOwner.set(householdId, list);
+  }
+
+  const householdBatches: HouseholdReminderBatch[] = rows.map((row) => {
     const batch: ReminderBatch = {
       batchId: row.batch.id,
       systemName: row.system.name,
@@ -80,16 +100,10 @@ export async function runReminderJob(env: Env, now: number): Promise<ReminderJob
       expectedHarvestAt: row.batch.expectedHarvestAt,
       childBatchId: children.has(row.batch.id) ? "child" : null,
     };
-    return {
-      owner: {
-        userId: row.user.id,
-        locale,
-        prefs: prefsFor(row.settings),
-      },
-      batch,
-    };
+    return { ownerId: row.owner.id, batch };
   });
 
+  const inputs = buildHouseholdReminderInputs(householdBatches, membersByOwner);
   const reminders = buildReminderNotifications(inputs, now);
   if (reminders.length === 0) return { reminders: 0, sent: 0, pruned: 0 };
 

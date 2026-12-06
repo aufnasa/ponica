@@ -27,6 +27,13 @@
       "denied": "Peringatan disekat oleh pelayar. Benarkannya dalam tetapan pelayar.",
       "unsubscribed": "Peringatan belum dihidupkan pada peranti ini."
     },
+    "badge": {
+      "on": "Aktif",
+      "off": "Belum dihidupkan",
+      "blocked": "Disekat",
+      "checking": "Menyemak",
+      "unsupported": "Tidak disokong"
+    },
     "enable": "Hidupkan peringatan",
     "disable": "Matikan peringatan",
     "test": "Hantar ujian",
@@ -36,14 +43,7 @@
     "typesHint": "Pilih peringatan yang anda mahu terima. Pilihan disimpan pada akaun anda.",
     "germinate": "Waktu menyemai tanaman seterusnya",
     "ab": "Top-up larutan AB",
-    "harvest": "Bila tanaman sedia dituai",
-    "badge": {
-      "on": "Aktif",
-      "off": "Belum dihidupkan",
-      "blocked": "Disekat",
-      "checking": "Menyemak",
-      "unsupported": "Tidak disokong"
-    }
+    "harvest": "Bila tanaman sedia dituai"
   },
   "systems": {
     "title": "Sistem",
@@ -53,15 +53,33 @@
     "manage": "Urus sistem"
   },
   "account": {
-    "title": "Akaun",
-    "role": "Pemilik instance",
-    "roleMember": "Ahli",
+    "title": "Akaun anda",
     "email": "E-mel",
-    "signups": {
-      "label": "Benarkan pendaftaran baharu",
-      "hint": "Apabila dimatikan, orang lain tidak boleh mencipta akaun pada instance ini."
-    },
-    "roleLabel": "Peranan"
+    "name": "Nama",
+    "roleLabel": "Peranan",
+    "users": {
+      "title": "Pengguna",
+      "intro": "Ahli baharu log masuk dengan e-mel ini untuk menetapkan kata laluan mereka sendiri.",
+      "addTitle": "Tambah pengguna",
+      "email": "E-mel ahli",
+      "name": "Nama (pilihan)",
+      "add": "Tambah pengguna",
+      "added": "{{email}} telah ditambah. Mereka boleh log masuk untuk menetapkan kata laluan.",
+      "roleOwner": "Pemilik",
+      "roleMember": "Ahli",
+      "statusActive": "Aktif",
+      "statusInvited": "Menunggu kata laluan",
+      "waiting": "Pengguna baharu berstatus menunggu sehingga mereka menetapkan kata laluan.",
+      "remove": "Buang",
+      "removeConfirm": "Buang {{name}} daripada akaun ini? Sistem, batch dan log mereka akan dipadamkan.",
+      "lockedNote": "Hanya pemilik boleh menambah atau membuang pengguna.",
+      "emailTaken": "E-mel ini sudah mempunyai akaun.",
+      "emailRequired": "Masukkan e-mel ahli.",
+      "emailInvalid": "Masukkan alamat e-mel yang sah.",
+      "nameTooLong": "Nama maksimum 80 aksara.",
+      "addFailed": "Pengguna tidak dapat ditambah. Cuba lagi.",
+      "removeFailed": "Pengguna tidak dapat dibuang. Cuba lagi."
+    }
   },
   "data": {
     "title": "Data",
@@ -74,7 +92,8 @@
     "confirmError": "Taip DELETE tepat seperti yang dipaparkan.",
     "submit": "Padam akaun",
     "cancel": "Batal",
-    "error": "Akaun tidak dapat dipadamkan. Cuba lagi."
+    "error": "Akaun tidak dapat dipadamkan. Cuba lagi.",
+    "membersFirst": "Buang semua pengguna dalam Tetapan → Pengguna dahulu, kemudian padam akaun pemilik."
   },
   "version": {
     "title": "Perihal",

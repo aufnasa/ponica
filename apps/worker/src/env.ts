@@ -40,8 +40,14 @@ export type AppEnv = {
   Variables: {
     /** Request time (epoch ms) captured once by middleware. */
     now: number;
-    /** Signed-in user, or null for anonymous requests. */
+    /** Signed-in account (owner or member), or null for anonymous requests. */
     user: AuthUser | null;
+    /**
+     * Owner account id that owns the shared household garden data. Domain routes
+     * (systems/crops/batches/dashboard/AI/photos) must use this instead of `user.id`;
+     * account-scoped routes (settings/push/account) keep using the account id.
+     */
+    dataUserId: string;
     /** SHA-256 hash of the presented session token, or null. */
     tokenHash: string | null;
   };
