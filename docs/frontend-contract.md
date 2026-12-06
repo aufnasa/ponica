@@ -473,7 +473,7 @@ scheduler).
   (`.row-metric.system-row`) with method identity tile, slots used/total figures and a progress track, plus
   a compact SlotGrid preview; empty state explaining the four methods in one line each.
 - **Sistem detail** (**Folder detail**): page head with desktop back + name + method + edit;
-  SlotGrid; batches; method guidance card from shared `METHOD_PRESETS` (never invented); AB due; add
+  SlotGrid; batches; method guide card from shared `METHOD_PRESETS` (never invented) — identity header + AB-interval fact + guidance copy + check-icon checklist; AB due; add
   batch; delete with inline confirm naming affected batches.
 - **Batch detail** (**Folder detail**): crop + method + system + slot count; StageStepper; dates
   block (semai, pindah tanam, jangkaan tuai, semaian seterusnya, AB due); overlap timeline when a next

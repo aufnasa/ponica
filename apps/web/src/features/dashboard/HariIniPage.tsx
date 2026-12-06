@@ -22,6 +22,7 @@ import {
   IconChevronRight,
   IconClock,
   IconInfo,
+  IconList,
   IconPlant,
 } from "@/components/ui/icons";
 import { BatchRow, CropIcon, OverlapTimeline, PushPrompt } from "@/components/product";
@@ -587,16 +588,23 @@ export default function HariIniPage() {
 
       {data.stats.activeBatches > 0 ? <PushPrompt variant="card" /> : null}
 
-      <div className="note note--inset dash-guide">
-        <IconInfo className="note-icon" aria-hidden="true" />
-        <div className="note-body">
-          <p className="note-title">{t("guide.title")}</p>
-          <p className="note-text">
-            {t("guide.body")}{" "}
-            {guideSystemId ? <TextLink to={`/sistem/${guideSystemId}`}>{t("guide.link")}</TextLink> : null}
-          </p>
-        </div>
-      </div>
+      {guideSystemId ? (
+        <AppLink
+          to={`/sistem/${guideSystemId}`}
+          className="card dash-guide"
+          data-testid="dash-guide"
+        >
+          <span className="dash-guide-head">
+            <span className="icon-tile tone-cyan" aria-hidden="true">
+              <IconList />
+            </span>
+            <span className="dash-guide-title">{t("guide.title")}</span>
+            <IconChevronRight className="dash-guide-chevron" aria-hidden="true" />
+          </span>
+          <span className="dash-guide-body">{t("guide.body")}</span>
+          <span className="dash-guide-action">{t("guide.link")}</span>
+        </AppLink>
+      ) : null}
 
       <Sheet
         open={harvestTask !== null}

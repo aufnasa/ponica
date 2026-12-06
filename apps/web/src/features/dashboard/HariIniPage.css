@@ -437,12 +437,77 @@
   background: var(--surface-2);
 }
 
+/* Method-guide entry: one card-sized tap target (not an inline footnote link),
+   so the whole surface answers the finger. Content text stays selectable. */
 .page-hari-ini .dash-guide {
-  max-width: 68ch;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: var(--tap);
+  padding: var(--space-4);
+  color: var(--text);
+  text-decoration: none;
+  /* A whole card is one control: no double-tap-zoom wait and no iOS link
+     preview callout. The guidance copy stays selectable. */
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  transition: background var(--dur-fast) var(--ease-out);
 }
 
-.page-hari-ini .dash-guide .note-text {
+.page-hari-ini .dash-guide-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-hari-ini .dash-guide-head .icon-tile {
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: 0 0 auto;
+}
+
+.page-hari-ini .dash-guide-title {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-h3);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-h3);
+  letter-spacing: var(--tracking-tight);
+}
+
+.page-hari-ini .dash-guide-chevron {
+  width: 1.125rem;
+  height: 1.125rem;
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+
+.page-hari-ini .dash-guide-body {
+  max-width: 68ch;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+  color: var(--text-2);
   overflow-wrap: anywhere;
+}
+
+.page-hari-ini .dash-guide-action {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+  color: var(--jade);
+}
+
+.page-hari-ini .dash-guide:active {
+  background: var(--surface-2);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .page-hari-ini .dash-guide:hover {
+    background: var(--surface-2);
+  }
 }
 
 /* ==========================================================================

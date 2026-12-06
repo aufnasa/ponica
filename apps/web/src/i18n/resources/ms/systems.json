@@ -78,6 +78,7 @@
       "bodyZero": "Tiada batch aktif. Semua log sistem ini akan dipadam. Tindakan ini tidak boleh dibatalkan.",
       "confirm": "Padam sistem",
       "cancel": "Batal"
-    }
+    },
+    "guideAbEvery": "AB setiap {{days}} hari"
   }
 }

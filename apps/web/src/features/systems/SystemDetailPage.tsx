@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  IconCheckCircle,
   IconPlus,
   Input,
   Note,
@@ -451,14 +452,30 @@ export default function SystemDetailPage() {
           </h2>
         </div>
         <div className="card">
-          <div className="card-body system-guidance">
-            <p className="system-guidance-body">{guidanceText}</p>
-            <h3 className="system-guidance-checks-title">{t("detail.checksTitle")}</h3>
-            <ul className="system-guidance-list">
-              {checks.map((check) => (
-                <li key={check}>{check}</li>
-              ))}
-            </ul>
+          <div className="card-body system-guide">
+            <div className="system-guide-head">
+              <span className={`icon-tile ${systemToneClass(system.method)}`} aria-hidden="true">
+                <MethodIcon method={system.method} />
+              </span>
+              <p className="system-guide-tagline">
+                {locale === "en" ? preset.taglineEn : preset.taglineMs}
+              </p>
+              <Badge tone="neutral" className="system-guide-fact">
+                {t("detail.guideAbEvery", { days: preset.defaultAbIntervalDays })}
+              </Badge>
+            </div>
+            <p className="system-guide-body">{guidanceText}</p>
+            <div className="system-guide-checks">
+              <h3 className="system-guide-checks-title">{t("detail.checksTitle")}</h3>
+              <ul className="system-guide-list">
+                {checks.map((check) => (
+                  <li key={check} className="system-guide-check">
+                    <IconCheckCircle className="system-guide-check-icon" aria-hidden="true" />
+                    <span>{check}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
         </div>
       </section>

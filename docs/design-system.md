@@ -412,7 +412,7 @@ with one `.task-action`; quiet `.empty-inline` state when nothing is due). Side 
 (`.card.batch-list` of `BatchRow`s), `.dash-zero-gap` — the zero-gap instrument card with
 `.zero-gap-figure`, printed date, `.badge.is-warn.badge--dot` for due, the `zero-gap-start` primary when
 due and a quiet empty state — and `.dash-activity` (`.card.activity-list` of `.row` entries). The
-`.note--inset.dash-guide` footnote closes the page. `PushPrompt` appears here only after the first batch
+the **method-guide card** (`.card.dash-guide`, one card-sized tap target with a list icon, body copy and a jade action label) closes the page and links to the first system's guide. `PushPrompt` appears here only after the first batch
 exists; the first-run empty state is "Belum ada sistem" + create CTA, never fake data.
 
 ### 8.2 Sistem — list and detail
@@ -430,7 +430,7 @@ large identity tile + name, `.system-identity`, method chip + preset tagline (`s
 `system-edit` plus add-batch actions (the add-batch action is hidden while the batches empty state shows
 its own CTA; Edit stays). Sections: summary `.card` with `.stat-grid` +
 `.progress.progress--lg` / `.progress-caption`; slots `.card` with `SlotGrid`; batches
-(`system-batch-list`, rows linking to Batch detail); method guidance `.card` from the shared preset table;
+(`system-batch-list`, rows linking to Batch detail); method guide `.card` from the shared preset table — method identity tile + tagline + AB-interval fact, then the guidance copy and a check-icon checklist (`system-guide-*`);
 AB `.card`; and a destructive delete section (`system-delete`) with an inline confirm that names the
 affected batches.
 

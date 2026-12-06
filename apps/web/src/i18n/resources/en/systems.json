@@ -78,6 +78,7 @@
       "bodyZero": "There are no active batches. All logs in this system will be deleted. This cannot be undone.",
       "confirm": "Delete system",
       "cancel": "Cancel"
-    }
+    },
+    "guideAbEvery": "AB every {{days}} days"
   }
 }
