@@ -47,7 +47,13 @@
       "harvest": "Tuai"
     },
     "photoAlt": "Foto tanaman daripada log",
-    "viewPhoto": "Lihat foto penuh"
+    "viewPhoto": "Lihat foto penuh",
+    "delete": "Padam log",
+    "deleteTitle": "Padam log ini?",
+    "deleteBody": "Log akan dipadam daripada rekod batch ini. Tarikh, peringkat dan log lain tidak berubah.",
+    "deleteConfirm": "Padam log",
+    "deleteCancel": "Batal",
+    "deleted": "Log dipadam"
   },
   "footer": {
     "topUp": "Top-up AB",

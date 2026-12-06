@@ -38,6 +38,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 | D12 | Photos are private: `GET /api/photos/:key{.+}` requires a session and a key prefixed `photos/{userId}/`. R2 has no public URL. | Spec §9. |
 | D13 | The web app reads `APP_VERSION` and upstream release info from `GET /api/version`; the update banner is in-flow and never auto-reloads mid-form. | Spec §8.3 + design-system §8.9. |
 | D14 | The dashboard's "start nursery" action is a dedicated `POST /api/batches/:id/start-nursery` endpoint in addition to the spec's route list. | Encapsulates the linked-child batch + planned crop in one atomic call, keeps the UI to one tap. |
+| D17 | **Logs are deletable, but deletion is log-only.** `DELETE /api/batches/:id/logs/:logId` removes one ledger row scoped by household owner + batch + log id and purges its R2 photo (best-effort). It never rewrites the batch's stage, dates or AB schedule, because deriving past state from a single ledger entry would invent history; the UI says this in the confirm sheet. Any household member may delete, like every other garden write. | A typo or misleading entry must be removable without destroying or falsifying the batch record; the alternative (full edit history) is far more scope than a hobby log needs. |
 | D16 | **Interactive motion is a spring system, not fixed-duration CSS.** `lib/motion.ts` implements Apple's `{damping, response}` springs (sheet `0.8/0.3`, controls `0.92/0.28`, default `1/0.35`), momentum projection and rubber-banding; every gesture starts from the live presentation value, hands release velocity into the settle, and can be re-grabbed mid-animation. Sheet, photo viewer, edge-swipe back, toast and the three controls use it; directional push/pop route transitions and the translucent sheet material complete the pass. No animation dependency was added. | Apple's fluid-interface standard: springs are interruptible and velocity-aware where CSS transitions are not; the alternatives (Motion/Framer) would add JS weight against the bundle budget and a second motion contract. Reduced motion/transparency keep their contract. |
 | D15 | **The UI uses one shared design-system contract.** `tokens.css` is the single token file (deep-navy + jade, neutral OKLCH dark, Plus Jakarta Sans), `base.css` is the shared base + a Ponica-native element layer, and `system.css` is the shared stylesheet followed by one clearly-marked shell-scroll adaptation block. Screens follow the pattern mapped in design-system §8; product content, copy and flows stay Ponica's. During the staged adoption a temporary legacy-token alias block in `tokens.css` kept not-yet-migrated CSS compiling; it was removed when the adoption completed. | One visual language and one component contract remove per-screen design drift and make the QA checks (tokens, classes, AA bar) reusable, while Ponica keeps its own product and data. |
 
@@ -362,6 +363,18 @@ records the behaviour that the docs, CI and operator guide now assume.
   permissions and pins every action to a full commit SHA; `.github/workflows/deploy.yml` adds a
   `pnpm typecheck` + `pnpm test` gate before migrating/deploying and scopes Cloudflare secrets to the
   wrangler steps only.
+
+## 6g. Deleting a log (6 December 2026)
+
+The batch ledger became deletable per entry (D17). The API deletes with one scoped statement
+(`id + batch_id + user_id`), purges the AI-scan photo key from R2 afterwards (best-effort, logged on
+failure), and returns `204`; unknown ids in that batch/household are `404`. The client uses
+`useDeleteLog(batchId)`, which invalidates the batch, logs, batches list and dashboard, and toasts
+`batch:log.deleted`. The row shows a quiet 44 px trash action in its time line; tapping it opens the
+standard spring `Sheet` with a summary of the entry and a danger confirm (`log-delete-sheet` /
+`log-delete-confirm` / `log-delete-cancel`), so destructive confirmation keeps focus trap, Escape and
+reduced-motion behaviour and never nests a modal. Offline deletes are not queued — they fail with the
+normal network error rather than pretending to succeed.
 
 ## 7. Testing strategy
 

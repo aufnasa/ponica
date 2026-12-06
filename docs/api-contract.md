@@ -182,6 +182,7 @@ planned `next_crop_id` returns `409 INVALID_INPUT` with a message naming the bat
 | POST | `/api/batches/:id/ab-topup` | `AbTopUpInput` | `BatchMutationResponse` |
 | POST | `/api/batches/:id/notes` | `NoteInput` | `LogResponse` |
 | GET | `/api/batches/:id/logs` | — | `LogsResponse` (newest first) |
+| DELETE | `/api/batches/:id/logs/:logId` | — | `204` |
 
 Rules:
 
@@ -198,6 +199,12 @@ Rules:
   conditional statement guarded by "parent still active" and "no child yet"; the partial unique
   index on `parent_batch_id` is the backstop, and a lost race returns the documented
   `409 INVALID_INPUT` ("already has a nursery batch").
+- **Delete log.** Removes one log row from the household's batch together with its R2 photo object
+  (best-effort; D1 is authoritative). The read + delete are scoped by household owner, batch id and log
+  id, so a log from another batch/household is `404 NOT_FOUND`. Deletion is **log-only**: it never
+  rewrites the batch's stage, dates, AB schedule or the other logs — deriving past state from a ledger
+  row would invent history. Any household member may delete, like every other garden write. No audit
+  event is emitted (product data, not a security event).
 - **stage.** Target must be the next stage, or `harvested` from any active stage. Skipping a stage is
   `400 INVALID_INPUT`. Advancing writes a `stage_change` log; `harvested` writes a `harvest` log, sets
   `status = completed`, and frees the slots. `stageChangedAt` updates to the change timestamp.

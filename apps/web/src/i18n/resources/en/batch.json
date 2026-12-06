@@ -47,7 +47,13 @@
       "harvest": "Harvest"
     },
     "photoAlt": "Plant photo from the log",
-    "viewPhoto": "View full photo"
+    "viewPhoto": "View full photo",
+    "delete": "Delete log",
+    "deleteTitle": "Delete this log?",
+    "deleteBody": "The entry will be removed from this batch record. Dates, stage and other logs stay unchanged.",
+    "deleteConfirm": "Delete log",
+    "deleteCancel": "Cancel",
+    "deleted": "Log deleted"
   },
   "footer": {
     "topUp": "AB top-up",

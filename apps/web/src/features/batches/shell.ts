@@ -10,6 +10,7 @@ export {
   useSystems,
   useCrops,
   useCreateBatch,
+  useDeleteLog,
   useAdvanceStage,
   useAbTopUp,
   useAiScan,

@@ -1039,6 +1039,28 @@ export function useAddNote(
   });
 }
 
+/**
+ * Delete one log entry. Deleting is log-only: the API never rewrites batch stage/dates,
+ * so invalidating the batch + logs is enough (and the dashboard activity list changes).
+ * Offline deletes are not queued — the mutation fails with the normal network error.
+ */
+export function useDeleteLog(
+  batchId: string,
+  options?: HookOptions,
+): UseMutationResult<void, ApiError, string> {
+  const resolved = resolveOptions(options);
+  return useMutation({
+    mutationFn: (logId: string) => api.deleteLog(batchId, logId),
+    onSuccess: () => {
+      invalidateBatch(batchId);
+      invalidateDashboard();
+      invalidateBatches();
+      toast.success(i18n.t("batch:log.deleted"));
+    },
+    onError: (error) => notifyError(error, resolved.suppressErrorToast),
+  });
+}
+
 export function useAiScan(
   options?: HookOptions,
 ): UseMutationResult<ScanResponse, ApiError, { batchId: string; file: Blob }> {

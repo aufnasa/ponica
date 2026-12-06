@@ -28,6 +28,7 @@ import { toLogView } from "../db/mappers.js";
 import {
   advanceBatchStageIfCurrent,
   cancelBatchIfActive,
+  deleteBatchLog,
   findCrop,
   findLog,
   insertBatchGuarded,
@@ -566,4 +567,28 @@ batchRoutes.get("/:id/logs", async (c) => {
   const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
   const body: LogsResponse = { logs: await loadLogViews(db, dataUserId, batch.id) };
   return c.json(body);
+});
+
+/**
+ * Delete one log entry. Logs are an append-only history for display purposes, but a
+ * mistaken/misleading entry should be removable by the household: deletion removes the
+ * log row (and its R2 photo) only — never the batch's stage, dates, AB schedule or the
+ * other logs, because rewriting past state from a ledger row would invent history.
+ */
+batchRoutes.delete("/:id/logs/:logId", async (c) => {
+  const dataUserId = requireDataUserId(c);
+  const db = getDb(c.env.DB);
+  const batch = await batchOrThrow(db, dataUserId, c.req.param("id"));
+  const deleted = await deleteBatchLog(db, dataUserId, batch.id, c.req.param("logId"));
+  if (!deleted) throw new ApiError("NOT_FOUND", "Log not found.", 404);
+  const key = deleted.photoR2Key;
+  if (key !== null && key.startsWith(`photos/${dataUserId}/`)) {
+    // D1 is authoritative; a failed R2 purge is logged and must not fail the request.
+    try {
+      await c.env.PHOTOS.delete(key);
+    } catch (error) {
+      console.error("log delete: failed to purge R2 photo", key, error);
+    }
+  }
+  return c.body(null, 204);
 });

@@ -3,11 +3,11 @@ import type { LogType, LogView } from "@ponica/shared";
 import { startOfMytDay } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
 import type { PhotoViewerOriginRect } from "@/components/ui/PhotoViewer";
-import { Button, Card, EmptyState, PhotoViewer, Section } from "./ui";
+import { Button, Card, EmptyState, IconButton, PhotoViewer, Section, Sheet } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { formatDateTime, formatRelativeDay, formatWeekdayDate } from "./shell";
 import { useLocale } from "./labels";
-import { BasketIcon, CameraIcon, DropIcon, NoteIcon, SproutIcon } from "./icons";
+import { BasketIcon, CameraIcon, DropIcon, NoteIcon, SproutIcon, TrashIcon } from "./icons";
 import "./batches-shared.css";
 
 const LOG_TITLE_KEYS: Record<LogType, string> = {
@@ -37,6 +37,8 @@ interface LogTimelineProps {
   logs: LogView[];
   now: number;
   onScan(): void;
+  /** Deletes one log; resolves once the API (and cache invalidation) is done. */
+  onDelete(logId: string): Promise<void>;
 }
 
 /**
@@ -44,7 +46,7 @@ interface LogTimelineProps {
  * Long lists (> 8 entries) are grouped by MYT day; AI entries carry the stored health badge
  * and a photo thumbnail link.
  */
-export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
+export function LogTimeline({ logs, now, onScan, onDelete }: LogTimelineProps) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
   const [photo, setPhoto] = useState<{
@@ -54,6 +56,25 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
   } | null>(null);
   const openPhoto = (src: string, label: string, origin: PhotoViewerOriginRect | null) =>
     setPhoto({ src, label, origin });
+
+  // Destructive confirm: one sheet in the timeline, opened from any row's quiet trash
+  // action. Deletion is log-only (the sheet copy says so) and keeps the dialog open on
+  // failure so the inline error/toast and the retry path stay in context.
+  const [deleteTarget, setDeleteTarget] = useState<LogView | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
+  async function confirmDelete(): Promise<void> {
+    if (deleteTarget === null || deleting) return;
+    setDeleting(true);
+    try {
+      await onDelete(deleteTarget.id);
+      setDeleteTarget(null);
+    } catch {
+      /* the hook shows the error toast; keep the sheet open for a retry */
+    } finally {
+      setDeleting(false);
+    }
+  }
 
   const sorted = useMemo(() => [...logs].sort((a, b) => b.createdAt - a.createdAt), [logs]);
   const groups = useMemo(() => {
@@ -85,7 +106,7 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
           </Card>
         ) : groups === null ? (
           <Card>
-            <LogList logs={sorted} onOpenPhoto={openPhoto} />
+            <LogList logs={sorted} onOpenPhoto={openPhoto} onRequestDelete={setDeleteTarget} />
           </Card>
         ) : (
           <div className="wb-log-groups">
@@ -100,7 +121,11 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
                   <span className="wb-log-day-rel">{formatRelativeDay(group.day, locale, now)}</span>
                 </h3>
                 <Card>
-                  <LogList logs={group.entries} onOpenPhoto={openPhoto} />
+                  <LogList
+                    logs={group.entries}
+                    onOpenPhoto={openPhoto}
+                    onRequestDelete={setDeleteTarget}
+                  />
                 </Card>
               </section>
             ))}
@@ -114,23 +139,92 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
         originRect={photo?.origin ?? null}
         onClose={() => setPhoto(null)}
       />
+
+      <Sheet
+        open={deleteTarget !== null}
+        onClose={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+        title={t("log.deleteTitle")}
+        description={t("log.deleteBody")}
+        data-testid="log-delete-sheet"
+        footer={
+          <>
+            <Button
+              variant="secondary"
+              onClick={() => setDeleteTarget(null)}
+              disabled={deleting}
+              data-testid="log-delete-cancel"
+            >
+              {t("log.deleteCancel")}
+            </Button>
+            <Button
+              variant="danger"
+              loading={deleting}
+              onClick={() => void confirmDelete()}
+              data-testid="log-delete-confirm"
+            >
+              {t("log.deleteConfirm")}
+            </Button>
+          </>
+        }
+      >
+        {deleteTarget !== null ? (
+          <div className="wb-log-delete-summary">
+            <span className="icon-tile icon-tile--sm" aria-hidden="true">
+              <LogIcon type={deleteTarget.logType} />
+            </span>
+            <span className="wb-log-delete-text">
+              <span className="wb-log-delete-title">
+                {t(LOG_TITLE_KEYS[deleteTarget.logType])}
+              </span>
+              {deleteTarget.note ? (
+                <span className="wb-log-delete-note">{deleteTarget.note}</span>
+              ) : null}
+              <time
+                className="wb-log-time"
+                dateTime={new Date(deleteTarget.createdAt).toISOString()}
+              >
+                {formatDateTime(deleteTarget.createdAt, locale)}
+              </time>
+            </span>
+          </div>
+        ) : null}
+      </Sheet>
     </div>
   );
 }
 
 type OpenPhoto = (src: string, label: string, origin: PhotoViewerOriginRect | null) => void;
+type RequestDelete = (log: LogView) => void;
 
-function LogList({ logs, onOpenPhoto }: { logs: LogView[]; onOpenPhoto: OpenPhoto }) {
+function LogList({
+  logs,
+  onOpenPhoto,
+  onRequestDelete,
+}: {
+  logs: LogView[];
+  onOpenPhoto: OpenPhoto;
+  onRequestDelete: RequestDelete;
+}) {
   return (
     <ol className="list list--divided wb-log-list">
       {logs.map((log) => (
-        <LogEntry key={log.id} log={log} onOpenPhoto={onOpenPhoto} />
+        <LogEntry key={log.id} log={log} onOpenPhoto={onOpenPhoto} onRequestDelete={onRequestDelete} />
       ))}
     </ol>
   );
 }
 
-function LogEntry({ log, onOpenPhoto }: { log: LogView; onOpenPhoto: OpenPhoto }) {
+function LogEntry({
+  log,
+  onOpenPhoto,
+  onRequestDelete,
+}: {
+  log: LogView;
+  onOpenPhoto: OpenPhoto;
+  onRequestDelete: RequestDelete;
+}) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
   const isAi = log.logType === "ai_scan";
@@ -143,9 +237,18 @@ function LogEntry({ log, onOpenPhoto }: { log: LogView; onOpenPhoto: OpenPhoto }
       <span className="row-text">
         <span className="row-title wb-log-title">{t(LOG_TITLE_KEYS[log.logType])}</span>
         {log.note ? <span className="row-sub wb-log-note">{log.note}</span> : null}
-        <time className="wb-log-time" dateTime={new Date(log.createdAt).toISOString()}>
-          {formatDateTime(log.createdAt, locale)}
-        </time>
+        <span className="wb-log-meta">
+          <time className="wb-log-time" dateTime={new Date(log.createdAt).toISOString()}>
+            {formatDateTime(log.createdAt, locale)}
+          </time>
+          <IconButton
+            label={t("log.delete")}
+            icon={<TrashIcon />}
+            className="wb-log-delete"
+            onClick={() => onRequestDelete(log)}
+            data-testid="log-delete"
+          />
+        </span>
       </span>
       <span className="row-figure wb-log-figure">
         {log.aiHealthStatus ? <HealthBadge status={log.aiHealthStatus} /> : null}

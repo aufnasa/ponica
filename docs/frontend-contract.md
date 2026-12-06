@@ -242,6 +242,7 @@ TanStack Query v5 wrappers. Queries:
 | `useBatches(status?: "active" \| "ready" \| "completed" \| "all")` | `UseQueryResult<BatchesResponse>` |
 | `useBatch(id: string)` | `UseQueryResult<BatchResponse>` |
 | `useLogs(id: string)` | `UseQueryResult<LogsResponse>` |
+| `useDeleteLog(batchId: string)` | `void` mutation of `logId: string`; invalidates batch/logs/dashboard and toasts success |
 | `useVersion()` | `UseQueryResult<VersionResponse>` (staleTime 1 h) |
 
 Mutations (TanStack `useMutation`; they invalidate the affected queries and show error toasts
@@ -430,7 +431,8 @@ legitimately render null, and `absent` ids must not render in that state.
 - system detail (`system-detail`): required `page-system-detail`, `slot-grid`, `system-batch-list`,
   `system-edit`, `system-delete`
 - batch detail (`batch-detail`): required `page-batch`, `stage-stepper`, `ab-topup`, `ai-scan`,
-  `log-timeline`, `batch-menu`; must contain `overlap-timeline` ≥1; optional `harvest-confirm`
+  `log-timeline`, `log-delete`, `batch-menu`; must contain `overlap-timeline` ≥1; optional `harvest-confirm`;
+  the log-delete confirm sheet uses `log-delete-sheet`, `log-delete-confirm`, `log-delete-cancel`
 - add batch: step 1 required `page-add-batch`, `add-step-1`, `add-next`; step 2 required
   `page-add-batch`, `add-step-2`, `add-next`, `add-back`, must contain `crop-list` ≥1, optional
   `add-plant`; step 3 required `page-add-batch`, `add-step-3`, `add-date`, `add-submit`, `add-back`
@@ -477,7 +479,7 @@ scheduler).
   batch; delete with inline confirm naming affected batches.
 - **Batch detail** (**Folder detail**): crop + method + system + slot count; StageStepper; dates
   block (semai, pindah tanam, jangkaan tuai, semaian seterusnya, AB due); overlap timeline when a next
-  crop exists; log timeline; sticky footer `Top-up AB` + `Imbas AI`; menu for stage change/harvest/cancel;
+  crop exists; log timeline (rows carry a quiet 44 px trash action → `log-delete-sheet` confirm); sticky footer `Top-up AB` + `Imbas AI`; menu for stage change/harvest/cancel;
   harvest confirm explains what it frees and the next germination date.
 - **Tambah batch** (**add form**): 3 steps within one page (`Sistem & slot` → `Tanaman` →
   `Tarikh`), inline validation, sticky action footer, review step shows computed harvest + next

@@ -12,6 +12,7 @@ import {
   useBatch,
   useBatchId,
   useCancelBatch,
+  useDeleteLog,
   useLogs,
   useNow,
 } from "./shell";
@@ -62,6 +63,7 @@ export default function BatchDetailPage() {
   const advance = useAdvanceStage();
   const topUp = useAbTopUp();
   const cancel = useCancelBatch();
+  const deleteLog = useDeleteLog(batchId);
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuConfirm, setMenuConfirm] = useState(false);
@@ -380,7 +382,12 @@ export default function BatchDetailPage() {
           }}
         />
       ) : (
-        <LogTimeline logs={logs} now={now} onScan={() => navigateTo(`/batch/${batchId}/scan`)} />
+        <LogTimeline
+          logs={logs}
+          now={now}
+          onScan={() => navigateTo(`/batch/${batchId}/scan`)}
+          onDelete={(logId) => deleteLog.mutateAsync(logId)}
+        />
       )}
 
       {active ? (

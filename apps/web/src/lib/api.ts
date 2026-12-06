@@ -279,6 +279,12 @@ export const api = {
   logs(id: string): Promise<LogsResponse> {
     return request<LogsResponse>(`/batches/${segment(id)}/logs`);
   },
+  deleteLog(batchId: string, logId: string): Promise<void> {
+    return request<void>(
+      `/batches/${segment(batchId)}/logs/${segment(logId)}`,
+      { method: "DELETE" },
+    );
+  },
 
   /* ---- AI scan ---- */
   aiScan(id: string, file: Blob, locale: Locale): Promise<ScanResponse> {

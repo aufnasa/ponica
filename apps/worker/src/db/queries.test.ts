@@ -6,6 +6,7 @@ import {
   advanceBatchStageIfCurrent,
   cancelBatchIfActive,
   chunkValues,
+  deleteBatchLog,
   deleteAccountCascade,
   deletePhotoPrefixesBestEffort,
   deleteR2Prefix,
@@ -386,6 +387,37 @@ describe("insertLogIfAbsent scoped read-back", () => {
   });
 });
 
+describe("deleteBatchLog (log-only deletion, scoped read)", () => {
+  it("deletes with the household/batch/log scope and returns the photo key to purge", async () => {
+    const client = new RecordingD1();
+    client.firstQueue.push({ id: "log-1", photoR2Key: "photos/user-1/batch-1/1.webp" });
+    const deleted = await deleteBatchLog(dbWithClient(client), "user-1", "batch-1", "log-1");
+
+    expect(deleted).toEqual({ id: "log-1", photoR2Key: "photos/user-1/batch-1/1.webp" });
+    expect(client.calls).toHaveLength(2);
+    const select = client.calls[0]!;
+    expect(select.method).toBe("first");
+    expect(select.sql).toContain("FROM batch_logs");
+    expect(select.sql).toContain("batch_id = ?");
+    expect(select.sql).toContain("user_id = ?");
+    expect(select.params).toEqual(["log-1", "batch-1", "user-1"]);
+
+    const remove = client.calls[1]!;
+    expect(remove.method).toBe("run");
+    expect(remove.sql).toContain("DELETE FROM batch_logs");
+    expect(remove.params).toEqual(["log-1", "batch-1", "user-1"]);
+  });
+
+  it("returns null and does not delete when the log is outside this household/batch", async () => {
+    const client = new RecordingD1();
+    client.firstQueue.push(null);
+    const deleted = await deleteBatchLog(dbWithClient(client), "user-1", "batch-1", "log-9");
+    expect(deleted).toBeNull();
+    expect(client.calls).toHaveLength(1);
+    expect(client.calls[0]!.method).toBe("first");
+  });
+});
+
 /* -------------------------- guarded batch lifecycle -------------------------- */
 
 describe("insertBatchGuarded (atomic capacity + parent guards)", () => {
@@ -612,6 +644,28 @@ describe("R2 photo lifecycle", () => {
     await deleteSystemCascade(db, "system-1", r2(bucket));
 
     expect(bucket.objects).toEqual(["photos/user-1/other-batch/3.jpg"]);
+  });
+
+  it("does not fail the system delete when the R2 purge fails", async () => {
+    const client = new RecordingD1();
+    const bucket = new FakeR2(["photos/user-1/batch-1/1.jpg"], 10);
+    bucket.failDelete = true;
+    const db = {
+      $client: client,
+      select: () => ({
+        from: () => ({
+          where: async () => [{ id: "batch-1", userId: "user-1" }],
+        }),
+      }),
+      delete: () => ({ where: async () => {} }),
+    } as unknown as Db;
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(deleteSystemCascade(db, "system-1", r2(bucket))).resolves.toBeUndefined();
+      expect(consoleError).toHaveBeenCalledTimes(1);
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("purges every photo under the account prefix on a full account cascade", async () => {

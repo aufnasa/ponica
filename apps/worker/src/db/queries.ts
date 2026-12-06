@@ -454,6 +454,42 @@ export async function insertLogIfAbsent(db: Db, input: NewLogInput): Promise<Ins
   return { row, inserted: changes > 0 };
 }
 
+/** One log row for a delete/photo view; scoped by household, batch and log id. */
+export interface DeletedLogRow {
+  id: string;
+  photoR2Key: string | null;
+}
+
+/**
+ * Deletes one log row. The read and the delete are scoped by `user_id` (household data
+ * owner), `batch_id` and `log_id`, so an id from another batch or household can never be
+ * deleted; the caller purges the returned R2 photo key afterwards.
+ *
+ * Deletion is log-only: it never rewrites batch stage, dates or AB schedule.
+ */
+export async function deleteBatchLog(
+  db: Db,
+  userId: string,
+  batchId: string,
+  logId: string,
+): Promise<DeletedLogRow | null> {
+  const row = await db.$client
+    .prepare(
+      `SELECT id, photo_r2_key AS photoR2Key
+         FROM batch_logs
+        WHERE id = ? AND batch_id = ? AND user_id = ?
+        LIMIT 1`,
+    )
+    .bind(logId, batchId, userId)
+    .first<DeletedLogRow>();
+  if (!row) return null;
+  await db.$client
+    .prepare(`DELETE FROM batch_logs WHERE id = ? AND batch_id = ? AND user_id = ?`)
+    .bind(logId, batchId, userId)
+    .run();
+  return row;
+}
+
 /** Newest activity for the dashboard (joined to crop/system via BatchView). */
 export async function loadRecentActivities(
   db: Db,
