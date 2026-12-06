@@ -784,15 +784,15 @@ async function main() {
   meta.migrations = migrationsInfo ? { ok: migrationsInfo.ok, log: migrationsInfo.logPath } : null;
   meta.server = serverInfo;
 
-  // Persist evidence before generating the report (the report reads the JSON).
+  // Persist evidence first; the report reads these JSON files.
   const auditJson = results.toJSON({ meta, screenshots });
   artifacts.writeJson("audit-latest.json", auditJson);
-
-  // Screenshot summary is also useful standalone.
   artifacts.writeJson("audit-screenshots.json", screenshots);
 
   let reportInfo = null;
   try {
+    // Generate once so the report can record its own write evidence, then again from the
+    // final JSON (which now includes the report check) so its counts are complete.
     reportInfo = writeQaReport({ artifacts });
     results.add({
       section: "harness",
@@ -809,8 +809,15 @@ async function main() {
       detail: `report write failed: ${error.message}`,
     });
   }
-  // Rewrite with the final harness checks included so the report/artifact agree.
+  // Rewrite with the final harness checks included, then regenerate the report from it.
   artifacts.writeJson("audit-latest.json", results.toJSON({ meta, screenshots }));
+  if (reportInfo) {
+    try {
+      writeQaReport({ artifacts });
+    } catch {
+      /* keep the first report if the regeneration fails */
+    }
+  }
 
   const summary = results.summary();
   printSummary(results.checks, "QA audit summary");

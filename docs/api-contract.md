@@ -187,7 +187,7 @@ Missing object → `404`.
 | GET | `/api/settings` | — | `SettingsResponse` |
 | PATCH | `/api/settings` | `UpdateSettingsInput` | `SettingsResponse` |
 | GET | `/api/version` | — | `VersionResponse` (public) |
-| DELETE | `/api/account` | `DeleteAccountInput` (`{confirm:"DELETE"}`) | `204` |
+| DELETE | `/api/account` | `deleteAccountSchema` (`{confirm:"DELETE"}`) | `204` |
 
 - `PATCH /api/settings`: language/theme/push prefs for the caller; `signupsOpen` is owner-only
   (`403 FORBIDDEN` otherwise). Persisted server-side and echoed to the client.

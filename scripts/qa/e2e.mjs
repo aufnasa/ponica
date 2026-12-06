@@ -634,6 +634,28 @@ async function main() {
 
     /* ------------------------- 6. install screenshots (light + dark, 390 + 1440) ------------------------- */
     await step("Install screenshots: light+dark at 390×844 and 1440×900", async () => {
+      const requiredShots = [
+        { name: "mobile-hari-ini.png", width: 390, height: 844, viewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, theme: "light" },
+        { name: "desktop-hari-ini.png", width: 1440, height: 900, viewport: { width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false }, theme: "light" },
+      ];
+      const darkShots = [
+        { name: "mobile-hari-ini-dark.png", width: 390, height: 844, viewport: { width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true }, theme: "dark" },
+        { name: "desktop-hari-ini-dark.png", width: 1440, height: 900, viewport: { width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false }, theme: "dark" },
+      ];
+      const inspect = (shot) => {
+        const file = path.join(SCREENSHOTS_DIR, shot.name);
+        if (!fs.existsSync(file)) return { ...shot, exists: false, valid: false };
+        const buffer = fs.readFileSync(file);
+        const size = readPngSize(buffer);
+        return {
+          ...shot,
+          exists: true,
+          valid: size?.width === shot.width && size?.height === shot.height,
+          size,
+          bytes: buffer.length,
+          buffer,
+        };
+      };
       const setTheme = async (theme) => {
         const result = await pageApi(page, "PATCH", "/api/settings", { theme });
         assert(result.status === 200, `PATCH /api/settings theme=${theme} → ${result.status}`);
@@ -651,67 +673,110 @@ async function main() {
         await settlePage(page);
       };
 
-      // Mobile 390×844 — light.
-      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      // Publishable install screenshots may be curated/committed by the Lead. Never
+      // overwrite a valid one: validate and keep it; capture only when missing/wrong.
+      let required = requiredShots.map(inspect);
+      let darks = darkShots.map(inspect);
+      const mustCapture = required.filter((shot) => !shot.valid);
+      const captured = [];
+      if (mustCapture.length > 0) {
+        for (const shot of mustCapture) {
+          await page.setViewport(shot.viewport);
+          await setTheme(shot.theme);
+          await goto(page, "/", "page-hari-ini");
+          await waitDashboard();
+          if (shot.theme === "dark") {
+            assert((await htmlTheme(page)) === "dark", "dashboard did not resolve to dark before capture");
+          }
+          const record = await screenshot(page, shot.name, { public: true });
+          assert(record.size?.width === shot.width && record.size?.height === shot.height, `${shot.name} is ${record.size?.width}×${record.size?.height}`);
+          captured.push(shot.name);
+        }
+        required = requiredShots.map(inspect);
+        darks = darkShots.map(inspect);
+      }
+      for (const shot of required) {
+        assert(shot.valid, `${shot.name} is missing or not ${shot.width}×${shot.height} even after capture — run pnpm qa:e2e to regenerate`);
+        assert(!captured.includes(shot.name), "capture bookkeeping mismatch");
+      }
+      // Dark variants are optional for the manifest; capture them only alongside a capture
+      // run or when already present. A curated file is validated, never overwritten.
+      const darkToCapture = captured.length > 0 ? darks.filter((shot) => !shot.valid) : [];
+      for (const shot of darkToCapture) {
+        await page.setViewport(shot.viewport);
+        await setTheme(shot.theme);
+        await goto(page, "/", "page-hari-ini");
+        await waitDashboard();
+        await screenshot(page, shot.name, { public: true });
+      }
+      darks = darkShots.map(inspect);
+
+      // Evidence copy (never modifies the published source): keep artifacts self-contained.
+      for (const shot of [...required, ...darks]) {
+        if (shot.exists) {
+          artifacts.writeBuffer(path.join("screenshots", shot.name), shot.buffer);
+          screenshots.artifacts.push({
+            name: shot.name,
+            file: relFromRepo(path.join(SCREENSHOTS_DIR, shot.name)),
+            bytes: shot.bytes,
+            size: shot.size,
+          });
+          screenshots.public.push({
+            name: shot.name,
+            publicFile: relFromRepo(path.join(SCREENSHOTS_DIR, shot.name)),
+            bytes: shot.bytes,
+            size: shot.size,
+            source: captured.includes(shot.name) ? "captured by qa:e2e" : "kept (existing valid file)",
+          });
+        }
+      }
+      assert(required.every((shot) => shot.valid), "required install screenshots are not all valid");
+
+      // Verify the live dashboard state used for the install asset: BM + zero-gap hero.
+      await page.setViewport(requiredShots[0].viewport);
       await setTheme("light");
       await goto(page, "/", "page-hari-ini");
       await waitDashboard();
-      const mobileLight = await screenshot(page, "mobile-hari-ini.png", { public: true });
-      assert(mobileLight.size?.width === 390 && mobileLight.size?.height === 844, `mobile screenshot is ${mobileLight.size?.width}×${mobileLight.size?.height}`);
-
-      // Mobile — dark.
-      await setTheme("dark");
-      await goto(page, "/", "page-hari-ini");
-      await waitDashboard();
-      assert((await htmlTheme(page)) === "dark", "dashboard did not resolve to dark after theme switch");
-      const mobileDark = await screenshot(page, "mobile-hari-ini-dark.png", { public: true });
-      assert(mobileDark.size?.width === 390 && mobileDark.size?.height === 844, `mobile dark screenshot is ${mobileDark.size?.width}×${mobileDark.size?.height}`);
-
-      // Desktop 1440×900 — light then dark.
-      await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
-      await setTheme("light");
-      await goto(page, "/", "page-hari-ini");
-      await waitDashboard();
-      const desktopLight = await screenshot(page, "desktop-hari-ini.png", { public: true });
-      assert(desktopLight.size?.width === 1440 && desktopLight.size?.height === 900, `desktop screenshot is ${desktopLight.size?.width}×${desktopLight.size?.height}`);
-
-      await setTheme("dark");
-      await goto(page, "/", "page-hari-ini");
-      await waitDashboard();
-      assert((await htmlTheme(page)) === "dark", "desktop dashboard did not resolve to dark");
-      const desktopDark = await screenshot(page, "desktop-hari-ini-dark.png", { public: true });
-      assert(desktopDark.size?.width === 1440 && desktopDark.size?.height === 900, `desktop dark screenshot is ${desktopDark.size?.width}×${desktopDark.size?.height}`);
-
-      // No horizontal overflow in the published mobile hero.
-      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
-      await setTheme("light");
-      await goto(page, "/", "page-hari-ini");
-      const overflow = await page.evaluate(() => {
-        const root = document.documentElement;
-        return { scrollWidth: root.scrollWidth, innerWidth: window.innerWidth };
-      });
+      const heroVisible = await hasTestId(page, "zero-gap-card");
+      const overflow = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+      assert(heroVisible, "zero-gap hero is not visible on the dashboard");
       assert(overflow.scrollWidth <= overflow.innerWidth + 1, `dashboard overflows horizontally: scrollWidth=${overflow.scrollWidth} innerWidth=${overflow.innerWidth}`);
 
-      // Copy publishable assets into the served dist so the running PWA manifest resolves them.
+      // Ensure the running dist serves the manifest-referenced assets (build copies
+      // public/ → dist/, so this is normally already true before the run).
       const synced = syncScreenshotsToDist({
         publicDir: path.join(REPO_ROOT, "apps/web/public"),
         distDir: path.join(REPO_ROOT, "apps/web/dist"),
-        names: ["mobile-hari-ini.png", "mobile-hari-ini-dark.png", "desktop-hari-ini.png", "desktop-hari-ini-dark.png"],
+        names: [...required, ...darks].map((shot) => shot.name),
       });
       const served = [];
-      for (const name of ["mobile-hari-ini.png", "desktop-hari-ini.png"]) {
+      for (const shot of required) {
         try {
-          const response = await fetch(`${BASE_URL}/screenshots/${name}`, { cache: "no-store" });
+          const response = await fetch(`${BASE_URL}/screenshots/${shot.name}`, { cache: "no-store" });
           const buffer = Buffer.from(await response.arrayBuffer());
-          served.push({ name, status: response.status, size: readPngSize(buffer) });
+          served.push({ name: shot.name, status: response.status, size: readPngSize(buffer) });
         } catch (error) {
-          served.push({ name, status: 0, error: error.message });
+          served.push({ name: shot.name, status: 0, error: error.message });
         }
       }
-      const servedOk = served.every((item) => item.status === 200);
+      const servedOk = served.every(
+        (item) => item.status === 200 && item.size?.width === required.find((shot) => shot.name === item.name)?.width,
+      );
       return {
-        detail: `captured mobile-hari-ini.png 390×844 (light+dark) and desktop-hari-ini.png 1440×900 (light+dark); dark theme verified via data-theme; no horizontal overflow (${overflow.scrollWidth}≤${overflow.innerWidth}); served from dist: ${servedOk ? "yes" : "NO (rebuild needed — static asset manifest was built before capture)"}`,
-        evidence: { synced, served, viewportOverflow: overflow },
+        detail: `${mustCapture.length === 0 ? "kept existing curated install screenshots (not overwritten)" : `captured missing screenshots: ${captured.join(", ")}`}; validated ${required.map((shot) => `${shot.name} ${shot.size?.width}×${shot.size?.height}`).join(", ")}${darks.filter((shot) => shot.valid).length ? `; dark variants valid: ${darks.filter((shot) => shot.valid).map((shot) => shot.name).join(", ")}` : ""}; zero-gap hero visible; no horizontal overflow (${overflow.scrollWidth}≤${overflow.innerWidth}); served from dist: ${servedOk ? "yes" : "NO"}`,
+        evidence: {
+          captured,
+          kept: [...required, ...darks].filter((shot) => shot.exists && !captured.includes(shot.name)).map((shot) => shot.name),
+          required: required.map(({ buffer, ...rest }) => rest),
+          darks: darks.map(({ buffer, ...rest }) => rest),
+          synced,
+          served,
+          viewportOverflow: overflow,
+          heroVisible,
+        },
       };
     });
 
@@ -1101,6 +1166,13 @@ async function main() {
     });
   }
   artifacts.writeJson("e2e-latest.json", results.toJSON({ meta, screenshots }));
+  if (reportInfo) {
+    try {
+      writeQaReport({ artifacts });
+    } catch {
+      /* keep the first report if the regeneration fails */
+    }
+  }
 
   const summary = results.summary();
   printSummary(results.checks, "QA e2e summary");

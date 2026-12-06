@@ -12,7 +12,13 @@ Ponica answers one question honestly each day: **what needs doing in the garden 
 removes the idle gap between harvests: when a batch is planned, Ponica computes the exact day to
 sow the replacement in the nursery tray so the next seedling is ready the moment a slot frees up.
 
+| Hari Ini (mobile) | Hari Ini (desktop) |
+|---|---|
+| ![Hari Ini on mobile](apps/web/public/screenshots/mobile-hari-ini.png) | ![Hari Ini on desktop](apps/web/public/screenshots/desktop-hari-ini.png) |
+
 ---
+
+
 
 ## Features
 
@@ -212,7 +218,7 @@ parity, static design-slop scan, PWA checks and screenshots.
 Mobile-native note: notch/safe-area, software-keyboard insets, rubber-banding and installed-PWA
 status-bar behaviour can only be *finally* verified on a physical iPhone and Android device — see
 [`docs/implementation-notes.md`](docs/implementation-notes.md) §8. Automated checks cover everything
-else.
+else; the machine-generated evidence lives in [`docs/qa-report.md`](docs/qa-report.md).
 
 ## Tech stack
 
