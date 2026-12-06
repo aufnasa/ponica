@@ -370,7 +370,7 @@ The batch ledger became deletable per entry (D17). The API deletes with one scop
 (`id + batch_id + user_id`), purges the AI-scan photo key from R2 afterwards (best-effort, logged on
 failure), and returns `204`; unknown ids in that batch/household are `404`. The client uses
 `useDeleteLog(batchId)`, which invalidates the batch, logs, batches list and dashboard, and toasts
-`batch:log.deleted`. The row shows a quiet 44 px trash action in its time line; tapping it opens the
+`batch:log.deleted`. The row groups the photo thumbnail and a quiet 44 px trash action in a top-aligned trailing cluster (the AI health badge sits with the title); tapping the action opens the
 standard spring `Sheet` with a summary of the entry and a danger confirm (`log-delete-sheet` /
 `log-delete-confirm` / `log-delete-cancel`), so destructive confirmation keeps focus trap, Escape and
 reduced-motion behaviour and never nests a modal. Offline deletes are not queued — they fail with the

@@ -235,23 +235,16 @@ function LogEntry({
         <LogIcon type={log.logType} />
       </span>
       <span className="row-text">
-        <span className="row-title wb-log-title">{t(LOG_TITLE_KEYS[log.logType])}</span>
-        {log.note ? <span className="row-sub wb-log-note">{log.note}</span> : null}
-        <span className="wb-log-meta">
-          <time className="wb-log-time" dateTime={new Date(log.createdAt).toISOString()}>
-            {formatDateTime(log.createdAt, locale)}
-          </time>
-          <IconButton
-            label={t("log.delete")}
-            icon={<TrashIcon />}
-            className="wb-log-delete"
-            onClick={() => onRequestDelete(log)}
-            data-testid="log-delete"
-          />
+        <span className="wb-log-title-line">
+          <span className="row-title wb-log-title">{t(LOG_TITLE_KEYS[log.logType])}</span>
+          {log.aiHealthStatus ? <HealthBadge status={log.aiHealthStatus} /> : null}
         </span>
+        {log.note ? <span className="row-sub wb-log-note">{log.note}</span> : null}
+        <time className="wb-log-time" dateTime={new Date(log.createdAt).toISOString()}>
+          {formatDateTime(log.createdAt, locale)}
+        </time>
       </span>
       <span className="row-figure wb-log-figure">
-        {log.aiHealthStatus ? <HealthBadge status={log.aiHealthStatus} /> : null}
         {log.photoUrl ? (
           <button
             type="button"
@@ -277,6 +270,13 @@ function LogEntry({
             />
           </button>
         ) : null}
+        <IconButton
+          label={t("log.delete")}
+          icon={<TrashIcon size={18} />}
+          className="wb-log-delete"
+          onClick={() => onRequestDelete(log)}
+          data-testid="log-delete"
+        />
       </span>
     </li>
   );
