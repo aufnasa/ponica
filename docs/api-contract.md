@@ -13,7 +13,7 @@ validated with the zod schemas in `packages/shared/src/schemas.ts` unless noted.
 | Content type | JSON in, JSON out, except `POST /api/batches/:id/ai-scan` (multipart) and photo GET (image bytes). |
 | Timestamps | Unix epoch **milliseconds** everywhere in JSON. Calendar days are MYT (UTC+8). |
 | Auth | Session cookie `ponica_session` (HttpOnly, `SameSite=Lax`, `Secure` on https, `Path=/`, 30 days). `POST /api/auth/sign-out` clears it. Missing/expired session → `401 AUTH_REQUIRED`. |
-| Mutations | JSON requests must not be `text/plain`; same-origin check on non-GET (`Origin` if present). |
+| Mutations | JSON requests must not be `text/plain`; same-origin check on non-GET (`Origin` if present). Loopback↔loopback origins are treated as same-origin so the Vite dev proxy (`localhost:5173` → `127.0.0.1:8787`) works; any non-loopback mismatch is rejected. |
 | Errors | `{ "error": { "code": ApiErrorCode, "message": string, "retryAfterSeconds"?: number } }` |
 | Idempotency | Log-writing endpoints accept an optional `clientId` (UUID). The log row uses it as primary key: replaying the same request after an offline queue flush is a no-op and returns the stored row. |
 | Locale | The client sends its UI locale where content is generated (`locale` in AI-scan form, subscription record). Stored user settings are the fallback. |

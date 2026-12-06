@@ -100,6 +100,34 @@ must boot without optional vars: defaults are documented in the file.
   installed-PWA behaviour is **documented as pending** (no physical device in the build
   environment); automated Chrome audits cover the rest.
 
+## 6b. Native interaction layer (post-QA polish)
+
+The first build already carried the mobile-native baseline (viewport/theme-color, safe areas, 16 px inputs,
+`touch-action`, gated hover, `100dvh`, overscroll). A native UI/UX pass added the interaction layer on top:
+
+- **Bottom sheet** (`components/ui/Sheet.tsx`): slides up with the iOS sheet curve, drag-to-dismiss from the
+  grabber/head with 1:1 pointer tracking, velocity + distance dismissal, rubber-banded upward drag, quick
+  snap-back, backdrop opacity derived from drag progress, background scroll locked while open, and
+  `visualViewport` keyboard inset so inputs stay above the iOS keyboard. Public API and focus/Escape/aria
+  behaviour unchanged. Hand-rolled (no Vaul dependency) because Ponica uses a single-detent sheet and a
+  composer-friendly bundle; the drag zones are limited to the handle/header so content scrolling can never
+  dismiss a sheet.
+- **Route transitions & scroll behaviour**: new screens start at the top, and content enters with a 180 ms
+  fade + 4 px rise. Re-tapping the active tab scrolls that screen back to the top (platform gesture).
+- **Top-bar scroll edge effect**: elevation appears only when content is scrolled beneath it.
+- **Photo viewing**: R2 photos open in an in-app ink lightbox (Escape, backdrop tap, focus restore,
+  pinch-zoom allowed) instead of a new browser tab.
+- **Keyboard hints**: `enterKeyHint` on auth fields, `inputMode`/`autocomplete` already on numeric and
+  identity fields; no `maximum-scale`.
+- **PWA chrome**: dark mode also flips the iOS standalone `apple-mobile-web-app-status-bar-style` meta from
+  `default` to `black`, so installed status-bar glyphs stay legible in both themes.
+- **Haptics**: Android `navigator.vibrate` ticks on toast success/error only, fired on the same tick as the
+  visual toast; a no-op everywhere else. (iOS Safari does not expose the Vibration API.)
+
+Verification: web unit tests + build + a headless-Chrome interaction script (drag thresholds, Escape,
+backdrop, focus restore, scroll reset, lightbox, top-bar elevation, dark status-bar meta), then the full QA
+matrix/e2e regression. Hardware-pending items are unchanged and listed in §8.
+
 ## 7. Testing strategy
 
 - `@ponica/shared`: scheduler math, task/zero-gap derivation, preset table against spec §6.3,

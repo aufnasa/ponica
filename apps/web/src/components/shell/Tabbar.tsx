@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { useTranslation } from "@/lib/i18n";
 import { AppLink } from "../ui/TextLink";
 import { IconHome, IconPlant, IconPlus, IconSettings, IconSystems } from "../ui/icons";
@@ -13,6 +14,18 @@ const TABS = [
   { to: "/tanam", labelKey: "nav.tanam", icon: IconPlant, testId: "tab-tanam", exact: false },
   { to: "/tetapan", labelKey: "nav.tetapan", icon: IconSettings, testId: "tab-tetapan", exact: false },
 ] as const;
+
+/**
+ * Re-tapping the already-active tab is the platform gesture for "take me back to the top"
+ * (iOS tab bars, Android bottom nav). It must not push a duplicate history entry.
+ */
+function scrollActiveTabToTop(event: MouseEvent<HTMLAnchorElement>): void {
+  event.preventDefault();
+  const scroller = document.querySelector<HTMLElement>(".page-wrap");
+  if (!scroller) return;
+  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  scroller.scrollTo({ top: 0, behavior: reduceMotion ? "auto" : "smooth" });
+}
 
 /** Mobile bottom bar with the centred raised `+ Rekod` quick-add (not a tab route). */
 export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
@@ -32,6 +45,7 @@ export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
           className="tab"
           data-testid={tab.testId}
           aria-current={isActive(tab.to) ? "page" : undefined}
+          onClick={isActive(tab.to) ? scrollActiveTabToTop : undefined}
         >
           <tab.icon size={22} />
           <span className="tab-label">{t(tab.labelKey)}</span>
@@ -56,6 +70,7 @@ export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
           className="tab"
           data-testid={tab.testId}
           aria-current={isActive(tab.to) ? "page" : undefined}
+          onClick={isActive(tab.to) ? scrollActiveTabToTop : undefined}
         >
           <tab.icon size={22} />
           <span className="tab-label">{t(tab.labelKey)}</span>

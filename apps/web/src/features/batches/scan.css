@@ -135,3 +135,18 @@
     justify-content: flex-start;
   }
 }
+
+/* Photo thumbnail that opens the in-app lightbox (native photo-viewer pattern). */
+.wb-scan-photo-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-md);
+  background: none;
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.wb-scan-photo-btn:active {
+  transform: scale(0.985);
+}

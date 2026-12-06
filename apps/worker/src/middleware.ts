@@ -23,18 +23,40 @@ export const attachNow: MiddlewareHandler<AppEnv> = async (c, next) => {
   await next();
 };
 
+/**
+ * The local Vite dev server proxies `/api` from `localhost:5173` to `127.0.0.1:8787`, so the
+ * browser's Origin header never matches the Worker URL by origin. Both are loopback hosts in
+ * that setup; treat loopback↔loopback as same-origin. Production hosts are unaffected: a
+ * non-loopback Origin is still rejected when it does not match the request origin.
+ */
+function isLoopbackHostname(hostname: string): boolean {
+  const normalized = hostname.toLowerCase();
+  return (
+    normalized === "localhost" ||
+    normalized.endsWith(".localhost") ||
+    normalized === "127.0.0.1" ||
+    normalized === "[::1]" ||
+    normalized === "::1"
+  );
+}
+
+function isSameOrigin(origin: string, requestUrl: string): boolean {
+  try {
+    const from = new URL(origin);
+    const to = new URL(requestUrl);
+    if (from.origin === to.origin) return true;
+    return isLoopbackHostname(from.hostname) && isLoopbackHostname(to.hostname);
+  } catch {
+    return false;
+  }
+}
+
 export const securityGuard: MiddlewareHandler<AppEnv> = async (c, next) => {
   const method = c.req.method;
   if (method !== "GET" && method !== "HEAD" && method !== "OPTIONS") {
     const origin = c.req.header("origin");
     if (origin) {
-      let crossOrigin = true;
-      try {
-        crossOrigin = new URL(origin).origin !== new URL(c.req.url).origin;
-      } catch {
-        crossOrigin = true;
-      }
-      if (crossOrigin) {
+      if (!isSameOrigin(origin, c.req.url)) {
         throw new ApiError("FORBIDDEN", "Cross-origin request rejected.", 403);
       }
     }

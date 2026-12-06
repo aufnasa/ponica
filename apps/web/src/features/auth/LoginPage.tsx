@@ -212,6 +212,7 @@ export default function LoginPage() {
                 type="email"
                 inputMode="email"
                 autoComplete="email"
+                enterKeyHint="next"
                 autoCapitalize="none"
                 spellCheck={false}
                 value={email}
@@ -236,6 +237,7 @@ export default function LoginPage() {
                 data-testid="auth-password"
                 type="password"
                 autoComplete={mode === "signup" ? "new-password" : "current-password"}
+                enterKeyHint="go"
                 value={password}
                 onChange={(event) => {
                   setPassword(event.target.value);

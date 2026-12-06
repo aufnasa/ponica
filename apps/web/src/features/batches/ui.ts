@@ -13,6 +13,7 @@ export { IconButton } from "@/components/ui/IconButton";
 export { Input } from "@/components/ui/Input";
 export { Note } from "@/components/ui/Note";
 export { PageHead } from "@/components/ui/PageHead";
+export { PhotoViewer } from "@/components/ui/PhotoViewer";
 export { Progress } from "@/components/ui/Progress";
 export { Section } from "@/components/ui/Section";
 export { Select } from "@/components/ui/Select";

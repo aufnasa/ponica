@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Outlet, useRouterState } from "@tanstack/react-router";
 import { useTranslation, applyLocale, getLocale } from "@/lib/i18n";
 import { useDashboard, useSession, queryClient } from "@/lib/hooks";
@@ -60,8 +60,38 @@ function AuthenticatedShell() {
   const settings = session.data?.settings ?? null;
   const { preference, setPreference } = useTheme();
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const mainRef = useRef<HTMLElement | null>(null);
+  const [elevated, setElevated] = useState(false);
   // Warm the dashboard in the shell so the Hari Ini screen paints from cache.
   useDashboard();
+
+  // Native stack behaviour: a newly pushed screen opens at the top, not at the previous
+  // screen's scroll offset (only the presentation changes; the scroll container is reused).
+  useLayoutEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    main.scrollTop = 0;
+    setElevated(false);
+  }, [pathname]);
+
+  // Scroll edge effect: the top bar only gains elevation once content sits beneath it.
+  useEffect(() => {
+    const main = mainRef.current;
+    if (!main) return;
+    let frame = 0;
+    const onScroll = () => {
+      if (frame !== 0) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        setElevated(main.scrollTop > 4);
+      });
+    };
+    main.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      main.removeEventListener("scroll", onScroll);
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
+  }, []);
 
   useEffect(() => {
     document.title = `${t(titleKey)} · ${t("app.name")}`;
@@ -108,11 +138,20 @@ function AuthenticatedShell() {
         </a>
         <Sidebar onQuickAdd={() => setQuickAddOpen(true)} />
         <div className="app-main">
-          <Topbar titleKey={titleKey} />
-          <main id="main" className="page-wrap" tabIndex={-1} data-scroll-region="app-main">
+          <Topbar titleKey={titleKey} elevated={elevated} />
+          <main
+            id="main"
+            ref={mainRef}
+            className="page-wrap"
+            tabIndex={-1}
+            data-scroll-region="app-main"
+          >
             <UpdateBanner />
             <OfflineBanner />
-            <Outlet />
+            {/* Keyed so each navigation mounts with the short native enter transition. */}
+            <div className="route-enter" key={pathname}>
+              <Outlet />
+            </div>
           </main>
           <Tabbar pathname={pathname} onQuickAdd={() => setQuickAddOpen(true)} />
         </div>

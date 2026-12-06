@@ -8,10 +8,12 @@ import { IconButton } from "../ui/IconButton";
 
 export interface TopbarProps {
   titleKey: string;
+  /** True once the page content has scrolled beneath the bar (scroll edge effect). */
+  elevated?: boolean;
 }
 
 /** Mobile top bar: brand mark + current page name + reminder bell (dot only when due). */
-export function Topbar({ titleKey }: TopbarProps) {
+export function Topbar({ titleKey, elevated = false }: TopbarProps) {
   const { t } = useTranslation();
   const dashboard = useDashboard();
   const navigate = useNavigate();
@@ -22,7 +24,7 @@ export function Topbar({ titleKey }: TopbarProps) {
   }, [dashboard.data]);
 
   return (
-    <header className="topbar" data-testid="topbar">
+    <header className={elevated ? "topbar is-elevated" : "topbar"} data-testid="topbar">
       <div className="topbar-inner">
         <AppLink to="/" className="brand" aria-label={t("app.name")}>
           <img className="brand-tile" src="/icons/brand-tile.svg" width={32} height={32} alt="" />

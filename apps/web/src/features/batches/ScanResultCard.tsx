@@ -1,7 +1,8 @@
+import { useState } from "react";
 import type { AiScanResult, Stage } from "@ponica/shared";
 import { nextStage } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
-import { Badge, Button, Card, CardBody, Note } from "./ui";
+import { Badge, Button, Card, CardBody, Note, PhotoViewer } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { stageLabelKey } from "./labels";
 import "./batches-shared.css";
@@ -32,6 +33,7 @@ export function ScanResultCard({
   const { t } = useTranslation("scan");
   const { t: tc } = useTranslation("common");
   const estimatedStage = tc(stageLabelKey(result.estimated_stage));
+  const [photoOpen, setPhotoOpen] = useState(false);
   const canApply = suggestedStage !== null && nextStage(currentStage) === suggestedStage;
   const showStageDiff = suggestedStage !== null && suggestedStage !== currentStage;
 
@@ -40,13 +42,28 @@ export function ScanResultCard({
       <CardBody>
         <div className="scan-result">
           {photoUrl ? (
-            <img
-              className="scan-result-photo"
-              src={photoUrl}
-              alt={t("result.photoAlt")}
-              loading="lazy"
-              decoding="async"
-            />
+            <>
+              <button
+                type="button"
+                className="wb-scan-photo-btn"
+                onClick={() => setPhotoOpen(true)}
+                aria-label={t("result.photoAlt")}
+              >
+                <img
+                  className="scan-result-photo"
+                  src={photoUrl}
+                  alt={t("result.photoAlt")}
+                  loading="lazy"
+                  decoding="async"
+                />
+              </button>
+              <PhotoViewer
+                open={photoOpen}
+                src={photoUrl}
+                label={t("result.photoAlt")}
+                onClose={() => setPhotoOpen(false)}
+              />
+            </>
           ) : null}
 
           <div className="wb-scan-result-head">

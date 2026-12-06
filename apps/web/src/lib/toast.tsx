@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, type ReactNode } from "react";
+import { hapticError, hapticSuccess } from "./haptics";
 
 /**
  * Minimal toast store. `toast.success/error/info` works from anywhere (including
@@ -29,6 +30,9 @@ const pending: ToastItem[] = [];
 
 function emit(message: string, tone: ToastTone): void {
   if (!message) return;
+  // Meaningful commits get a haptic on devices that support it — same tick as the toast.
+  if (tone === "success") hapticSuccess();
+  else if (tone === "error") hapticError();
   const item: ToastItem = { id: ++seq, message, tone };
   if (listener) listener(item);
   else pending.push(item);

@@ -168,7 +168,7 @@ Rules:
 | Spacing | 4 px grid: 4 / 8 / 12 / 16 / 20 / 24 / 28 / 32 / 40 / 48 / 64 (`--space-*`, `--section-gap`, `--gutter`) |
 | Radii | `--r-xs` 8 · `--r-sm` 10 (controls) · `--r-md` 12 (inputs, tiles) · `--r-lg` 16 (notes, empty) · `--r-xl` 20 (cards) · `--r-2xl` 24 (hero, sheet top) · `--r-pill` |
 | Elevation | `--shadow-sm` cards · `--shadow-md` hero/raised · `--shadow-lg` dialogs · `--shadow-sheet` sheets · `--shadow-float` mobile quick-add. Green-tinted near-black, never pure grey; no other shadows |
-| Motion | `--ease-out` 120 / 180 / 280 ms. Hover only inside `(hover: hover) and (pointer: fine)`. Active = `scale(.985)` + surface shift. Stage advance = 180 ms fill; timeline draw = 280 ms once; sheet slide 280 ms. Everything collapses under `prefers-reduced-motion: reduce` |
+| Motion | `--ease-out` 120 / 180 / 280 ms. Hover only inside `(hover: hover) and (pointer: fine)`. Press feedback on pointer-down: 100–160 ms, `scale(.97–.985)` or surface shift, on every control (tabs, segments, switches, chips, rows, buttons). Stage advance = 180 ms fill; timeline draw = 280 ms once. Page enter = 180 ms fade + 4 px rise. Bottom sheet = iOS curve `cubic-bezier(.32,.72,0,1)` 340 ms in, spring-ish snap-back 260 ms, and it can be dragged/dismissed by its handle on mobile. Tab bar re-tap scrolls the active screen to the top. Top bar gains elevation only once content scrolls beneath it. Haptics on toast commit only where the platform supports it. Everything collapses under `prefers-reduced-motion: reduce` |
 | Layout | Mobile `<56rem`: 56 px top bar + 64 px bottom bar (5 slots: Hari Ini, Sistem, + Rekod, Tanam, Tetapan). Desktop `≥56rem`: 264 px sidebar, no bottom bar. Page max 76rem; dashboard 2-column at `≥75rem`. `--tap: 44px`, safe areas, breakpoints 22/30/44/48/56/75rem |
 
 Motion is functional: it shows where a sheet came from, that a stage moved, or that a timeline is being
@@ -458,6 +458,11 @@ not a screenshot.
 9. **No yield/EC/pH claims.** Out of scope for v1 and absent from the implemented UI and copy.
 10. **One intentional layout addition:** pages with a sticky action footer (Batch detail) clear the raised
     `+ Rekod` FAB so the two controls never overlap (`.sticky-foot` mobile padding).
+11. **Native interaction layer is implemented:** pointer-tracked bottom sheet (1:1 drag, velocity dismissal,
+    rubber-banded overshoot, keyboard-inset aware, background scroll locked), in-app photo lightbox instead
+    of a new browser tab, route enter transition, scroll-to-top on tab re-tap, top-bar scroll edge effect,
+    iOS standalone status-bar meta sync, and best-effort haptics. Hardware-only items (safe areas, keyboard,
+    rubber-banding, installed status bar) still need an iPhone/Android pass.
 
 ---
 

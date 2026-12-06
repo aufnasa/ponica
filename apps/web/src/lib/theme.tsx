@@ -62,11 +62,18 @@ function syncThemeColorMeta(): void {
   }
 }
 
+/** iOS standalone: "default" = light status bar (dark glyphs), "black" = dark bar (light glyphs). */
+function syncStatusBarMeta(resolved: ResolvedTheme): void {
+  const meta = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (meta) meta.setAttribute("content", resolved === "dark" ? "black" : "default");
+}
+
 function applyResolvedTheme(resolved: ResolvedTheme): void {
   if (typeof document === "undefined") return;
   const root = document.documentElement;
   root.dataset.theme = resolved;
   syncThemeColorMeta();
+  syncStatusBarMeta(resolved);
 }
 
 // Apply before React mounts so the first paint already has the right theme.

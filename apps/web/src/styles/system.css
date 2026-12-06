@@ -3262,3 +3262,227 @@
     color: var(--leaf);
   }
 }
+
+/* ==========================================================================
+   22. Native interaction layer (task-7)
+   Bottom-sheet motion + drag zones, background scroll lock, keyboard inset,
+   press states, topbar elevation, route transitions, desktop toast position.
+   Appended after the shared rules so it can override them without reordering.
+   ========================================================================== */
+
+/* ---- bottom sheet: grabber wrapper is a 44px drag target, bar is the visual ---- */
+.sheet-grabber {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: var(--tap);
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.sheet-grabber-bar {
+  width: 40px;
+  height: 4px;
+  border-radius: var(--r-pill);
+  background: var(--line-strong);
+}
+
+/* Content scrolls; the sheet body is never a drag zone, so scrolling never dismisses. */
+.sheet-body {
+  touch-action: pan-y;
+}
+
+/* iOS scroll-through: freeze the app's main scroller while a sheet is open.
+   `overflow` only — scrollTop is untouched, so closing restores the position. */
+body:has(.sheet-backdrop) .page-wrap {
+  overflow: hidden;
+}
+
+@keyframes sheet-native-up {
+  from {
+    transform: translate3d(0, 100%, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sheet-native-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (max-width: 55.99rem) {
+  .sheet-backdrop {
+    animation: sheet-native-fade-in 200ms var(--ease-out) backwards;
+    padding-bottom: var(--sheet-kb, 0px);
+  }
+
+  .sheet {
+    animation: sheet-native-up 340ms cubic-bezier(0.32, 0.72, 0, 1) backwards;
+    max-height: min(
+      88dvh,
+      calc(100dvh - var(--sheet-kb, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-4)),
+      52rem
+    );
+    will-change: transform;
+  }
+}
+
+/* Drag zones only: no panning/selection when a gesture starts on the grabber/head. */
+@media (max-width: 55.99rem) and (prefers-reduced-motion: no-preference) {
+  .sheet-grabber,
+  .sheet-head {
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .sheet-head {
+    cursor: grab;
+  }
+
+  .sheet.is-dragging .sheet-head {
+    cursor: grabbing;
+  }
+}
+
+/* Reduced motion: no slide, no drag momentum — a short opacity cross-fade only. */
+@media (prefers-reduced-motion: reduce) {
+  .sheet,
+  .sheet-backdrop {
+    animation: sheet-native-fade-in 160ms ease-out backwards !important;
+  }
+}
+
+/* ---- press states (missing touch feedback) ---- */
+.tab:not(.tab--raised) {
+  transition: transform 120ms var(--ease-out), color 120ms var(--ease-out);
+}
+
+.tab svg,
+.tab-label {
+  transition: opacity 120ms var(--ease-out);
+}
+
+.tab:not(.tab--raised):active {
+  transform: scale(0.97);
+}
+
+.tab:not(.tab--raised):active svg,
+.tab:not(.tab--raised):active .tab-label {
+  opacity: 0.72;
+}
+
+.segment {
+  transition: transform 120ms var(--ease-out), background-color 120ms var(--ease-out),
+    color 120ms var(--ease-out);
+}
+
+.segment:active {
+  transform: scale(0.97);
+}
+
+.switch-track {
+  transition: background-color var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out), transform 120ms var(--ease-out);
+}
+
+.switch:active .switch-track {
+  transform: scale(0.97);
+}
+
+.text-link {
+  transition: transform 120ms var(--ease-out), opacity 120ms var(--ease-out);
+}
+
+.text-link:active {
+  transform: scale(0.985);
+  opacity: 0.82;
+}
+
+.batch-row {
+  transition: background-color 140ms var(--ease-out), transform 140ms var(--ease-out);
+}
+
+.batch-row:active {
+  transform: scale(0.995);
+  background: var(--surface-2);
+}
+
+.nav-link {
+  transition: background-color 120ms var(--ease-out);
+}
+
+.nav-link:active {
+  background: color-mix(in srgb, var(--leaf-bright) 12%, transparent);
+}
+
+.disclosure-summary {
+  transition: background-color 120ms var(--ease-out);
+}
+
+.disclosure-summary:active {
+  background: var(--surface-3);
+}
+
+/* ---- topbar elevation (Lead toggles .is-elevated from AppShell) ---- */
+.topbar {
+  transition: box-shadow 160ms var(--ease-out), border-color 160ms var(--ease-out);
+}
+
+.topbar.is-elevated {
+  border-bottom-color: var(--line-strong);
+  box-shadow: var(--shadow-sm);
+}
+
+/* ---- route transition: pages enter, nothing on exit ---- */
+@keyframes route-enter {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes route-enter-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.route-enter {
+  animation: route-enter 180ms var(--ease-out) backwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .route-enter {
+    animation: route-enter-fade 120ms ease-out backwards !important;
+  }
+}
+
+/* ---- desktop toasts: no tab bar, so centre them at the bottom (safe-area aware) ---- */
+@media (min-width: 56rem) {
+  .toast-region {
+    left: 50%;
+    right: auto;
+    bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
+    align-items: center;
+    transform: translateX(-50%);
+    width: min(32rem, calc(100vw - var(--space-12)));
+  }
+}

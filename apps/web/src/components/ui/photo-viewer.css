@@ -1,0 +1,62 @@
+/* In-app photo lightbox. Tokens only; ink surface keeps the photo the only bright object. */
+
+.photo-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 85;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding:
+    calc(env(safe-area-inset-top, 0px) + var(--space-10))
+    calc(env(safe-area-inset-right, 0px) + var(--space-4))
+    calc(env(safe-area-inset-bottom, 0px) + var(--space-6))
+    calc(env(safe-area-inset-left, 0px) + var(--space-4));
+  background: var(--ink); /* opaque ink: a media viewer, not a material panel */
+  overscroll-behavior: contain;
+  touch-action: pinch-zoom; /* the platform's pinch gesture still owns zoom here */
+  animation: photo-viewer-in var(--dur-fast) var(--ease-out);
+}
+
+.photo-viewer-bar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + var(--space-3));
+  right: calc(env(safe-area-inset-right, 0px) + var(--space-3));
+  display: flex;
+  justify-content: flex-end;
+}
+
+.photo-viewer-close.icon-btn {
+  color: var(--canvas);
+  background: color-mix(in srgb, var(--ink-2) 78%, transparent);
+  border-radius: var(--r-pill);
+}
+
+.photo-viewer-close.icon-btn:active {
+  transform: scale(0.94);
+}
+
+.photo-viewer-img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--r-sm);
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@keyframes photo-viewer-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .photo-viewer {
+    animation-duration: 0.01ms;
+  }
+}

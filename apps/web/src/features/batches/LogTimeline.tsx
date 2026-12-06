@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { LogType, LogView } from "@ponica/shared";
 import { startOfMytDay } from "@ponica/shared";
 import { useTranslation } from "react-i18next";
-import { Button, EmptyState, Section } from "./ui";
+import { Button, EmptyState, PhotoViewer, Section } from "./ui";
 import { HealthBadge } from "./HealthBadge";
 import { formatDateTime, formatRelativeDay, formatWeekdayDate } from "./shell";
 import { useLocale } from "./labels";
@@ -45,6 +45,8 @@ interface LogTimelineProps {
 export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
+  const [photo, setPhoto] = useState<{ src: string; label: string } | null>(null);
+  const openPhoto = (src: string, label: string) => setPhoto({ src, label });
 
   const sorted = useMemo(() => [...logs].sort((a, b) => b.createdAt - a.createdAt), [logs]);
   const groups = useMemo(() => {
@@ -73,7 +75,7 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
             }
           />
         ) : groups === null ? (
-          <LogList logs={sorted} />
+          <LogList logs={sorted} onOpenPhoto={openPhoto} />
         ) : (
           <div className="wb-log-groups">
             {groups.map((group) => (
@@ -86,27 +88,35 @@ export function LogTimeline({ logs, now, onScan }: LogTimelineProps) {
                   <span>{formatWeekdayDate(group.day, locale)}</span>
                   <span className="wb-log-day-rel">{formatRelativeDay(group.day, locale, now)}</span>
                 </h3>
-                <LogList logs={group.entries} />
+                <LogList logs={group.entries} onOpenPhoto={openPhoto} />
               </section>
             ))}
           </div>
         )}
       </Section>
+      <PhotoViewer
+        open={photo !== null}
+        src={photo?.src ?? null}
+        label={photo?.label ?? t("log.photoAlt")}
+        onClose={() => setPhoto(null)}
+      />
     </div>
   );
 }
 
-function LogList({ logs }: { logs: LogView[] }) {
+type OpenPhoto = (src: string, label: string) => void;
+
+function LogList({ logs, onOpenPhoto }: { logs: LogView[]; onOpenPhoto: OpenPhoto }) {
   return (
     <ol className="log-timeline">
       {logs.map((log) => (
-        <LogEntry key={log.id} log={log} />
+        <LogEntry key={log.id} log={log} onOpenPhoto={onOpenPhoto} />
       ))}
     </ol>
   );
 }
 
-function LogEntry({ log }: { log: LogView }) {
+function LogEntry({ log, onOpenPhoto }: { log: LogView; onOpenPhoto: OpenPhoto }) {
   const { t } = useTranslation("batch");
   const locale = useLocale();
 
@@ -128,15 +138,16 @@ function LogEntry({ log }: { log: LogView }) {
         ) : null}
       </div>
       {log.photoUrl ? (
-        <a
+        <button
+          type="button"
           className="wb-log-photo"
-          href={log.photoUrl}
-          target="_blank"
-          rel="noreferrer"
+          onClick={() => {
+            if (log.photoUrl) onOpenPhoto(log.photoUrl, t("log.photoAlt"));
+          }}
           aria-label={t("log.viewPhoto")}
         >
           <img className="log-entry-thumb" src={log.photoUrl} alt={t("log.photoAlt")} loading="lazy" decoding="async" />
-        </a>
+        </button>
       ) : null}
     </li>
   );
