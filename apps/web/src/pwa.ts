@@ -85,6 +85,9 @@ async function register(): Promise<void> {
 }
 
 export function registerServiceWorker(): void {
+  // Vite dev serves no /sw.js (devOptions disabled), so registering would request index.html
+  // and log a MIME-type error. The service worker is a production/PWA concern only.
+  if (import.meta.env.DEV) return;
   if (registered || typeof window === "undefined") return;
   registered = true;
   if (document.readyState === "complete") {
