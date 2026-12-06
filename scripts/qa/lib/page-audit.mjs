@@ -83,6 +83,21 @@ export async function settlePage(page, { timeoutMs = 2_500 } = {}) {
       timeout: Math.min(timeoutMs, 2_000),
     })
     .catch(() => {});
+  // Route transitions translate the page (push +18px / pop −14px, 320ms). Measuring
+  // tap targets/overflow mid-animation produces false positives, so wait for the
+  // route wrapper's animations to finish (reduced-motion: 160ms opacity fade).
+  await page
+    .waitForFunction(
+      () => {
+        const wrappers = [...document.querySelectorAll(".route-enter")];
+        return wrappers.every((wrapper) => {
+          if (typeof wrapper.getAnimations !== "function") return true;
+          return wrapper.getAnimations().every((animation) => animation.playState !== "running");
+        });
+      },
+      { timeout: 900, polling: 50 },
+    )
+    .catch(() => {});
   await new Promise((resolve) => setTimeout(resolve, 80));
 }
 

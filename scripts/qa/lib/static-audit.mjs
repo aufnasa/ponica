@@ -172,6 +172,10 @@ const RADIUS_RE = /border(?:-[\w-]+)?-radius\s*:\s*([^;]+)/i;
 
 function isGradientAllowed(entry) {
   if (isTokenFile(entry.file)) return true;
+  // Narrow, rule-specific exception (Apple scroll-edge material): the top-bar
+  // scroll-edge is a 10 px canvas→transparent fade requested by the motion pass.
+  // It is not a decorative hero/identity gradient and has no blur/shadow.
+  if (/\.topbar-scroll-edge\b/.test(entry.selector || "")) return true;
   return /hero|card--ink|identity/i.test(entry.selector || "");
 }
 

@@ -350,19 +350,35 @@ async function goto(page, routePath, waitForTestId = null) {
  * puppeteer's clickable-point math fail).
  */
 async function waitSheetSettled(page, { timeoutMs = 8_000 } = {}) {
-  await page
-    .waitForFunction(
-      () => {
+  // The motion pass drives sheet entrance/snap-back with springs (~0.5 s) — partly CSS
+  // animations, partly style writes. Wait for the panel transform to be stable across
+  // consecutive samples rather than relying on animation bookkeeping alone.
+  const deadline = Date.now() + timeoutMs;
+  let previous = null;
+  let stableSamples = 0;
+  while (Date.now() < deadline) {
+    const sample = await page
+      .evaluate(() => {
         const panel = document.querySelector('.sheet-backdrop [role="dialog"]');
-        if (!panel) return false;
+        if (!panel) return null;
         const animations = typeof panel.getAnimations === "function" ? panel.getAnimations() : [];
-        const running = animations.some((animation) => animation.playState === "running");
-        return !running;
-      },
-      { timeout: timeoutMs, polling: 50 },
-    )
-    .catch(() => {});
-  await new Promise((resolve) => setTimeout(resolve, 80));
+        return {
+          transform: getComputedStyle(panel).transform,
+          running: animations.some((animation) => animation.playState === "running"),
+        };
+      })
+      .catch(() => null);
+    if (!sample) break;
+    if (!sample.running && sample.transform === previous) {
+      stableSamples += 1;
+      if (stableSamples >= 3) return;
+    } else {
+      stableSamples = 0;
+    }
+    previous = sample.transform;
+    await new Promise((resolve) => setTimeout(resolve, 70));
+  }
+  await new Promise((resolve) => setTimeout(resolve, 120));
 }
 
 async function hasTestId(page, testid) {
