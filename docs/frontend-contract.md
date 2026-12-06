@@ -79,13 +79,17 @@ button, a, [role="button"], .chip, .tab, .segment {
 .tabbar, .sticky-foot { padding-bottom: env(safe-area-inset-bottom, 0px); }
 .sheet { padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px)); }
 .sheet-body { overscroll-behavior: contain; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+@media (prefers-reduced-motion: reduce) {
+  /* collapse everything by default; the sheet/page fade may override with an opacity-only
+     animation of at most 200 ms (no transform), which is the reduced-motion equivalent */
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
 ```
 Viewport meta, theme-color tags and apple meta tags are already in `index.html` (Lead-owned). The
 ThemeProvider updates both `theme-color` meta contents to the resolved top-bar colour and sets
 `<html data-theme>` + `<html lang>`.
 
-`styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`, `.badge`, `.btn`,
+Reduced motion is not the same as no feedback: under `reduce` the shell removes every transform animation (sheet slide, page rise, FAB/press scale) and keeps at most a 200 ms opacity cross-fade; transitions collapse to ~0 ms. `styles/system.css` owns every shared class from design-system §7 (`.card`, `.row`, `.badge`, `.btn`,
 `.field`, `.input`, `.sheet`, `.note`, `.empty`, `.stat`, `.chip`, `.list--divided`, `.page-head`,
 `.topbar`, `.tabbar`, `.site-nav`, `.update-banner`, `.push-prompt`, `.offline-banner`, `.toast`,
 `.stage-stepper`, `.overlap-timeline`, `.slot-grid`, `.method-chip`, `.crop-icon`, `.task-card`,

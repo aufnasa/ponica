@@ -123,6 +123,11 @@ The first build already carried the mobile-native baseline (viewport/theme-color
   `default` to `black`, so installed status-bar glyphs stay legible in both themes.
 - **Haptics**: Android `navigator.vibrate` ticks on toast success/error only, fired on the same tick as the
   visual toast; a no-op everywhere else. (iOS Safari does not expose the Vibration API.)
+- **Reduced motion (decided during the native pass)**: under `prefers-reduced-motion: reduce` all spatial
+  motion is removed (no sheet slide, page rise or press scale) but a short opacity cross-fade (≤200 ms) is
+  kept so a state change is still perceivable. This intentionally refines the original "everything collapses"
+  line: the design-system §5/§10 and frontend-contract §3 now state the opacity-only exception and the QA
+  harness asserts it (no transform animation, animation ≤200 ms, transitions ≤20 ms under reduce).
 
 Verification: web unit tests + build + a headless-Chrome interaction script (drag thresholds, Escape,
 backdrop, focus restore, scroll reset, lightbox, top-bar elevation, dark status-bar meta), then the full QA

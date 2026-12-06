@@ -136,6 +136,7 @@ export function Sheet({
   const descriptionId = useId();
   const panelRef = useRef<HTMLDivElement | null>(null);
   const backdropRef = useRef<HTMLDivElement | null>(null);
+  const scrimRef = useRef<HTMLDivElement | null>(null);
   const restoreRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
@@ -276,7 +277,7 @@ export function Sheet({
 
   const resetPresentation = () => {
     const panel = panelRef.current;
-    const backdrop = backdropRef.current;
+    const scrim = scrimRef.current;
     if (panel) {
       panel.style.transition = "";
       panel.style.transform = "";
@@ -285,10 +286,10 @@ export function Sheet({
       panel.style.animation = "none";
       panel.classList.remove("is-dragging");
     }
-    if (backdrop) {
-      backdrop.style.transition = "";
-      backdrop.style.opacity = "";
-      backdrop.style.animation = "none";
+    if (scrim) {
+      scrim.style.transition = "";
+      scrim.style.opacity = "";
+      scrim.style.animation = "none";
     }
   };
 
@@ -299,25 +300,26 @@ export function Sheet({
     const panel = panelRef.current;
     if (!panel) return;
     panel.style.transform = `translate3d(0, ${drag.currentY}px, 0)`;
-    const backdrop = backdropRef.current;
-    if (backdrop) {
+    // Only the scrim fades — the panel is a sibling, never a child of the fading layer.
+    const scrim = scrimRef.current;
+    if (scrim) {
       const progress =
         drag.height > 0 ? Math.max(0, Math.min(1, drag.currentY / drag.height)) : 0;
-      backdrop.style.opacity = String(1 - progress * 0.85);
+      scrim.style.opacity = String(1 - progress * 0.85);
     }
   };
 
   const snapBack = () => {
     const drag = dragRef.current;
     const panel = panelRef.current;
-    const backdrop = backdropRef.current;
+    const scrim = scrimRef.current;
     if (!panel) return;
     panel.classList.remove("is-dragging");
     panel.style.transition = `transform ${SNAP_BACK_MS}ms ${SHEET_EASE}`;
     panel.style.transform = "translate3d(0, 0, 0)";
-    if (backdrop) {
-      backdrop.style.transition = `opacity ${SNAP_BACK_MS}ms ${SHEET_EASE}`;
-      backdrop.style.opacity = "1";
+    if (scrim) {
+      scrim.style.transition = `opacity ${SNAP_BACK_MS}ms ${SHEET_EASE}`;
+      scrim.style.opacity = "1";
     }
     drag.currentY = 0;
 
@@ -340,7 +342,7 @@ export function Sheet({
     if (drag.dismissing) return;
     drag.dismissing = true;
     const panel = panelRef.current;
-    const backdrop = backdropRef.current;
+    const scrim = scrimRef.current;
     panel?.classList.remove("is-dragging");
 
     let finished = false;
@@ -357,9 +359,9 @@ export function Sheet({
     }
     panel.style.transition = `transform ${DISMISS_MS}ms ${SHEET_EASE}`;
     panel.style.transform = `translate3d(0, ${drag.height}px, 0)`;
-    if (backdrop) {
-      backdrop.style.transition = `opacity ${DISMISS_MS}ms ${SHEET_EASE}`;
-      backdrop.style.opacity = "0";
+    if (scrim) {
+      scrim.style.transition = `opacity ${DISMISS_MS}ms ${SHEET_EASE}`;
+      scrim.style.opacity = "0";
     }
     const onTransitionEnd = (event: TransitionEvent) => {
       if (event.target !== panel || event.propertyName !== "transform") return;
@@ -381,20 +383,20 @@ export function Sheet({
     // Interruptible: read the current presentation transform before cancelling any
     // entrance/snap-back animation so the drag starts exactly where the eye sees it.
     const liveTranslate = readTranslateY(panel);
-    const backdrop = backdropRef.current;
-    const liveBackdropOpacity = backdrop
-      ? Number.parseFloat(window.getComputedStyle(backdrop).opacity)
+    const scrim = scrimRef.current;
+    const liveScrimOpacity = scrim
+      ? Number.parseFloat(window.getComputedStyle(scrim).opacity)
       : Number.NaN;
 
     cancelPendingAnimation();
     panel.style.animation = "none";
     panel.style.transition = "none";
     panel.style.transform = `translate3d(0, ${liveTranslate}px, 0)`;
-    if (backdrop) {
-      backdrop.style.animation = "none";
-      backdrop.style.transition = "none";
-      if (Number.isFinite(liveBackdropOpacity)) {
-        backdrop.style.opacity = String(liveBackdropOpacity);
+    if (scrim) {
+      scrim.style.animation = "none";
+      scrim.style.transition = "none";
+      if (Number.isFinite(liveScrimOpacity)) {
+        scrim.style.opacity = String(liveScrimOpacity);
       }
     }
     panel.classList.add("is-dragging");
@@ -498,6 +500,8 @@ export function Sheet({
         if (event.target === event.currentTarget) onClose();
       }}
     >
+      {/* Fading layer only: the panel is a sibling so dragging never fades it. */}
+      <div ref={scrimRef} className="sheet-scrim" aria-hidden="true" />
       <div
         ref={panelRef}
         role="dialog"

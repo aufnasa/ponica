@@ -217,6 +217,22 @@ const drag = async (offsetY, release = true) => {
 
 // 1:1 tracking on the way down, then a sub-threshold release snaps back but stays open.
 const duringSmall = await drag(48);
+// Regression: the backdrop dim must never fade the panel itself while dragging.
+const dragOpacity = await evaluateRetry(() => {
+  const panel = document.querySelector(".sheet-backdrop .sheet");
+  const scrim = document.querySelector(".sheet-scrim");
+  const backdrop = document.querySelector(".sheet-backdrop");
+  return {
+    panelOpacity: getComputedStyle(panel).opacity,
+    backdropOpacity: getComputedStyle(backdrop).opacity,
+    scrimOpacity: scrim ? getComputedStyle(scrim).opacity : null,
+  };
+});
+check(
+  "sheet panel stays fully opaque during drag",
+  dragOpacity.panelOpacity === "1",
+  JSON.stringify(dragOpacity),
+);
 const smallOpen = await evaluateRetry(() => Boolean(document.querySelector(".sheet-backdrop .sheet")));
 check("grabber drag tracks the pointer 1:1", /matrix\(1, 0, 0, 1, 0, (3[0-9]|4[0-9]|5[0-9])\)/.test(duringSmall), duringSmall);
 check("small drag snaps back and keeps the sheet open", smallOpen === true, String(smallOpen));

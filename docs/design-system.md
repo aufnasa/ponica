@@ -168,7 +168,7 @@ Rules:
 | Spacing | 4 px grid: 4 / 8 / 12 / 16 / 20 / 24 / 28 / 32 / 40 / 48 / 64 (`--space-*`, `--section-gap`, `--gutter`) |
 | Radii | `--r-xs` 8 · `--r-sm` 10 (controls) · `--r-md` 12 (inputs, tiles) · `--r-lg` 16 (notes, empty) · `--r-xl` 20 (cards) · `--r-2xl` 24 (hero, sheet top) · `--r-pill` |
 | Elevation | `--shadow-sm` cards · `--shadow-md` hero/raised · `--shadow-lg` dialogs · `--shadow-sheet` sheets · `--shadow-float` mobile quick-add. Green-tinted near-black, never pure grey; no other shadows |
-| Motion | `--ease-out` 120 / 180 / 280 ms. Hover only inside `(hover: hover) and (pointer: fine)`. Press feedback on pointer-down: 100–160 ms, `scale(.97–.985)` or surface shift, on every control (tabs, segments, switches, chips, rows, buttons). Stage advance = 180 ms fill; timeline draw = 280 ms once. Page enter = 180 ms fade + 4 px rise. Bottom sheet = iOS curve `cubic-bezier(.32,.72,0,1)` 340 ms in, spring-ish snap-back 260 ms, and it can be dragged/dismissed by its handle on mobile. Tab bar re-tap scrolls the active screen to the top. Top bar gains elevation only once content scrolls beneath it. Haptics on toast commit only where the platform supports it. Everything collapses under `prefers-reduced-motion: reduce` |
+| Motion | `--ease-out` 120 / 180 / 280 ms. Hover only inside `(hover: hover) and (pointer: fine)`. Press feedback on pointer-down: 100–160 ms, `scale(.97–.985)` or surface shift, on every control (tabs, segments, switches, chips, rows, buttons). Stage advance = 180 ms fill; timeline draw = 280 ms once. Page enter = 180 ms fade + 4 px rise. Bottom sheet = iOS curve `cubic-bezier(.32,.72,0,1)` 340 ms in, spring-ish snap-back 260 ms, and it can be dragged/dismissed by its handle on mobile. Tab bar re-tap scrolls the active screen to the top. Top bar gains elevation only once content scrolls beneath it. Haptics on toast commit only where the platform supports it. Under `prefers-reduced-motion: reduce` all spatial motion (slides, rises, springs, scale) is removed and transitions collapse; only opacity cross-fades ≤200 ms remain so state changes stay legible. |
 | Layout | Mobile `<56rem`: 56 px top bar + 64 px bottom bar (5 slots: Hari Ini, Sistem, + Rekod, Tanam, Tetapan). Desktop `≥56rem`: 264 px sidebar, no bottom bar. Page max 76rem; dashboard 2-column at `≥75rem`. `--tap: 44px`, safe areas, breakpoints 22/30/44/48/56/75rem |
 
 Motion is functional: it shows where a sheet came from, that a stage moved, or that a timeline is being
@@ -376,7 +376,7 @@ One primary `Muat semula`, one dismiss. It never blocks the current task and nev
   `alt` on meaningful images, valid aria references.
 - **No horizontal overflow at 320–1440**; no nested vertical scrolling except the sheet body; nothing is
   hidden behind `overflow: clip` without an accessible alternative.
-- **Reduced motion / transparency / increased contrast** are handled; motion is functional only.
+- **Reduced motion / transparency / increased contrast** are handled; motion is functional only. Under `reduce`, transform-based animation is forbidden (sheets fade in place, pages cross-fade ≤200 ms, no slide/rise/bounce/scale), while short opacity fades are allowed so state changes remain perceivable.
 - **Text zoom 200%** without loss of content or horizontal scroll; inputs remain usable.
 - **Keyboard:** every flow can be completed without a pointer, including the stage stepper, slot picker,
   date fields, AI scan upload and sheet close.

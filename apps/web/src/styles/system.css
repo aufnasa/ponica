@@ -1518,11 +1518,22 @@
   display: flex;
   align-items: flex-end;
   justify-content: center;
+  /* Transparent wrapper: the scrim is a separate sibling layer so drag fades never
+     touch the panel's opacity (the panel is not a child of the fading element). */
+}
+
+.sheet-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
   background: var(--scrim);
+  pointer-events: none;
   animation: sheet-fade var(--dur-base) var(--ease-out);
 }
 
 .sheet {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   width: 100%;
@@ -3322,8 +3333,11 @@ body:has(.sheet-backdrop) .page-wrap {
 
 @media (max-width: 55.99rem) {
   .sheet-backdrop {
-    animation: sheet-native-fade-in 200ms var(--ease-out) backwards;
     padding-bottom: var(--sheet-kb, 0px);
+  }
+
+  .sheet-scrim {
+    animation: sheet-native-fade-in 200ms var(--ease-out) backwards;
   }
 
   .sheet {
@@ -3358,7 +3372,7 @@ body:has(.sheet-backdrop) .page-wrap {
 /* Reduced motion: no slide, no drag momentum — a short opacity cross-fade only. */
 @media (prefers-reduced-motion: reduce) {
   .sheet,
-  .sheet-backdrop {
+  .sheet-scrim {
     animation: sheet-native-fade-in 160ms ease-out backwards !important;
   }
 }
