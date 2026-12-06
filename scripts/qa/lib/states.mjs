@@ -97,14 +97,60 @@ export function buildStates(fixture) {
    * Invite-only login steps (identify → password / create-password). These are audited on
    * a small viewport subset only: /api/auth/identify is rate limited 10/5min per IP+email.
    */
+  /**
+   * Fill a controlled React input deterministically (the login card re-renders once
+   * shortly after the first input event, which can detach the field or drop keystrokes).
+   */
+  const fillStable = async (page, selector, value) => {
+    const apply = async () => {
+      await page.waitForSelector(selector, { visible: true, timeout: 20_000 });
+      return page.evaluate(
+        ({ selector: cssSelector, value: nextValue }) => {
+          const field = document.querySelector(cssSelector);
+          if (!field) return null;
+          field.focus();
+          const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+          if (!setter) return null;
+          setter.call(field, nextValue);
+          field.dispatchEvent(new Event("input", { bubbles: true }));
+          field.dispatchEvent(new Event("change", { bubbles: true }));
+          field.blur();
+          return field.value;
+        },
+        { selector, value },
+      );
+    };
+    const read = () => page.evaluate((cssSelector) => document.querySelector(cssSelector)?.value ?? null, selector).catch(() => null);
+    const deadline = Date.now() + 3_000;
+    while (Date.now() < deadline) {
+      await apply();
+      await new Promise((resolve) => setTimeout(resolve, 170));
+      if ((await read()) === value) {
+        await new Promise((resolve) => setTimeout(resolve, 120));
+        if ((await read()) === value) return;
+      }
+    }
+    throw new Error(`auth field ${selector} never became stable (last=${JSON.stringify(await read())})`);
+  };
   const typeInto = async (page, testid, value) => {
-    await page.waitForSelector(`[data-testid="${testid}"]`, { visible: true, timeout: 15_000 });
-    await page.click(`[data-testid="${testid}"]`);
-    await page.type(`[data-testid="${testid}"]`, value, { delay: 4 });
+    await fillStable(page, `[data-testid="${testid}"]`, value);
+  };
+  const retryClick = async (page, selector) => {
+    let lastError = null;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      try {
+        await page.click(selector);
+        return;
+      } catch (error) {
+        lastError = error;
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      }
+    }
+    throw new Error(`could not click ${selector}: ${lastError?.message}`);
   };
   const identify = async (page, email) => {
     await typeInto(page, "auth-email", email);
-    await page.click('[data-testid="auth-submit"]');
+    await retryClick(page, '[data-testid="auth-submit"]');
   };
   const authFlow = [
     {

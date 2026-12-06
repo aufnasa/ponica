@@ -587,12 +587,58 @@ async function main() {
                 // Fallback: sign in through the UI once (also exercises the login form).
                 try {
                   await gotoAndSettle(mainPage, appUrl("/masuk"), { waitFor: '[data-testid="page-masuk"]' });
+                  const fillAuthField = async (testid, value) => {
+                    const selector = `[data-testid="${testid}"]`;
+                    await mainPage.waitForSelector(selector, { visible: true, timeout: 20_000 });
+                    const applied = await mainPage.evaluate(
+                      ({ selector: cssSelector, value: nextValue }) => {
+                        const field = document.querySelector(cssSelector);
+                        if (!field) return null;
+                        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set;
+                        if (!setter) return null;
+                        field.focus();
+                        setter.call(field, nextValue);
+                        field.dispatchEvent(new Event("input", { bubbles: true }));
+                        field.dispatchEvent(new Event("change", { bubbles: true }));
+                        field.blur();
+                        return field.value;
+                      },
+                      { selector, value },
+                    );
+                    if (applied !== value) throw new Error(`could not fill ${testid}`);
+                  };
+                  const retryClick = async (selector) => {
+                    let lastError = null;
+                    for (let attempt = 0; attempt < 6; attempt += 1) {
+                      try {
+                        await mainPage.click(selector);
+                        return;
+                      } catch (error) {
+                        lastError = error;
+                        await new Promise((resolve) => setTimeout(resolve, 150));
+                      }
+                    }
+                    throw new Error(`could not click ${selector}: ${lastError?.message}`);
+                  };
+                  const fillStable = async (testid, value) => {
+                    const deadline = Date.now() + 3_000;
+                    while (Date.now() < deadline) {
+                      await fillAuthField(testid, value);
+                      await new Promise((resolve) => setTimeout(resolve, 170));
+                      const settled = await mainPage.evaluate(
+                        (selector) => document.querySelector(selector)?.value ?? null,
+                        `[data-testid="${testid}"]`,
+                      );
+                      if (settled === value) return;
+                    }
+                    throw new Error(`${testid} never became stable`);
+                  };
                   await mainPage.waitForSelector('[data-testid="auth-email"]', { visible: true, timeout: 15_000 });
-                  await mainPage.type('[data-testid="auth-email"]', fixture.account.email, { delay: 5 });
-                  await mainPage.click('[data-testid="auth-submit"]');
+                  await fillStable("auth-email", fixture.account.email);
+                  await retryClick('[data-testid="auth-submit"]');
                   await mainPage.waitForSelector('[data-testid="auth-password"]', { visible: true, timeout: 20_000 });
-                  await mainPage.type('[data-testid="auth-password"]', fixture.account.password, { delay: 5 });
-                  await mainPage.click('[data-testid="auth-submit"]');
+                  await fillStable("auth-password", fixture.account.password);
+                  await retryClick('[data-testid="auth-submit"]');
                   await mainPage.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 20_000 });
                   authenticated = true;
                   results.add({ section: "browser", name: "UI fallback sign-in", status: "PASS", detail: "signed in through /masuk" });

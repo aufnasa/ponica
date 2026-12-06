@@ -373,25 +373,72 @@ async function countTestId(page, testid) {
   return page.evaluate((id) => document.querySelectorAll(`[data-testid="${id}"]`).length, testid);
 }
 
-/** Type into an auth field (focus + real key events so React state updates). */
+/**
+ * Fill a controlled React input deterministically.
+ *
+ * Fast synthetic key events are unreliable on the new login card: it remounts once
+ * shortly after the first input event (observed via MutationObserver), which can drop
+ * characters or briefly remove the field. We set the value with the native setter
+ * (atomic, updates React state) and retry until the value is stable across a short
+ * window, then click submit with a retry if a re-render detaches the node mid-click.
+ */
 async function fillAuthField(page, testid, value) {
   const selector = `[data-testid="${testid}"]`;
-  await page.waitForSelector(selector, { visible: true, timeout: 20_000 });
-  await page.click(selector);
-  await page.keyboard.down("Control");
-  await page.keyboard.press("KeyA");
-  await page.keyboard.up("Control");
-  await page.type(selector, value, { delay: 5 });
+  const apply = async () => {
+    await page.waitForSelector(selector, { visible: true, timeout: 20_000 });
+    return page.evaluate(
+      ({ selector: cssSelector, value: nextValue }) => {
+        const field = document.querySelector(cssSelector);
+        if (!field) return null;
+        field.focus();
+        const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+        if (!setter) return null;
+        setter.call(field, nextValue);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+        field.dispatchEvent(new Event("change", { bubbles: true }));
+        field.blur();
+        return field.value;
+      },
+      { selector, value },
+    );
+  };
+  const read = () => page.evaluate((cssSelector) => document.querySelector(cssSelector)?.value ?? null, selector).catch(() => null);
+  const deadline = Date.now() + 3_000;
+  while (Date.now() < deadline) {
+    await apply();
+    await new Promise((resolve) => setTimeout(resolve, 170));
+    if ((await read()) === value) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      if ((await read()) === value) return;
+    }
+  }
+  throw new Error(`auth field ${testid} never became stable at ${JSON.stringify(value)} (last=${JSON.stringify(await read())})`);
+}
+
+/** Click a control that may be detached by a React re-render mid-click. */
+async function retryClick(page, selector) {
+  let lastError = null;
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    try {
+      await page.click(selector);
+      return;
+    } catch (error) {
+      lastError = error;
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    }
+  }
+  throw new Error(`could not click ${selector}: ${lastError?.message}`);
 }
 
 /** Invite-only login step 1 → step 2: email → identify → password → sign in. */
 async function signInWithPassword(page, email, password) {
   await goto(page, "/masuk", "page-masuk");
   await fillAuthField(page, "auth-email", email);
-  await clickTestId(page, "auth-submit");
+  await retryClick(page, '[data-testid="auth-submit"]');
   await page.waitForSelector('[data-testid="auth-password"]', { visible: true, timeout: 20_000 });
   await fillAuthField(page, "auth-password", password);
-  await clickTestId(page, "auth-submit");
+  await retryClick(page, '[data-testid="auth-submit"]');
   await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
   await settlePage(page);
 }
@@ -517,7 +564,7 @@ async function main() {
         await fillAuthField(page, "auth-email", email);
         await fillAuthField(page, "auth-password", password);
         await fillAuthField(page, "auth-confirm-password", password);
-        await clickTestId(page, "auth-submit");
+        await retryClick(page, '[data-testid="auth-submit"]');
         await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
         const session = await getApi(page, "/api/auth/session");
         assert(session.authenticated === true, "session is not authenticated after first-run sign-up");
@@ -1400,7 +1447,7 @@ async function main() {
 
       /* 3. Member identifies → create-password step → claims account → shared household. */
       await fillAuthField(page, "auth-email", memberEmail);
-      await clickTestId(page, "auth-submit");
+      await retryClick(page, '[data-testid="auth-submit"]');
       await page.waitForSelector('[data-testid="auth-confirm-password"]', { visible: true, timeout: 20_000 });
       const setupText = await bodyText(page);
       assert(
@@ -1412,7 +1459,7 @@ async function main() {
       assert(includesText(identityText, memberEmail), `identity row does not show ${memberEmail}`);
       await fillAuthField(page, "auth-password", memberPassword);
       await fillAuthField(page, "auth-confirm-password", memberPassword);
-      await clickTestId(page, "auth-submit");
+      await retryClick(page, '[data-testid="auth-submit"]');
       await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
       await settlePage(page);
       const memberSession = await getApi(page, "/api/auth/session");
@@ -1465,6 +1512,9 @@ async function main() {
       assert(usersAfterRemove.users[0]?.isOwner === true, "remaining user is not the owner");
       const afterRemoveText = await bodyText(page);
       assert(!includesText(afterRemoveText, memberEmail), "removed member email still rendered in Tetapan");
+      // The removed account can no longer be identified (deliberate 404; not an app error).
+      const removedIdentify = await pageApi(page, "POST", "/api/auth/identify", { email: memberEmail });
+      assert(removedIdentify.status === 404, `removed member is still identifiable: POST /api/auth/identify → ${removedIdentify.status}`);
 
       return {
         detail: `owner provisioned ${memberEmail} (status=invited, GET /api/users=2); login screen stayed email-only with no registration affordance; member identify→create-password→Hari Ini sees the same ${ownerSystemNames.length} systems / ${ownerBatchIds.length} batches as the owner; member re-signed-in and Tetapan shows "${t("settings", "account.title")}" with no user management; owner removed the member (rows 2→1, GET /api/users=1 owner)`,
@@ -1481,13 +1531,27 @@ async function main() {
 
     await step("Console clean: 0 console.error / page exceptions / failed requests across the flow", async () => {
       const state = capture.state;
-      const errors = [...state.consoleErrors, ...state.pageErrors];
+      // Expected, deliberate noise (not app defects):
+      //  - POST /api/auth/identify → 404 for the removed-member probe (asserts account gone);
+      //    the browser logs a "failed to load resource" console line for it.
+      const isExpectedIdentify = (item) =>
+        String(item.url || "").includes("/api/auth/identify") ||
+        String(item.text || "").includes("/api/auth/identify");
+      const expectedHttp = state.httpErrors.filter(
+        (item) => item.url.includes("/api/auth/identify") && item.status === 404,
+      );
+      const expectedConsole = state.consoleErrors.filter(isExpectedIdentify);
+      const errors = [...state.consoleErrors.filter((item) => !isExpectedIdentify(item)), ...state.pageErrors];
       const failed = state.failedRequests;
+      const httpErrors = state.httpErrors.filter(
+        (item) => !(item.url.includes("/api/auth/identify") && item.status === 404),
+      );
       assert(errors.length === 0, `${errors.length} console/page error(s): ${errors.slice(0, 5).map((item) => item.text || item.message).join(" | ")}`);
       assert(failed.length === 0, `${failed.length} failed request(s): ${failed.slice(0, 5).map((item) => `${item.method} ${item.url} ${item.errorText}`).join(" | ")}`);
+      assert(httpErrors.length === 0, `${httpErrors.length} unexpected HTTP error(s): ${httpErrors.slice(0, 5).map((item) => `${item.method} ${item.url} ${item.status}`).join(" | ")}`);
       return {
-        detail: `0 console.error, 0 page exceptions, 0 failed requests across the whole flow (${state.httpErrors.length} HTTP ≥400 responses observed)`,
-        evidence: state,
+        detail: `0 unexpected console.error, 0 page exceptions, 0 failed requests across the whole flow; ${httpErrors.length} unexpected HTTP ≥400 response(s). Expected/deliberate noise excluded: ${expectedConsole.length} identify-404 console line(s), ${expectedHttp.length} identify-404 HTTP response(s) (removed-member probe)`,
+        evidence: { state, expectedNoise: { identify404: expectedHttp, console: expectedConsole } },
       };
     });
 
