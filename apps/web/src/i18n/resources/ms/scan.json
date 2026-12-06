@@ -1,0 +1,63 @@
+{
+  "title": "Imbas AI",
+  "capture": {
+    "title": "Foto tanaman",
+    "description": "Ambil foto tanaman dalam cahaya terang. Foto dimampatkan ke maksimum 1024 px sebelum dimuat naik.",
+    "camera": "Ambil foto",
+    "upload": "Pilih dari galeri",
+    "hint": "Kamera tidak dibenarkan? Pilih foto dari galeri — imbasan masih berfungsi.",
+    "inputLabel": "Muat naik foto tanaman",
+    "fileHint": "JPEG, PNG atau WebP. Foto besar dimampatkan secara automatik.",
+    "tooLarge": "Foto terlalu besar selepas dimampatkan. Pilih gambar yang lebih kecil.",
+    "unsupported": "Format foto tidak disokong. Gunakan JPEG, PNG atau WebP.",
+    "processFailed": "Foto tidak dapat diproses. Cubalah foto lain.",
+    "cancelled": "Tiada foto dipilih. Anda boleh cuba lagi atau pilih dari galeri.",
+    "preparing": "Menyediakan foto…"
+  },
+  "preview": {
+    "title": "Pratonton foto",
+    "photoAlt": "Foto tanaman yang dipilih",
+    "dimensions": "{{width}} × {{height}} px",
+    "ready": "Foto sedia dianalisis.",
+    "analyse": "Analisis foto",
+    "change": "Tukar foto",
+    "note": "Analisis AI memerlukan sambungan internet."
+  },
+  "analysing": {
+    "label": "Menganalisis foto…",
+    "hint": "Proses ini mengambil beberapa detik.",
+    "cancel": "Batal imbasan"
+  },
+  "result": {
+    "title": "Hasil imbasan AI",
+    "photoAlt": "Foto tanaman yang diimbas",
+    "saved": "Imbasan disimpan dalam log batch.",
+    "summaryTitle": "Ringkasan",
+    "issuesTitle": "Isu dikesan",
+    "noIssues": "Tiada isu jelas dikesan.",
+    "actionTitle": "Cadangan tindakan",
+    "estimatedStage": "Anggaran peringkat",
+    "stageDiff": "Anggaran AI berbeza daripada peringkat batch sekarang.",
+    "updateStage": "Kemas kini peringkat ke {{stage}}",
+    "stageUpdated": "Peringkat batch dikemas kini.",
+    "stageNotNext": "Anggaran AI bukan peringkat seterusnya, jadi peringkat tidak boleh dikemas kini dari sini. Tukar secara manual di halaman batch.",
+    "footnote": "Cadangan AI, bukan diagnosis.",
+    "scanAnother": "Imbas foto lain",
+    "done": "Selesai"
+  },
+  "error": {
+    "title": "Imbasan tidak berjaya",
+    "offline": "Anda sedang luar talian. Sambung semula untuk imbas foto.",
+    "offlineHint": "Foto anda kekal pada peranti ini. Cuba lagi selepas sambungan pulih.",
+    "dailyLimitTitle": "Had imbasan harian dicapai",
+    "unavailableTitle": "AI tidak tersedia",
+    "unavailable": "Perkhidmatan AI tidak tersedia sekarang dan tiada log direkod. Cuba lagi sebentar lagi.",
+    "tooLargeTitle": "Foto terlalu besar",
+    "unsupportedTitle": "Format tidak disokong",
+    "rateLimitedTitle": "Terlalu banyak cubaan",
+    "retry": "Cuba lagi",
+    "retryIn": "Cuba lagi dalam {{seconds}} saat.",
+    "generic": "Imbasan tidak berjaya dan tiada log direkod. Cuba lagi.",
+    "backToBatch": "Kembali ke batch"
+  }
+}

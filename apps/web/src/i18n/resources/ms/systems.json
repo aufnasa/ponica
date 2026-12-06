@@ -1,0 +1,83 @@
+{
+  "error": {
+    "title": "Sistem tidak dapat dimuatkan"
+  },
+  "title": "Sistem",
+  "sub": "{{slots}} digunakan",
+  "create": "Sistem baharu",
+  "list": {
+    "nextDue": "Seterusnya {{relative}}",
+    "noDue": "Tiada tindakan dijadualkan",
+    "noBatches": "Tiada batch aktif",
+    "activeBatches_one": "{{count}} batch aktif",
+    "activeBatches_other": "{{count}} batch aktif",
+    "slotGridLabel": "Slot sistem {{name}}",
+    "slotPreviewError": "Pratonton slot tidak dapat dimuatkan. Senarai sistem masih terkini."
+  },
+  "empty": {
+    "title": "Belum ada sistem",
+    "body": "Sistem baharu bermula dengan satu kaedah. Pilih yang sesuai dengan ruang anda:",
+    "cta": "Cipta sistem pertama"
+  },
+  "form": {
+    "createTitle": "Sistem baharu",
+    "createDescription": "Namakan sistem, pilih kaedah dan tetapkan bilangan slot.",
+    "editTitle": "Edit sistem",
+    "editDescription": "Kemas kini nama, kaedah atau bilangan slot sistem ini.",
+    "name": "Nama sistem",
+    "namePlaceholder": "Contoh: Balkoni rumah",
+    "method": "Kaedah",
+    "methodHint": "Panduan dan selang AB lalai ikut kaedah ini.",
+    "totalSlots": "Jumlah slot",
+    "slotsHint": "Bilangan lubang bakul semaian dalam sistem ini.",
+    "slotsUsedHint": "{{used}} slot sedang digunakan — jumlah slot tidak boleh lebih rendah.",
+    "abInterval": "Selang top-up AB",
+    "abIntervalHint": "Lalai untuk {{method}}: {{days}}.",
+    "daysSuffix": "hari",
+    "createSubmit": "Cipta sistem",
+    "editSubmit": "Simpan perubahan",
+    "cancel": "Batal",
+    "errors": {
+      "nameRequired": "Masukkan nama sistem.",
+      "nameTooLong": "Nama sistem tidak boleh melebihi 60 aksara.",
+      "slotsRange": "Jumlah slot mesti antara 1 dan 200.",
+      "abIntervalRange": "Selang AB mesti antara 1 dan 60 hari."
+    }
+  },
+  "detail": {
+    "sections": {
+      "slots": "Slot",
+      "batches": "Batch",
+      "guidance": "Panduan {{method}}",
+      "ab": "Larutan AB",
+      "delete": "Padam sistem"
+    },
+    "slotGridLabel": "Slot sistem {{name}}",
+    "nextAb": "Top-up seterusnya",
+    "nextAbHint": "{{crop}} · {{date}}",
+    "noAb": "Tiada jadual AB",
+    "noAbHint": "Tetapkan selang AB pada batch untuk menerima peringatan.",
+    "addBatch": "Tambah batch",
+    "edit": "Edit sistem",
+    "checksTitle": "Semak ini",
+    "batchesEmpty": {
+      "title": "Belum ada batch",
+      "body": "Isi slot sistem ini dengan batch pertama.",
+      "cta": "Tambah batch"
+    },
+    "finished": "Selesai & dibatalkan",
+    "status": {
+      "completed": "Selesai",
+      "cancelled": "Dibatalkan"
+    },
+    "delete": {
+      "action": "Padam sistem",
+      "confirmTitle": "Padam {{name}}?",
+      "body_one": "{{count}} batch aktif dan semua log sistem ini akan dipadam. Tindakan ini tidak boleh dibatalkan.",
+      "body_other": "{{count}} batch aktif dan semua log sistem ini akan dipadam. Tindakan ini tidak boleh dibatalkan.",
+      "bodyZero": "Tiada batch aktif. Semua log sistem ini akan dipadam. Tindakan ini tidak boleh dibatalkan.",
+      "confirm": "Padam sistem",
+      "cancel": "Batal"
+    }
+  }
+}

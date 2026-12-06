@@ -1,0 +1,98 @@
+{
+  "error": {
+    "title": "Hari Ini tidak dapat dimuatkan"
+  },
+  "greeting": {
+    "morning": "Selamat pagi",
+    "midday": "Selamat tengah hari",
+    "evening": "Selamat petang",
+    "night": "Selamat malam"
+  },
+  "sections": {
+    "tasks": "Perlu tindakan hari ini",
+    "batches": "Batch aktif",
+    "activity": "Aktiviti terkini"
+  },
+  "tasks": {
+    "germinate": "Semai {{crop}}",
+    "abTopup": "Top-up AB — {{system}}",
+    "harvest": "Tuai {{crop}}",
+    "metaGerminate": "{{system}} · {{relative}}",
+    "metaAbTopup": "{{crop}} · {{relative}}",
+    "metaHarvest": "{{system}} · {{relative}}",
+    "dueOn": "Tarikh {{date}}",
+    "viewSystems": "Lihat semua sistem",
+    "action": {
+      "germinate": "Mulakan semaian",
+      "abTopup": "Top-up AB",
+      "harvest": "Tuai"
+    },
+    "quiet": {
+      "title": "Tiada tindakan hari ini",
+      "body": "Semua sistem dalam jadual. Semaian seterusnya dipaparkan di bawah."
+    },
+    "harvestSheet": {
+      "title": "Tuai {{crop}}?",
+      "body_one": "{{count}} slot di {{system}} akan dikosongkan dan batch ini akan ditanda selesai.",
+      "body_other": "{{count}} slot di {{system}} akan dikosongkan dan batch ini akan ditanda selesai.",
+      "nextSow": "Semaian seterusnya dijadualkan pada {{date}}.",
+      "confirm": "Sahkan tuai",
+      "cancel": "Batal"
+    }
+  },
+  "zeroGap": {
+    "eyebrow": "Jadual berturutan",
+    "numberUnit": "hari lagi",
+    "numberUnitLate": "hari lewat",
+    "dueToday": "Hari ini",
+    "nextSow": "Semaian seterusnya: {{crop}} pada {{date}}",
+    "nextSowToday": "Semaian seterusnya: {{crop}} hari ini",
+    "nextSowPast": "Semaian untuk {{crop}} sepatutnya bermula pada {{date}}",
+    "harvestMeta": "{{crop}} dituai pada {{date}} · {{system}}",
+    "start": "Mulakan semaian",
+    "others_one": "{{count}} jadual lain menunggu",
+    "others_other": "{{count}} jadual lain menunggu",
+    "empty": {
+      "title": "Belum ada jadual berturutan",
+      "body": "Pilih tanaman seterusnya semasa menambah batch supaya slot tidak kosong selepas tuai.",
+      "cta": "Rancang batch seterusnya"
+    }
+  },
+  "batches": {
+    "viewAll": "Semua batch",
+    "empty": {
+      "title": "Belum ada batch aktif",
+      "body": "Tambah batch untuk mula merekod semaian dan tuai.",
+      "cta": "Tambah batch"
+    }
+  },
+  "activity": {
+    "types": {
+      "stage_change": "Peringkat ditukar",
+      "ab_topup": "Top-up AB",
+      "ai_scan": "Imbas AI",
+      "note": "Nota",
+      "harvest": "Tuai"
+    },
+    "entry": "{{crop}} · {{system}}",
+    "health": {
+      "healthy": "Sihat",
+      "needs_attention": "Perlu perhatian",
+      "critical": "Kritikal"
+    },
+    "empty": {
+      "title": "Belum ada aktiviti",
+      "body": "Top-up AB, tukar peringkat dan imbasan AI akan muncul di sini."
+    }
+  },
+  "firstRun": {
+    "title": "Belum ada sistem",
+    "body": "Sistem ialah set hidroponik anda. Slot ialah lubang bakul semaian di dalamnya — setiap tanaman mengisi satu slot.",
+    "cta": "Cipta sistem pertama"
+  },
+  "guide": {
+    "title": "Panduan kaedah",
+    "body": "Setiap kaedah — Kratky, DWC, NFT dan Wick — ada panduan ringkas dalam butiran sistem.",
+    "link": "Buka panduan sistem"
+  }
+}

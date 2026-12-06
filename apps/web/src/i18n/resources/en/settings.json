@@ -1,0 +1,108 @@
+{
+  "title": "Settings",
+  "sub": "Language, display, reminders and your account.",
+  "language": {
+    "title": "Language",
+    "body": "Switch the display language instantly. The choice is saved to your account.",
+    "label": "Display language",
+    "ms": "Bahasa Melayu",
+    "en": "English"
+  },
+  "theme": {
+    "title": "Display",
+    "body": "Follow the system setting, or pick light or dark.",
+    "label": "Display theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "resolved": "Current theme: {{theme}}."
+  },
+  "push": {
+    "title": "Reminders",
+    "body": "Germination, AB top-up and harvest reminders are sent at 8:00 AM Malaysia time.",
+    "status": {
+      "unsupported": "This browser does not support push reminders.",
+      "loading": "Checking reminder status…",
+      "granted": "Reminders are on for this device.",
+      "denied": "Reminders are blocked by the browser. Allow them in your browser settings.",
+      "unsubscribed": "Reminders are not on for this device yet."
+    },
+    "enable": "Turn on reminders",
+    "disable": "Turn off reminders",
+    "test": "Send test",
+    "testSent": "Test reminder sent. Devices: {{total}}.",
+    "testNone": "No registered device. Turn on reminders first.",
+    "typesTitle": "Reminder types",
+    "typesHint": "Choose which reminders you receive. The choice is saved to your account.",
+    "germinate": "When to sow the next crop",
+    "ab": "AB solution top-up",
+    "harvest": "When a crop is ready to harvest",
+    "badge": {
+      "on": "On",
+      "off": "Not enabled",
+      "blocked": "Blocked",
+      "checking": "Checking",
+      "unsupported": "Unsupported"
+    }
+  },
+  "systems": {
+    "title": "Systems",
+    "body": "Manage your hydroponic systems, slots and batches.",
+    "count": "Registered systems: {{total}}.",
+    "error": "The system count could not be loaded.",
+    "manage": "Manage systems"
+  },
+  "account": {
+    "title": "Account",
+    "role": "Instance owner",
+    "roleMember": "Member",
+    "email": "Email",
+    "signups": {
+      "label": "Allow new sign-ups",
+      "hint": "When off, nobody else can create an account on this instance."
+    },
+    "roleLabel": "Role"
+  },
+  "data": {
+    "title": "Data",
+    "body": "All data is stored in your own Cloudflare account. Deleting the account removes everything.",
+    "delete": "Delete account and all data",
+    "confirmTitle": "Delete the account permanently?",
+    "confirmBody": "All systems, batches, logs and photos are deleted immediately. This cannot be undone.",
+    "confirmLabel": "Type DELETE to confirm",
+    "confirmPlaceholder": "DELETE",
+    "confirmError": "Type DELETE exactly as shown.",
+    "submit": "Delete account",
+    "cancel": "Cancel",
+    "error": "The account could not be deleted. Try again."
+  },
+  "version": {
+    "title": "About",
+    "body": "Ponica is self-hosted. You control the instance, the data and the updates.",
+    "current": "Current version",
+    "latest": "Latest version",
+    "upToDate": "You are on the latest version.",
+    "updateAvailable": "A new version {{version}} is available.",
+    "updateHint": "Run the update workflow in your GitHub repository to upgrade.",
+    "releaseLink": "View release",
+    "checkedAt": "Checked {{when}}",
+    "unavailable": "Update check is not available right now.",
+    "check": "Check for updates",
+    "error": "Version information could not be loaded.",
+    "selfHostedTitle": "Self-hosted",
+    "selfHostedBody": "Ponica runs in your own Cloudflare account. No data is sent to a third-party server."
+  },
+  "signOut": {
+    "label": "Sign out",
+    "title": "Sign out of this account?",
+    "body": "You will need to sign in again to see your batches and schedule.",
+    "confirm": "Sign out",
+    "cancel": "Cancel"
+  },
+  "session": {
+    "expiredTitle": "Session ended",
+    "expiredBody": "Sign in again to manage your settings.",
+    "signIn": "Sign in"
+  },
+  "error": "Settings could not be loaded."
+}

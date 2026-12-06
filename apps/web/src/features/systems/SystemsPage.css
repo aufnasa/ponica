@@ -1,0 +1,85 @@
+/* Sistem — list screen styles. Tokens only; shell owns styles/system.css. */
+
+.page-sistem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.page-sistem .system-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+@media (min-width: 48rem) {
+  .page-sistem .system-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 75rem) {
+  .page-sistem .system-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.page-sistem .system-row {
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* The Row link is the card head; this block carries the method chip + slot preview. */
+.page-sistem .system-row-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 var(--space-4) var(--space-4);
+  min-width: 0;
+}
+
+/* —— Empty state method list (copy comes from METHOD_PRESETS, never invented) —— */
+.page-sistem .method-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-4);
+  list-style: none;
+  text-align: left;
+}
+
+.page-sistem .method-list-item {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.page-sistem .method-list-name {
+  color: var(--text);
+  font-size: var(--text-sm);
+  font-weight: 650;
+  line-height: 1.45;
+}
+
+.page-sistem .method-list-tagline {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+/* —— Create system sheet (rendered in the shell sheet portal, so unscoped class) —— */
+.systems-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.systems-form-control {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+

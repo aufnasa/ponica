@@ -1,0 +1,108 @@
+{
+  "title": "Tetapan",
+  "sub": "Bahasa, paparan, peringatan dan akaun anda.",
+  "language": {
+    "title": "Bahasa",
+    "body": "Tukar bahasa paparan serta-merta. Pilihan disimpan pada akaun anda.",
+    "label": "Bahasa paparan",
+    "ms": "Bahasa Melayu",
+    "en": "English"
+  },
+  "theme": {
+    "title": "Paparan",
+    "body": "Ikut tetapan sistem, atau pilih tema terang atau gelap.",
+    "label": "Tema paparan",
+    "system": "Sistem",
+    "light": "Terang",
+    "dark": "Gelap",
+    "resolved": "Tema semasa: {{theme}}."
+  },
+  "push": {
+    "title": "Peringatan",
+    "body": "Peringatan semai, top-up AB dan tuai dihantar pada 8:00 pagi waktu Malaysia.",
+    "status": {
+      "unsupported": "Pelayar ini tidak menyokong peringatan tolak.",
+      "loading": "Menyemak status peringatan…",
+      "granted": "Peringatan aktif pada peranti ini.",
+      "denied": "Peringatan disekat oleh pelayar. Benarkannya dalam tetapan pelayar.",
+      "unsubscribed": "Peringatan belum dihidupkan pada peranti ini."
+    },
+    "enable": "Hidupkan peringatan",
+    "disable": "Matikan peringatan",
+    "test": "Hantar ujian",
+    "testSent": "Peringatan ujian dihantar. Peranti: {{total}}.",
+    "testNone": "Tiada peranti berdaftar. Hidupkan peringatan dahulu.",
+    "typesTitle": "Jenis peringatan",
+    "typesHint": "Pilih peringatan yang anda mahu terima. Pilihan disimpan pada akaun anda.",
+    "germinate": "Waktu menyemai tanaman seterusnya",
+    "ab": "Top-up larutan AB",
+    "harvest": "Bila tanaman sedia dituai",
+    "badge": {
+      "on": "Aktif",
+      "off": "Belum dihidupkan",
+      "blocked": "Disekat",
+      "checking": "Menyemak",
+      "unsupported": "Tidak disokong"
+    }
+  },
+  "systems": {
+    "title": "Sistem",
+    "body": "Urus sistem hidroponik, slot dan batch anda.",
+    "count": "{{total}} sistem didaftarkan.",
+    "error": "Bilangan sistem tidak dapat dimuatkan.",
+    "manage": "Urus sistem"
+  },
+  "account": {
+    "title": "Akaun",
+    "role": "Pemilik instance",
+    "roleMember": "Ahli",
+    "email": "E-mel",
+    "signups": {
+      "label": "Benarkan pendaftaran baharu",
+      "hint": "Apabila dimatikan, orang lain tidak boleh mencipta akaun pada instance ini."
+    },
+    "roleLabel": "Peranan"
+  },
+  "data": {
+    "title": "Data",
+    "body": "Semua data disimpan dalam akaun Cloudflare anda sendiri. Memadam akaun akan membuang semuanya.",
+    "delete": "Padam akaun dan semua data",
+    "confirmTitle": "Padam akaun secara kekal?",
+    "confirmBody": "Semua sistem, batch, log dan foto akan dipadam serta-merta. Tindakan ini tidak boleh dibatalkan.",
+    "confirmLabel": "Taip DELETE untuk sahkan",
+    "confirmPlaceholder": "DELETE",
+    "confirmError": "Taip DELETE tepat seperti yang dipaparkan.",
+    "submit": "Padam akaun",
+    "cancel": "Batal",
+    "error": "Akaun tidak dapat dipadamkan. Cuba lagi."
+  },
+  "version": {
+    "title": "Perihal",
+    "body": "Ponika ialah aplikasi hos sendiri. Anda mengawal instance, data dan kemas kini.",
+    "current": "Versi semasa",
+    "latest": "Versi terkini",
+    "upToDate": "Anda menggunakan versi terkini.",
+    "updateAvailable": "Versi baharu {{version}} tersedia.",
+    "updateHint": "Jalankan aliran kerja kemas kini dalam repositori GitHub anda untuk naik taraf.",
+    "releaseLink": "Lihat keluaran",
+    "checkedAt": "Disemak {{when}}",
+    "unavailable": "Semakan kemas kini tidak tersedia sekarang.",
+    "check": "Semak kemas kini",
+    "error": "Maklumat versi tidak dapat dimuatkan.",
+    "selfHostedTitle": "Hos sendiri",
+    "selfHostedBody": "Ponika berjalan dalam akaun Cloudflare anda. Tiada data dihantar ke pelayan pihak ketiga."
+  },
+  "signOut": {
+    "label": "Log keluar",
+    "title": "Log keluar daripada akaun ini?",
+    "body": "Anda perlu log masuk semula untuk melihat batch dan jadual anda.",
+    "confirm": "Log keluar",
+    "cancel": "Batal"
+  },
+  "session": {
+    "expiredTitle": "Sesi tamat",
+    "expiredBody": "Log masuk semula untuk mengurus tetapan anda.",
+    "signIn": "Log masuk"
+  },
+  "error": "Tetapan tidak dapat dimuatkan."
+}

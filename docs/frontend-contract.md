@@ -122,6 +122,7 @@ export const api: {
   createBatch(input: CreateBatchInput): Promise<BatchResponse>;
   updateBatch(id: string, input: UpdateBatchInput): Promise<BatchResponse>;
   startNursery(id: string, input: StartNurseryInput): Promise<StartNurseryResponse>;
+  cancelBatch(id: string, input: CancelBatchInput): Promise<BatchResponse>;
   advanceStage(id: string, input: AdvanceStageInput): Promise<BatchMutationResponse>;
   abTopUp(id: string, input: AbTopUpInput): Promise<BatchMutationResponse>;
   addNote(id: string, input: NoteInput): Promise<LogResponse>;
@@ -173,6 +174,7 @@ themselves — pages do not need to duplicate that):
 | `useCreateBatch()` | `CreateBatchInput` |
 | `useUpdateBatch()` | `{ batchId: string } & UpdateBatchInput` |
 | `useStartNursery()` | `{ batchId: string } & StartNurseryInput` (success toast + navigate to new batch is caller's choice; hook stores it in `onSuccess` result) |
+| `useCancelBatch()` | `{ batchId: string } & CancelBatchInput` |
 | `useAdvanceStage()` | `{ batchId: string } & AdvanceStageInput` |
 | `useAbTopUp()` | `{ batchId: string } & AbTopUpInput` |
 | `useAddNote()` | `{ batchId: string } & NoteInput` |

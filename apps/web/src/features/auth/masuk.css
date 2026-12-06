@@ -1,0 +1,70 @@
+/* Masuk page — scoped by .page-masuk. Tokens only. */
+
+.page-masuk {
+  display: grid;
+  gap: var(--space-5);
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+}
+
+.page-masuk__lang {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.page-masuk__mode {
+  display: grid;
+}
+
+.page-masuk__stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-masuk__steps-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.page-masuk__body {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.page-masuk__step-list {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.page-masuk__step-list li::marker {
+  color: var(--leaf);
+  font-weight: 650;
+}
+
+.page-masuk__form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.page-masuk__inline-action {
+  display: flex;
+  margin-top: var(--space-3);
+}
+
+@media (min-width: 56rem) {
+  .page-masuk {
+    max-width: 32rem;
+  }
+}

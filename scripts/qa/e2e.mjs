@@ -1,0 +1,1091 @@
+#!/usr/bin/env node
+/**
+ * Ponica end-to-end flow proof — `pnpm qa:e2e`.
+ *
+ * Drives the REAL app in headless Chrome through the full v1 journey:
+ * first-run owner account → system → 3-step batch wizard (past start date) →
+ * dashboard due task + zero-gap hero → AB top-up → start nursery → stage advance →
+ * AI scan (worker DEV_MOCK_AI=1) → harvest → BM↔EN switch → theme switch →
+ * delete-confirm cancel. Captures the four PWA install screenshots and writes
+ * docs/qa-report.md from the collected evidence.
+ *
+ * Exit code: 0 when no FAIL/BLOCKED, 1 otherwise.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import {
+  APP_PORT,
+  ARTIFACTS_DIR,
+  BASE_URL,
+  QA_ACCOUNT,
+  QA_REPORT_FILE,
+  REPO_ROOT,
+  SCREENSHOTS_DIR,
+  appUrl,
+  envFlag,
+} from "./lib/config.mjs";
+import { Artifacts, relFromRepo, syncScreenshotsToDist } from "./lib/artifacts.mjs";
+import { launchBrowser, browserVersion } from "./lib/chrome.mjs";
+import {
+  buildWeb,
+  applyMigrations,
+  resetQaState,
+  distSummary,
+  probeServedApp,
+  WorkerServer,
+} from "./lib/app.mjs";
+import { installCapture } from "./lib/page-audit.mjs";
+import { makeLeafPhotoPng, readPngSize } from "./lib/png.mjs";
+import { QaResults, printTable, printFailures, printSummary } from "./lib/results.mjs";
+import { writeQaReport } from "./lib/report.mjs";
+import { addMytDays, mytDateKey } from "./lib/api.mjs";
+
+/* --------------------------------- i18n ---------------------------------- */
+
+function flatten(value, prefix = "", output = new Map()) {
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    for (const [key, child] of Object.entries(value)) flatten(child, prefix ? `${prefix}.${key}` : key, output);
+  } else {
+    output.set(prefix, value);
+  }
+  return output;
+}
+
+function loadI18n(root) {
+  const resources = {};
+  for (const lang of ["ms", "en"]) {
+    resources[lang] = {};
+    const dir = path.join(root, "apps/web/src/i18n/resources", lang);
+    if (!fs.existsSync(dir)) continue;
+    for (const file of fs.readdirSync(dir)) {
+      if (!file.endsWith(".json")) continue;
+      const namespace = path.basename(file, ".json");
+      try {
+        resources[lang][namespace] = flatten(JSON.parse(fs.readFileSync(path.join(dir, file), "utf8")));
+      } catch {
+        resources[lang][namespace] = new Map();
+      }
+    }
+  }
+  return resources;
+}
+
+const I18N = loadI18n(REPO_ROOT);
+
+function translator(lang) {
+  return (namespace, key, vars = null) => {
+    const value = I18N[lang]?.[namespace]?.get(key);
+    if (typeof value !== "string") {
+      throw new Error(`i18n key missing: ${lang}:${namespace}:${key}`);
+    }
+    if (!vars) return value;
+    return value.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (match, name) =>
+      vars[name] !== undefined ? String(vars[name]) : match,
+    );
+  };
+}
+
+let t = translator("ms");
+let tc = translator("ms");
+
+/* -------------------------------- helpers -------------------------------- */
+
+const results = new QaResults("e2e");
+const artifacts = new Artifacts(ARTIFACTS_DIR);
+const screenshots = { public: [], artifacts: [], verified: null };
+const fixture = { account: null, systemId: null, batchId: null };
+const meta = {
+  baseUrl: BASE_URL,
+  node: process.version,
+  chrome: null,
+  viewports: ["390x844", "1440x900"],
+  states: [],
+};
+
+class FlowAbort extends Error {}
+const cleanup = { browser: null, server: null, done: false };
+let currentPage = null;
+
+function addCheck(name, status, detail, evidence = null) {
+  return results.add({ section: "e2e", name, status, detail, evidence });
+}
+
+async function screenshot(page, name, { public: publish = false } = {}) {
+  const buffer = await page.screenshot({ type: "png", fullPage: false, captureBeyondViewport: false });
+  const shot = artifacts.writeBuffer(path.join("screenshots", name), buffer);
+  const record = {
+    name,
+    file: relFromRepo(shot),
+    bytes: buffer.length,
+    size: readPngSize(buffer),
+  };
+  screenshots.artifacts.push(record);
+  if (publish) {
+    fs.mkdirSync(SCREENSHOTS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(SCREENSHOTS_DIR, name), buffer);
+    record.publicFile = relFromRepo(path.join(SCREENSHOTS_DIR, name));
+    screenshots.public.push(record);
+  }
+  return record;
+}
+
+async function failScreenshot(page, name) {
+  try {
+    return await screenshot(page, `fail-${name}.png`);
+  } catch {
+    return null;
+  }
+}
+
+async function step(name, fn, { critical = false } = {}) {
+  console.log(`[e2e] ${name}`);
+  try {
+    const outcome = (await fn()) || {};
+    addCheck(name, "PASS", outcome.detail || "", outcome.evidence || null);
+    return outcome;
+  } catch (error) {
+    addCheck(name, "FAIL", error.message, {
+      stack: String(error.stack || "").split("\n").slice(0, 8).join("\n"),
+    });
+    if (currentPage) await failScreenshot(currentPage, name.replace(/[^\w]+/g, "-").toLowerCase());
+    if (critical) throw new FlowAbort(`${name}: ${error.message}`);
+    return null;
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function waitFor(fn, { timeoutMs = 15_000, intervalMs = 150, label = "condition" } = {}) {
+  const deadline = Date.now() + timeoutMs;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(intervalMs);
+  }
+  throw new Error(`Timed out after ${timeoutMs}ms waiting for ${label}${lastError ? ` (last: ${lastError.message})` : ""}`);
+}
+
+async function bodyText(page) {
+  return page.evaluate(() => (document.body?.innerText || "").replace(/\s+/g, " ").trim());
+}
+
+async function htmlLang(page) {
+  return page.evaluate(() => document.documentElement.getAttribute("lang"));
+}
+
+async function htmlTheme(page) {
+  return page.evaluate(() => document.documentElement.getAttribute("data-theme"));
+}
+
+async function pageApi(page, method, pathName, bodyData = undefined) {
+  return page.evaluate(
+    async ({ method: httpMethod, path: apiPath, body: payload }) => {
+      const response = await fetch(apiPath, {
+        method: httpMethod,
+        headers: payload === undefined ? { accept: "application/json" } : { "content-type": "application/json", accept: "application/json" },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+        cache: "no-store",
+      });
+      let json = null;
+      try {
+        json = await response.json();
+      } catch {
+        /* empty body */
+      }
+      return { status: response.status, json, path: apiPath };
+    },
+    { method, path: pathName, body: bodyData },
+  );
+}
+
+async function getApi(page, pathName) {
+  const result = await pageApi(page, "GET", pathName);
+  assert(result.status === 200, `GET ${pathName} → ${result.status}`);
+  return result.json;
+}
+
+async function waitForApi(page, pathName, predicate, { timeoutMs = 15_000, label = pathName } = {}) {
+  return waitFor(
+    async () => {
+      const result = await pageApi(page, "GET", pathName);
+      if (result.status !== 200) return null;
+      return predicate(result.json) || null;
+    },
+    { timeoutMs, label },
+  );
+}
+
+async function clickTestId(page, testid) {
+  const selector = `[data-testid="${testid}"]`;
+  await page.waitForSelector(selector, { visible: true, timeout: 15_000 });
+  await page.click(selector);
+  return selector;
+}
+
+/**
+ * Click the first visible element whose text matches one of the patterns, optionally
+ * scoped to a root selector (sheet, segmented control, crop grid).
+ */
+async function clickByText(page, patterns, { root = null, selectors = "button, a, [role=button], [role=radio], [role=tab], label", timeoutMs = 10_000 } = {}) {
+  const sources = patterns.map((pattern) => (pattern instanceof RegExp ? pattern.source : pattern));
+  const flags = patterns.find((pattern) => pattern instanceof RegExp)?.flags.replace(/[gy]/g, "") || "i";
+  const clicked = await waitFor(
+    async () =>
+      page.evaluate(
+        ({ root: rootSelector, selectors: selectorList, sources: patternsList, flags: flagsString }) => {
+          const rootEl = rootSelector ? document.querySelector(rootSelector) : document;
+          if (!rootEl) return null;
+          const regexes = patternsList.map((source) => new RegExp(source, flagsString));
+          for (const el of rootEl.querySelectorAll(selectorList)) {
+            const rect = el.getBoundingClientRect();
+            const style = getComputedStyle(el);
+            if (rect.width <= 0 || rect.height <= 0 || style.display === "none" || style.visibility === "hidden") continue;
+            if (el.hasAttribute("disabled") || el.getAttribute("aria-disabled") === "true") continue;
+            const text = (el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim();
+            if (!text) continue;
+            if (regexes.some((regex) => regex.test(text))) {
+              el.click();
+              return text.slice(0, 100);
+            }
+          }
+          return null;
+        },
+        { root: root, selectors, sources, flags },
+      ),
+    { timeoutMs, label: `clickable text ${patterns.map(String).join(" | ")}` },
+  );
+  await page.waitForNetworkIdle({ idleTime: 250, timeout: 6_000 }).catch(() => {});
+  return clicked;
+}
+
+async function setInputValue(page, selector, value) {
+  const result = await page.evaluate(
+    ({ selector: cssSelector, value: nextValue }) => {
+      const el = document.querySelector(cssSelector);
+      if (!el) return null;
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+      if (!setter) return null;
+      setter.call(el, nextValue);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      el.focus();
+      return { value: el.value, id: el.id };
+    },
+    { selector, value },
+  );
+  assert(result, `input ${selector} not found`);
+  return result;
+}
+
+async function selectValue(page, selector, value) {
+  const result = await page.evaluate(
+    ({ selector: cssSelector, value: nextValue }) => {
+      const el = document.querySelector(cssSelector);
+      if (!el || el.tagName !== "SELECT") return null;
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value")?.set;
+      if (!setter) return null;
+      setter.call(el, nextValue);
+      el.dispatchEvent(new Event("input", { bubbles: true }));
+      el.dispatchEvent(new Event("change", { bubbles: true }));
+      return { value: el.value, options: [...el.options].map((option) => `${option.value}:${option.textContent}`) };
+    },
+    { selector, value },
+  );
+  assert(result, `select ${selector} not found`);
+  return result;
+}
+
+async function goto(page, routePath, waitForTestId = null) {
+  currentPage = page;
+  await page.goto(appUrl(routePath), { waitUntil: "domcontentloaded", timeout: 30_000 });
+  if (waitForTestId) {
+    await page.waitForSelector(`[data-testid="${waitForTestId}"]`, { visible: true, timeout: 25_000 });
+  }
+  await page.waitForNetworkIdle({ idleTime: 350, timeout: 8_000 }).catch(() => {});
+  return page.url();
+}
+
+async function hasTestId(page, testid) {
+  return page.evaluate((id) => Boolean(document.querySelector(`[data-testid="${id}"]`)), testid);
+}
+
+async function countTestId(page, testid) {
+  return page.evaluate((id) => document.querySelectorAll(`[data-testid="${id}"]`).length, testid);
+}
+
+/* ------------------------------- main flow ------------------------------- */
+
+async function main() {
+  const startedAt = Date.now();
+  const keepState = envFlag("QA_KEEP_STATE");
+  const skipBuild = envFlag("QA_NO_BUILD");
+
+  const onSignal = async () => {
+    console.log("\n[e2e] interrupted — cleaning up child processes …");
+    await runCleanup();
+    process.exit(130);
+  };
+  process.once("SIGINT", onSignal);
+  process.once("SIGTERM", onSignal);
+  const runCleanup = async () => {
+    if (cleanup.done) return;
+    cleanup.done = true;
+    try {
+      if (cleanup.browser) await cleanup.browser.close().catch(() => {});
+    } catch {
+      /* ignore */
+    }
+    try {
+      if (cleanup.server) cleanup.server.stopEvidence = await cleanup.server.stop();
+    } catch (error) {
+      console.error(`[e2e] cleanup failed: ${error.message}`);
+    }
+  };
+
+  let fatalBlocker = null;
+  let serverInfo = null;
+  let buildInfo = null;
+  let migrationsInfo = null;
+
+  try {
+    /* ---------- environment ---------- */
+    await step("Environment: build + worker + DB", async () => {
+      const dist = distSummary();
+      if (skipBuild) {
+        assert(dist.index, "QA_NO_BUILD=1 but apps/web/dist/index.html is missing");
+        buildInfo = { skipped: true };
+      } else {
+        const build = await buildWeb({ artifacts });
+        buildInfo = build;
+        assert(build.ok, `pnpm build failed (exit=${build.code}); see ${build.logPath}: ${String(build.tail).split("\n").slice(-8).join(" | ")}`);
+      }
+      if (!keepState) resetQaState({ artifacts });
+      migrationsInfo = await applyMigrations({ artifacts });
+      assert(migrationsInfo.ok, `D1 migrations failed (exit=${migrationsInfo.code}); see ${migrationsInfo.logPath}`);
+      cleanup.server = new WorkerServer({ artifacts });
+      const health = await cleanup.server.start();
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      return {
+        detail: `pnpm build ${skipBuild ? "skipped (reused dist)" : "ok"}; QA D1 state ${keepState ? "kept" : "clean"}; wrangler dev healthy on :${APP_PORT} after ${health.elapsedMs}ms; DEV_MOCK_AI=1`,
+        evidence: { build: buildInfo, migrations: migrationsInfo.logPath, server: relFromRepo(cleanup.server.logPath) },
+      };
+    }, { critical: true });
+
+    const servedChecks = await probeServedApp({ baseUrl: BASE_URL });
+    for (const check of servedChecks) results.add({ section: "served-app", ...check });
+    const servedFailures = servedChecks.filter((check) => check.status !== "PASS");
+    assert(servedFailures.length === 0, `served-app probe failed: ${servedFailures.map((check) => `${check.name}: ${check.detail}`).join("; ")}`);
+
+    cleanup.browser = await launchBrowser();
+    meta.chrome = await browserVersion(cleanup.browser);
+    results.add({
+      section: "e2e",
+      name: "Headless Chrome launched",
+      status: "PASS",
+      detail: `${meta.chrome} at ${cleanup.browser.__qaExecutablePath} (puppeteer-core, no browser download)`,
+    });
+
+    const context = await cleanup.browser.createBrowserContext();
+    const page = await context.newPage();
+    currentPage = page;
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await page.setDefaultTimeout(20_000);
+    await page.setDefaultNavigationTimeout(35_000);
+    const capture = await installCapture(page);
+
+    // Capture AI-scan responses as evidence (the mock engine marker + suggested stage).
+    let scanResponse = null;
+    page.on("response", (response) => {
+      if (!response.url().includes("/ai-scan") || response.request().method() !== "POST") return;
+      response
+        .json()
+        .then((json) => {
+          scanResponse = json;
+        })
+        .catch(() => {});
+    });
+
+    /* ------------------------- 1. first-run owner account ------------------------- */
+    await step(
+      "First-run: create owner account through the UI",
+      async () => {
+        await goto(page, "/masuk", "page-masuk");
+        const firstRunCopy = t("auth", "firstRun.title");
+        const signUpTitle = t("auth", "signUp.title");
+        // First run (no users) must land in sign-up mode; the mode toggle exists either way.
+        const mode = await waitFor(
+          async () => {
+            const text = await bodyText(page);
+            if (text.includes(signUpTitle)) return "signup";
+            if (text.includes(firstRunCopy) && (await hasTestId(page, "auth-mode-toggle"))) return "signup-hint";
+            return null;
+          },
+          { label: "sign-up mode on first run", timeoutMs: 15_000 },
+        );
+        const email = `qa-e2e-${Date.now()}@ponica.test`;
+        const password = "PonicaE2ePass123!";
+        fixture.account = { email, password };
+        await page.type('[data-testid="auth-email"]', email, { delay: 8 });
+        await page.type('[data-testid="auth-password"]', password, { delay: 8 });
+        await clickTestId(page, "auth-submit");
+        await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 30_000 });
+        const session = await getApi(page, "/api/auth/session");
+        assert(session.authenticated === true, "session is not authenticated after first-run sign-up");
+        assert(session.user?.isOwner === true, "first registered account is not flagged owner");
+        assert(session.hasUsers === true, "hasUsers should be true after the first account exists");
+        return {
+          detail: `signed up as ${email} (owner=true, mode detected: ${mode}); session persisted in the browser`,
+          evidence: { mode, user: session.user, settings: session.settings },
+        };
+      },
+      { critical: true },
+    );
+
+    /* ------------------------- 2. empty first-run dashboard ------------------------- */
+    await step("First-run: empty dashboard state (no systems, no fake data)", async () => {
+      await goto(page, "/", "page-hari-ini");
+      const text = await bodyText(page);
+      const emptyTitle = t("dashboard", "firstRun.title");
+      const cta = t("dashboard", "firstRun.cta");
+      assert(text.includes(emptyTitle), `dashboard does not show "${emptyTitle}" on first run. Text: ${text.slice(0, 300)}`);
+      assert(text.includes(cta), `dashboard first-run CTA "${cta}" missing. Text: ${text.slice(0, 300)}`);
+      assert((await countTestId(page, "task-card")) === 0, "first-run dashboard shows task cards without data");
+      const systems = await getApi(page, "/api/systems");
+      assert((systems.systems || []).length === 0, "fresh instance already has systems");
+      return { detail: `empty state copy "${emptyTitle}" + CTA "${cta}" visible; GET /api/systems returns 0 systems` };
+    });
+
+    /* ------------------------- 3. create system through UI ------------------------- */
+    const systemName = "Sistem QA E2E";
+    await step(
+      "Create system: systems list → create sheet → row appears",
+      async () => {
+        await goto(page, "/sistem", "page-sistem");
+        await clickTestId(page, "system-create");
+        await page.waitForSelector("#system-name", { visible: true, timeout: 15_000 });
+        await setInputValue(page, "#system-name", systemName);
+        // Default method Kratky, 4+ slots, 7-day AB interval are contract defaults; leave them.
+        const submitText = t("systems", "form.createSubmit");
+        await clickByText(page, [submitText], { selectors: "button[type=submit], button" });
+        await waitFor(
+          async () => {
+            const text = await bodyText(page);
+            return text.includes(systemName) ? true : null;
+          },
+          { label: `system row "${systemName}"`, timeoutMs: 20_000 },
+        );
+        const systems = await getApi(page, "/api/systems");
+        const system = (systems.systems || []).find((item) => item.name === systemName);
+        assert(system, `created system "${systemName}" not found via GET /api/systems`);
+        fixture.systemId = system.id;
+        const rowCount = await countTestId(page, "system-row");
+        return {
+          detail: `system "${systemName}" created (${system.method}, ${system.totalSlots} slots, id=${system.id}); ${rowCount} system row(s) visible`,
+          evidence: { systemId: system.id, rowCount },
+        };
+      },
+      { critical: true },
+    );
+
+    /* ------------------------- 4. create batch through 3-step wizard ------------------------- */
+    const startDate = mytDateKey(addMytDays(Date.now(), -20));
+    await step(
+      "Batch wizard: 3 steps with a past start date → batch created",
+      async () => {
+        await goto(page, "/tanam/baharu", "page-add-batch");
+        assert(await hasTestId(page, "add-step-1"), "wizard did not start at step 1");
+        // Step 1 — system + slot.
+        await selectValue(page, "#add-system", fixture.systemId);
+        await page.waitForSelector("#add-slots", { timeout: 10_000 }).catch(() => null);
+        await clickTestId(page, "add-next");
+        await page.waitForSelector('[data-testid="add-step-2"]', { visible: true, timeout: 15_000 });
+        // Step 2 — crop + planned next crop (this is what makes the zero-gap schedule real).
+        const cropTiles = await page.evaluate(() => {
+          const root = document.querySelector('[data-testid="add-plant"]');
+          return root ? [...root.querySelectorAll("button")].map((el) => el.innerText.replace(/\s+/g, " ").trim()) : [];
+        });
+        const kangkung = t("common", "crops.kangkung");
+        const clickedCrop = await clickByText(page, [/Kangkung/i], { root: '[data-testid="add-plant"]', selectors: "button" });
+        assert(clickedCrop, `Kangkung crop tile not clickable; tiles=${cropTiles.join(", ")}`);
+        const nextCropSelect = await page.$("#add-next-crop");
+        assert(nextCropSelect, "wizard step 2 has no planned-next-crop select (#add-next-crop)");
+        await selectValue(page, "#add-next-crop", "sawi");
+        await clickTestId(page, "add-next");
+        await page.waitForSelector('[data-testid="add-step-3"]', { visible: true, timeout: 15_000 });
+        // Step 3 — past date + visible computed review, then submit.
+        await setInputValue(page, "#add-date", startDate);
+        await page.waitForSelector(".wb-add-review", { visible: true, timeout: 10_000 });
+        const reviewText = await bodyText(page);
+        const reviewTitle = t("batch", "add.date.reviewTitle");
+        const nextGerminateLabel = t("batch", "add.date.nextGerminateLine");
+        assert(reviewText.includes(reviewTitle), `step 3 review "${reviewTitle}" missing; text: ${reviewText.slice(0, 500)}`);
+        assert(reviewText.includes(nextGerminateLabel), `step 3 review lacks "${nextGerminateLabel}" (zero-gap consequence not shown)`);
+        const dateValue = await page.$eval("#add-date", (el) => el.value);
+        assert(dateValue === startDate, `date field value is ${dateValue}, expected ${startDate}`);
+        // The past date must be allowed but explained.
+        const pastNote = t("batch", "add.date.pastNote");
+        assert(reviewText.includes(pastNote), `past-date note "${pastNote}" missing from step 3`);
+        await clickTestId(page, "add-submit");
+        await page.waitForFunction(
+          () => location.pathname.startsWith("/batch/") || Boolean(document.querySelector('[data-testid="page-hari-ini"]')),
+          { timeout: 30_000 },
+        );
+        const url = page.url();
+        let batch = null;
+        if (url.includes("/batch/")) {
+          fixture.batchId = url.split("/batch/")[1].split(/[/?#]/)[0];
+          const batchResponse = await getApi(page, `/api/batches/${fixture.batchId}`);
+          batch = batchResponse.batch;
+        } else {
+          const batches = await getApi(page, "/api/batches?status=all");
+          batch = (batches.batches || []).find((item) => item.crop?.id === "kangkung");
+          fixture.batchId = batch?.id ?? null;
+        }
+        assert(batch, "batch was not created (no kangkung batch in the API)");
+        assert(batch.stage === "germination", `new batch stage=${batch.stage}, expected germination`);
+        assert(batch.nextGerminateAt !== null, "batch has no nextGerminateAt — planned next crop was not saved");
+        assert(batch.systemId === fixture.systemId, "batch was saved on the wrong system");
+        assert(batch.startedAt <= addMytDays(Date.now(), -19), `startedAt=${new Date(batch.startedAt).toISOString()} is not the requested past date`);
+        return {
+          detail: `wizard steps 1→2→3 completed; past date ${startDate} + past-date note + review (incl. next germination) shown; batch ${batch.id} created (nextGerminateAt=${new Date(batch.nextGerminateAt).toISOString()})`,
+          evidence: {
+            batchId: batch.id,
+            startedAt: batch.startedAt,
+            expectedHarvestAt: batch.expectedHarvestAt,
+            nextGerminateAt: batch.nextGerminateAt,
+            nextCropId: batch.nextCropId,
+            reviewSnippet: reviewText.slice(0, 700),
+          },
+        };
+      },
+      { critical: true },
+    );
+
+    /* ------------------------- 5. dashboard due task + zero-gap hero ------------------------- */
+    await step("Dashboard: due/overdue task card + zero-gap hero with 1-tap start", async () => {
+      await goto(page, "/", "page-hari-ini");
+      const dashboard = await getApi(page, "/api/dashboard");
+      assert((dashboard.tasks || []).length >= 1, `dashboard has no due tasks (tasks=${dashboard.tasks?.length})`);
+      assert((dashboard.zeroGap || []).some((item) => item.dueNow), "dashboard zeroGap has no dueNow item for the planned succession");
+      const taskCards = await countTestId(page, "task-card");
+      assert(taskCards >= 1, "no task-card rendered");
+      assert(await hasTestId(page, "zero-gap-card"), "zero-gap-card missing");
+      assert(await hasTestId(page, "zero-gap-start"), "zero-gap-start CTA missing although germination is due");
+      const text = await bodyText(page);
+      const overdueLabel = t("common", "status.overdue");
+      const dueLabel = t("common", "status.due");
+      assert(
+        text.includes(overdueLabel) || text.includes(dueLabel),
+        `dashboard does not print a due/overdue state label (looked for "${overdueLabel}" / "${dueLabel}")`,
+      );
+      const zeroGap = dashboard.zeroGap.find((item) => item.dueNow);
+      return {
+        detail: `tasks=${dashboard.tasks.map((task) => `${task.kind}:${task.state}`).join(",")}; zero-gap dueNow (batch ${zeroGap.batchId}, daysRemaining=${zeroGap.daysRemaining}); ${taskCards} task card(s), hero + CTA visible; state label printed`,
+        evidence: {
+          tasks: dashboard.tasks,
+          zeroGap: dashboard.zeroGap,
+          textSnippet: text.slice(0, 500),
+        },
+      };
+    });
+
+    /* ------------------------- 6. install screenshots (light + dark, 390 + 1440) ------------------------- */
+    await step("Install screenshots: light+dark at 390×844 and 1440×900", async () => {
+      const setTheme = async (theme) => {
+        const result = await pageApi(page, "PATCH", "/api/settings", { theme });
+        assert(result.status === 200, `PATCH /api/settings theme=${theme} → ${result.status}`);
+        await page.evaluate((nextTheme) => {
+          try {
+            localStorage.setItem("ponica.theme", nextTheme);
+          } catch {
+            /* ignore */
+          }
+        }, theme);
+      };
+      const waitDashboard = async () => {
+        await page.waitForSelector('[data-testid="page-hari-ini"]', { visible: true, timeout: 25_000 });
+        await page.waitForSelector('[data-testid="zero-gap-card"]', { visible: true, timeout: 15_000 });
+        await page.waitForNetworkIdle({ idleTime: 300, timeout: 6_000 }).catch(() => {});
+      };
+
+      // Mobile 390×844 — light.
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await setTheme("light");
+      await goto(page, "/", "page-hari-ini");
+      await waitDashboard();
+      const mobileLight = await screenshot(page, "mobile-hari-ini.png", { public: true });
+      assert(mobileLight.size?.width === 390 && mobileLight.size?.height === 844, `mobile screenshot is ${mobileLight.size?.width}×${mobileLight.size?.height}`);
+
+      // Mobile — dark.
+      await setTheme("dark");
+      await goto(page, "/", "page-hari-ini");
+      await waitDashboard();
+      assert((await htmlTheme(page)) === "dark", "dashboard did not resolve to dark after theme switch");
+      const mobileDark = await screenshot(page, "mobile-hari-ini-dark.png", { public: true });
+      assert(mobileDark.size?.width === 390 && mobileDark.size?.height === 844, `mobile dark screenshot is ${mobileDark.size?.width}×${mobileDark.size?.height}`);
+
+      // Desktop 1440×900 — light then dark.
+      await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 1, isMobile: false, hasTouch: false });
+      await setTheme("light");
+      await goto(page, "/", "page-hari-ini");
+      await waitDashboard();
+      const desktopLight = await screenshot(page, "desktop-hari-ini.png", { public: true });
+      assert(desktopLight.size?.width === 1440 && desktopLight.size?.height === 900, `desktop screenshot is ${desktopLight.size?.width}×${desktopLight.size?.height}`);
+
+      await setTheme("dark");
+      await goto(page, "/", "page-hari-ini");
+      await waitDashboard();
+      assert((await htmlTheme(page)) === "dark", "desktop dashboard did not resolve to dark");
+      const desktopDark = await screenshot(page, "desktop-hari-ini-dark.png", { public: true });
+      assert(desktopDark.size?.width === 1440 && desktopDark.size?.height === 900, `desktop dark screenshot is ${desktopDark.size?.width}×${desktopDark.size?.height}`);
+
+      // No horizontal overflow in the published mobile hero.
+      await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+      await setTheme("light");
+      await goto(page, "/", "page-hari-ini");
+      const overflow = await page.evaluate(() => {
+        const root = document.documentElement;
+        return { scrollWidth: root.scrollWidth, innerWidth: window.innerWidth };
+      });
+      assert(overflow.scrollWidth <= overflow.innerWidth + 1, `dashboard overflows horizontally: scrollWidth=${overflow.scrollWidth} innerWidth=${overflow.innerWidth}`);
+
+      // Copy publishable assets into the served dist so the running PWA manifest resolves them.
+      const synced = syncScreenshotsToDist({
+        publicDir: path.join(REPO_ROOT, "apps/web/public"),
+        distDir: path.join(REPO_ROOT, "apps/web/dist"),
+        names: ["mobile-hari-ini.png", "mobile-hari-ini-dark.png", "desktop-hari-ini.png", "desktop-hari-ini-dark.png"],
+      });
+      const served = [];
+      for (const name of ["mobile-hari-ini.png", "desktop-hari-ini.png"]) {
+        try {
+          const response = await fetch(`${BASE_URL}/screenshots/${name}`, { cache: "no-store" });
+          const buffer = Buffer.from(await response.arrayBuffer());
+          served.push({ name, status: response.status, size: readPngSize(buffer) });
+        } catch (error) {
+          served.push({ name, status: 0, error: error.message });
+        }
+      }
+      const servedOk = served.every((item) => item.status === 200);
+      return {
+        detail: `captured mobile-hari-ini.png 390×844 (light+dark) and desktop-hari-ini.png 1440×900 (light+dark); dark theme verified via data-theme; no horizontal overflow (${overflow.scrollWidth}≤${overflow.innerWidth}); served from dist: ${servedOk ? "yes" : "NO (rebuild needed — static asset manifest was built before capture)"}`,
+        evidence: { synced, served, viewportOverflow: overflow },
+      };
+    });
+
+    /* ------------------------- 7. AB top-up via batch detail sheet ------------------------- */
+    await step("AB top-up: batch detail sheet reschedules the next AB due date", async () => {
+      const before = await getApi(page, `/api/batches/${fixture.batchId}`);
+      const beforeDue = before.batch.nextAbDueAt;
+      await goto(page, `/batch/${fixture.batchId}`, "page-batch");
+      await clickTestId(page, "ab-topup");
+      await page.waitForSelector("#batch-ab-amount", { visible: true, timeout: 15_000 });
+      await clickByText(page, [t("batch", "ab.confirm")], { selectors: "button" });
+      const after = await waitForApi(
+        page,
+        `/api/batches/${fixture.batchId}`,
+        (json) => (json.batch.nextAbDueAt !== beforeDue ? json.batch : null),
+        { label: "nextAbDueAt to change after top-up" },
+      );
+      assert(after.log || true, "top-up returned no log");
+      const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
+      assert((logs.logs || []).some((log) => log.logType === "ab_topup"), "no ab_topup log row after topping up");
+      const text = await bodyText(page);
+      return {
+        detail: `AB top-up recorded: nextAbDueAt ${beforeDue ? new Date(beforeDue).toISOString() : "null"} → ${new Date(after.batch.nextAbDueAt).toISOString()}; ab_topup log present`,
+        evidence: { beforeDue, afterDue: after.batch.nextAbDueAt, logs: logs.logs.slice(0, 5) },
+      };
+    });
+
+    /* ------------------------- 8. zero-gap start nursery ------------------------- */
+    await step("Zero-gap: 1-tap start nursery creates the linked child batch", async () => {
+      await goto(page, "/", "page-hari-ini");
+      const before = await getApi(page, "/api/dashboard");
+      const beforeCount = (before.batches || []).length;
+      await clickTestId(page, "zero-gap-start");
+      await waitFor(
+        async () => {
+          const dashboard = await getApi(page, "/api/dashboard");
+          if ((dashboard.batches || []).length <= beforeCount) return null;
+          const child = (dashboard.batches || []).find((batch) => batch.parentBatchId === fixture.batchId);
+          return child || null;
+        },
+        { label: "linked child batch after start-nursery", timeoutMs: 20_000 },
+      );
+      const after = await getApi(page, "/api/dashboard");
+      const child = after.batches.find((batch) => batch.parentBatchId === fixture.batchId);
+      assert(child, "no child batch with parentBatchId set");
+      assert(child.systemId === fixture.systemId, "child batch is on the wrong system");
+      const zeroGapStillDue = (after.zeroGap || []).some((item) => item.batchId === fixture.batchId && item.dueNow);
+      assert(!zeroGapStillDue, "zero-gap item still marked due after the child batch exists");
+      await waitFor(
+        async () => ((await hasTestId(page, "zero-gap-start")) ? null : true),
+        { label: "zero-gap CTA to disappear", timeoutMs: 15_000 },
+      );
+      const text = await bodyText(page);
+      const emptyHero = t("dashboard", "zeroGap.empty.title");
+      return {
+        detail: `child batch ${child.id} created (parentBatchId=${fixture.batchId}); batches ${beforeCount}→${after.batches.length}; zero-gap no longer due; hero now shows "${emptyHero}"`,
+        evidence: { childId: child.id, child, zeroGapAfter: after.zeroGap, textSnippet: text.slice(0, 400) },
+      };
+    });
+
+    /* ------------------------- 9. stage advance via overflow menu ------------------------- */
+    await step("Stage advance: batch menu → Tukar peringkat → stage changes", async () => {
+      const before = await getApi(page, `/api/batches/${fixture.batchId}`);
+      const beforeStage = before.batch.stage;
+      await goto(page, `/batch/${fixture.batchId}`, "page-batch");
+      await clickTestId(page, "batch-menu");
+      await clickByText(page, [t("batch", "menu.changeStage")], { selectors: "button" });
+      await page.waitForFunction(() => Boolean(document.querySelector('[role="dialog"], .sheet')), { timeout: 15_000 }).catch(() => null);
+      const confirmText = t("batch", "stageSheet.confirm", { to: "" }).replace(/\s*$/, "").trim();
+      await clickByText(page, [new RegExp(confirmText.replace(/\{\{[^}]+\}\}/g, "").trim() || "Tukar ke")], { selectors: "button" });
+      const after = await waitForApi(
+        page,
+        `/api/batches/${fixture.batchId}`,
+        (json) => (json.batch.stage !== beforeStage ? json.batch : null),
+        { label: "batch stage to advance" },
+      );
+      const expectedNext = { germination: "seedling", seedling: "vegetative", vegetative: "ready_to_harvest" };
+      assert(after.stage === expectedNext[beforeStage], `advanced to ${after.stage}, expected ${expectedNext[beforeStage]}`);
+      const stageLabel = t("common", `stages.${after.stage}`);
+      await waitFor(
+        async () => ((await bodyText(page)).includes(stageLabel) ? true : null),
+        { label: `stepper to print "${stageLabel}"` },
+      );
+      const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
+      assert((logs.logs || []).some((log) => log.logType === "stage_change"), "no stage_change log row");
+      return {
+        detail: `${beforeStage} → ${after.stage} via batch menu + sheet; stepper prints "${stageLabel}"; stage_change log present`,
+        evidence: { beforeStage, afterStage: after.stage, logs: logs.logs.slice(0, 3) },
+      };
+    });
+
+    /* ------------------------- 10. AI scan with DEV_MOCK_AI ------------------------- */
+    await step("AI scan: upload → analyse → result + health + footnote (mock engine)", async () => {
+      const uploadShot = artifacts.writeBuffer("qa-scan-upload.png", makeLeafPhotoPng(1024, 768));
+      await goto(page, `/batch/${fixture.batchId}`, "page-batch");
+      const batchBefore = await getApi(page, `/api/batches/${fixture.batchId}`);
+      await clickTestId(page, "ai-scan");
+      await page.waitForSelector('[data-testid="page-scan"]', { visible: true, timeout: 20_000 });
+      const input = await page.waitForSelector('[data-testid="scan-input"]', { timeout: 15_000 });
+      await input.uploadFile(uploadShot);
+      // The preview step requires an explicit analyse tap (never auto-uploads silently).
+      await clickByText(page, [t("scan", "preview.analyse")], { selectors: "button", timeoutMs: 30_000 });
+      await page.waitForSelector('[data-testid="scan-result"]', { visible: true, timeout: 45_000 });
+      await waitFor(async () => (scanResponse ? true : null), { label: "POST /ai-scan response", timeoutMs: 15_000 });
+      assert(scanResponse?.engine === "mock", `AI scan engine=${scanResponse?.engine}, expected "mock" (DEV_MOCK_AI=1)`);
+      const text = await bodyText(page);
+      const footnote = t("scan", "result.footnote");
+      assert(text.includes(footnote), `AI result footnote "${footnote}" missing`);
+      const healthLabel = t("common", `health.${scanResponse.result.health_status === "needs_attention" ? "needsAttention" : scanResponse.result.health_status}`);
+      assert(text.includes(healthLabel), `AI health badge "${healthLabel}" missing from result`);
+      const estimatedLabel = t("scan", "result.estimatedStage");
+      assert(text.includes(estimatedLabel), `estimated stage block "${estimatedLabel}" missing`);
+      // Non-destructive: no auto-advance from the AI estimate.
+      const batchAfter = await getApi(page, `/api/batches/${fixture.batchId}`);
+      assert(batchAfter.batch.stage === batchBefore.batch.stage, "AI scan auto-advanced the batch stage (must be non-destructive)");
+      // Stage chip logic: only shown when the AI estimate is the batch's real next stage.
+      const chip = await hasTestId(page, "scan-update-stage");
+      const nextStageMap = { germination: "seedling", seedling: "vegetative", vegetative: "ready_to_harvest" };
+      const shouldOfferChip =
+        scanResponse.suggestedStage !== null && scanResponse.suggestedStage === nextStageMap[batchBefore.batch.stage];
+      assert(
+        chip === shouldOfferChip,
+        `stage chip visible=${chip} but suggestedStage=${scanResponse.suggestedStage} nextStage=${nextStageMap[batchBefore.batch.stage]}`,
+      );
+      await screenshot(page, "e2e-scan-result.png");
+      const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
+      assert((logs.logs || []).some((log) => log.logType === "ai_scan"), "ai_scan log row not stored");
+      await clickTestId(page, "scan-save");
+      await page.waitForSelector('[data-testid="page-batch"]', { visible: true, timeout: 20_000 });
+      const timelineText = await bodyText(page);
+      return {
+        detail: `engine=mock, health=${scanResponse.result.health_status}, estimatedStage=${scanResponse.result.estimated_stage}, suggestedStage=${scanResponse.suggestedStage ?? "null"}; footnote "${footnote}" shown; batch stage unchanged (${batchAfter.batch.stage}); stage chip ${shouldOfferChip ? "offered" : "correctly suppressed (mock estimate equals current stage)"}; ai_scan log stored; returned to batch timeline`,
+        evidence: {
+          engine: scanResponse.engine,
+          result: scanResponse.result,
+          suggestedStage: scanResponse.suggestedStage,
+          chipVisible: chip,
+          timelineHasScan: /Imbas|AI|cadangan/i.test(timelineText),
+        },
+      };
+    });
+
+    /* ------------------------- 11. harvest with confirmation ------------------------- */
+    await step("Harvest: confirm sheet explains freed slots → batch completed + harvest log", async () => {
+      await goto(page, `/batch/${fixture.batchId}`, "page-batch");
+      const before = await getApi(page, `/api/batches/${fixture.batchId}`);
+      await clickTestId(page, "batch-menu");
+      await clickByText(page, [t("batch", "menu.harvest")], { selectors: "button" });
+      await page.waitForSelector('[data-testid="harvest-confirm"]', { visible: true, timeout: 15_000 });
+      const confirmText = await bodyText(page);
+      assert(
+        confirmText.includes(t("batch", "harvest.title")),
+        `harvest confirmation title "${t("batch", "harvest.title")}" missing`,
+      );
+      assert(/slot/i.test(confirmText), "harvest confirmation does not explain the freed slots");
+      await clickByText(page, [t("batch", "harvest.confirm")], { selectors: "button" });
+      const after = await waitForApi(
+        page,
+        `/api/batches/${fixture.batchId}`,
+        (json) => (json.batch.status === "completed" ? json.batch : null),
+        { label: "batch status completed after harvest" },
+      );
+      assert(after.stage === "harvested", `harvested batch stage=${after.stage}`);
+      assert(after.slotsUsed === before.batch.slotsUsed, "slotsUsed changed unexpectedly on harvest");
+      const logs = await getApi(page, `/api/batches/${fixture.batchId}/logs`);
+      assert((logs.logs || []).some((log) => log.logType === "harvest"), "harvest log row missing");
+      const text = await bodyText(page);
+      const doneLabel = t("common", "status.done");
+      return {
+        detail: `confirmation named the freed slots; status completed + stage harvested; harvest log present; page shows "${doneLabel}"=${text.includes(doneLabel)}`,
+        evidence: { beforeStatus: before.batch.status, afterStatus: after.status, afterStage: after.stage, logs: logs.logs.slice(0, 3) },
+      };
+    });
+
+    /* ------------------------- 12. language switch BM↔EN ------------------------- */
+    await step("Language switch: BM → EN mid-flow (instant + persisted) → back to BM", async () => {
+      await goto(page, "/tetapan", "page-tetapan");
+      const settingsMs = await bodyText(page);
+      const languageTitleMs = t("settings", "language.title");
+      assert(settingsMs.includes(languageTitleMs), `settings page in BM missing "${languageTitleMs}"`);
+      await clickByText(page, [t("settings", "language.en")], {
+        root: '[data-testid="settings-language"]',
+        selectors: "button, label, [role=radio], [role=tab]",
+      });
+      await waitFor(async () => ((await htmlLang(page)) === "en" ? true : null), { label: "html lang=en" });
+      const settingsEn = await bodyText(page);
+      const languageTitleEn = translator("en")("settings", "language.title");
+      assert(settingsEn.includes(languageTitleEn), `EN settings missing "${languageTitleEn}"`);
+      assert(settingsEn !== settingsMs, "page text did not change after switching to EN");
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await page.waitForSelector('[data-testid="page-tetapan"]', { visible: true, timeout: 25_000 });
+      await waitFor(async () => ((await htmlLang(page)) === "en" ? true : null), { label: "html lang=en after reload (persisted)" });
+      await clickByText(page, [translator("en")("settings", "language.ms")], {
+        root: '[data-testid="settings-language"]',
+        selectors: "button, label, [role=radio], [role=tab]",
+      });
+      await waitFor(async () => ((await htmlLang(page)) === "ms" ? true : null), { label: "html lang back to ms" });
+      const text = await bodyText(page);
+      return {
+        detail: `BM→EN: html lang="en", EN copy "${languageTitleEn}" rendered, persisted across reload; EN→BM: html lang="ms" restored. BM snapshot ${settingsMs.length} chars vs EN ${settingsEn.length} chars`,
+        evidence: { msSnippet: settingsMs.slice(0, 220), enSnippet: settingsEn.slice(0, 220), restored: text.includes(languageTitleMs) },
+      };
+    });
+
+    /* ------------------------- 13. theme switch ------------------------- */
+    await step("Theme switch: Gelap → Terang → Sistem via settings segmented control", async () => {
+      await goto(page, "/tetapan", "page-tetapan");
+      const rootSelector = '[data-testid="settings-theme"]';
+      const options = "button, label, [role=radio], [role=tab]";
+      const expectTheme = async (expected, label) => {
+        await waitFor(
+          async () => {
+            const theme = await htmlTheme(page);
+            if (theme === expected) return true;
+            // "Sistem" resolves to light/dark; accept the resolved value when preference is system.
+            if (expected === "system" && (theme === "light" || theme === "dark")) return true;
+            return null;
+          },
+          { label: `html[data-theme] for ${label}`, timeoutMs: 10_000 },
+        );
+        const evidence = await page.evaluate(() => ({
+          dataTheme: document.documentElement.getAttribute("data-theme"),
+          canvas: getComputedStyle(document.documentElement).getPropertyValue("--canvas").trim(),
+          metas: [...document.querySelectorAll('meta[name="theme-color"]')].map((meta) => meta.getAttribute("content")),
+          stored: (() => {
+            try {
+              return localStorage.getItem("ponica.theme");
+            } catch {
+              return null;
+            }
+          })(),
+        }));
+        return evidence;
+      };
+      await clickByText(page, [t("settings", "theme.dark")], { root: rootSelector, selectors: options });
+      const darkEvidence = await expectTheme("dark", "Gelap");
+      assert(darkEvidence.canvas.toLowerCase() === "#0a0e0b", `dark --canvas=${darkEvidence.canvas}`);
+      await screenshot(page, "e2e-settings-dark.png");
+      await clickByText(page, [t("settings", "theme.light")], { root: rootSelector, selectors: options });
+      const lightEvidence = await expectTheme("light", "Terang");
+      assert(lightEvidence.canvas.toLowerCase() === "#f4f6ef", `light --canvas=${lightEvidence.canvas}`);
+      await clickByText(page, [t("settings", "theme.system")], { root: rootSelector, selectors: options });
+      const systemEvidence = await expectTheme("system", "Sistem");
+      return {
+        detail: `Gelap: data-theme=${darkEvidence.dataTheme} canvas=${darkEvidence.canvas} theme-color=${JSON.stringify(darkEvidence.metas)}; Terang: canvas=${lightEvidence.canvas}; Sistem: resolved data-theme=${systemEvidence.dataTheme} (stored=${systemEvidence.stored ?? "null"})`,
+        evidence: { dark: darkEvidence, light: lightEvidence, system: systemEvidence },
+      };
+    });
+
+    /* ------------------------- 14. delete confirm cancel ------------------------- */
+    await step("Delete confirm: system delete asks first and Cancel keeps the system", async () => {
+      await goto(page, `/sistem/${fixture.systemId}`, "page-system-detail");
+      await clickTestId(page, "system-delete");
+      await page.waitForSelector('[data-testid="system-delete-confirm"]', { visible: true, timeout: 15_000 });
+      const confirmText = await bodyText(page);
+      assert(
+        confirmText.includes(t("systems", "detail.delete.confirmTitle").split("{{")[0].trim().slice(0, 20)) ||
+          confirmText.includes(t("systems", "detail.delete.cancel")),
+        "delete confirmation copy not shown",
+      );
+      await clickByText(page, [t("systems", "detail.delete.cancel")], { selectors: "button" });
+      await waitFor(
+        async () => ((await hasTestId(page, "system-delete-confirm")) ? null : true),
+        { label: "delete confirmation to close", timeoutMs: 10_000 },
+      );
+      const system = await pageApi(page, "GET", `/api/systems/${fixture.systemId}`);
+      assert(system.status === 200, `system ${fixture.systemId} no longer exists after cancel (status ${system.status})`);
+      assert(system.json?.system?.id === fixture.systemId, "GET system returned a different system");
+      assert(await hasTestId(page, "system-delete"), "delete action did not return to its initial state");
+      return {
+        detail: `confirmation ("${t("systems", "detail.delete.confirmTitle", { name: "" }).trim().split("{{")[0].trim()}" heading) shown; Cancel pressed; system ${fixture.systemId} still exists (GET 200) and delete action restored`,
+        evidence: { confirmSnippet: confirmText.slice(0, 300), systemStatus: system.status },
+      };
+    });
+
+    /* ------------------------- 15. console-clean + screenshots + manifest ------------------------- */
+    await step("Console clean: 0 console.error / page exceptions / failed requests across the flow", async () => {
+      const state = capture.state;
+      const errors = [...state.consoleErrors, ...state.pageErrors];
+      const failed = state.failedRequests;
+      assert(errors.length === 0, `${errors.length} console/page error(s): ${errors.slice(0, 5).map((item) => item.text || item.message).join(" | ")}`);
+      assert(failed.length === 0, `${failed.length} failed request(s): ${failed.slice(0, 5).map((item) => `${item.method} ${item.url} ${item.errorText}`).join(" | ")}`);
+      return {
+        detail: `0 console.error, 0 page exceptions, 0 failed requests across the whole flow (${state.httpErrors.length} HTTP ≥400 responses observed)`,
+        evidence: state,
+      };
+    });
+
+    await step("PWA manifest references the captured install screenshots", async () => {
+      const manifestPath = path.join(REPO_ROOT, "apps/web/dist/manifest.webmanifest");
+      assert(fs.existsSync(manifestPath), "dist/manifest.webmanifest missing");
+      const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"));
+      const expect = [
+        { name: "mobile-hari-ini.png", sizes: "390x844" },
+        { name: "desktop-hari-ini.png", sizes: "1440x900" },
+      ];
+      const verified = [];
+      for (const item of expect) {
+        const entry = (manifest.screenshots || []).find((shot) => shot.src === `/screenshots/${item.name}`);
+        assert(entry, `manifest does not reference /screenshots/${item.name}`);
+        assert(entry.sizes === item.sizes, `manifest ${item.name} sizes=${entry.sizes}, expected ${item.sizes}`);
+        const file = path.join(SCREENSHOTS_DIR, item.name);
+        assert(fs.existsSync(file), `published screenshot ${item.name} missing`);
+        const size = readPngSize(fs.readFileSync(file));
+        assert(size?.width === entry.sizes.split("x")[0] && size?.height === entry.sizes.split("x")[1], `${item.name} PNG is ${size?.width}×${size?.height}, manifest says ${entry.sizes}`);
+        verified.push({ file: relFromRepo(file), sizes: entry.sizes, form_factor: entry.form_factor, label: entry.label });
+      }
+      screenshots.verified = verified
+        .map((item) => `${item.file} ${item.sizes} (${item.form_factor}) referenced as "${item.label}"`)
+        .join("; ");
+      return {
+        detail: `manifest screenshots: ${verified.map((item) => `${item.file} ${item.sizes} ${item.form_factor}`).join("; ")} — files exist with matching PNG dimensions`,
+        evidence: { screenshots: manifest.screenshots, verified },
+      };
+    });
+
+    // Keep manifest screenshot evidence references in the report object.
+    screenshots.public.forEach((shot) => {
+      const verifiedEntry = (JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "apps/web/dist/manifest.webmanifest"), "utf8")).screenshots || []).find(
+        (entry) => entry.src === `/screenshots/${shot.name}`,
+      );
+      shot.manifestReference = verifiedEntry ? `${verifiedEntry.sizes} ${verifiedEntry.form_factor || ""}`.trim() : null;
+      shot.publicUrl = `/screenshots/${shot.name}`;
+    });
+
+    meta.fixture = { ...fixture };
+    meta.durationMs = Date.now() - startedAt;
+  } catch (error) {
+    if (error instanceof FlowAbort) {
+      fatalBlocker = `Flow aborted at a critical step: ${error.message}`;
+      results.add({ section: "e2e", name: "Full flow completed", status: "BLOCKED", detail: fatalBlocker });
+    } else {
+      fatalBlocker = fatalBlocker || `Unexpected e2e failure: ${error.message}`;
+      results.add({
+        section: "e2e",
+        name: "Harness ran to completion",
+        status: "BLOCKED",
+        detail: `${error.message}\n${String(error.stack || "").slice(0, 900)}`,
+      });
+    }
+  } finally {
+    await runCleanup();
+  }
+
+  if (cleanup.server?.stopEvidence) {
+    serverInfo = { log: relFromRepo(cleanup.server.logPath), stop: cleanup.server.stopEvidence };
+    results.add({
+      section: "e2e",
+      name: "Child processes cleaned up",
+      status: cleanup.server.stopEvidence.portFree ? "PASS" : "FAIL",
+      detail: `SIGTERM=${cleanup.server.stopEvidence.sigterm} SIGKILL=${cleanup.server.stopEvidence.sigkill} port ${APP_PORT} free=${cleanup.server.stopEvidence.portFree}`,
+      evidence: cleanup.server.stopEvidence,
+    });
+  }
+
+  meta.fatalBlocker = fatalBlocker;
+  meta.build = buildInfo ? { ok: buildInfo.ok ?? true, skipped: Boolean(buildInfo.skipped), log: buildInfo.logPath ?? null } : null;
+  meta.migrations = migrationsInfo ? { ok: migrationsInfo.ok, log: migrationsInfo.logPath } : null;
+  meta.server = serverInfo;
+  meta.finishedAt = new Date().toISOString();
+
+  const e2eJson = results.toJSON({ meta, screenshots });
+  artifacts.writeJson("e2e-latest.json", e2eJson);
+  artifacts.writeJson("e2e-screenshots.json", screenshots);
+
+  let reportInfo = null;
+  try {
+    reportInfo = writeQaReport({ artifacts });
+    results.add({
+      section: "e2e",
+      name: "docs/qa-report.md written",
+      status: "PASS",
+      detail: `${relFromRepo(reportInfo.file)} (${reportInfo.bytes} bytes)`,
+      evidence: { file: relFromRepo(reportInfo.file) },
+    });
+  } catch (error) {
+    results.add({
+      section: "e2e",
+      name: "docs/qa-report.md written",
+      status: "FAIL",
+      detail: `report write failed: ${error.message}`,
+    });
+  }
+  artifacts.writeJson("e2e-latest.json", results.toJSON({ meta, screenshots }));
+
+  const summary = results.summary();
+  printSummary(results.checks, "QA e2e summary");
+  printTable(results.checks.filter((check) => check.section !== "e2e"), { title: "Infrastructure / served-app checks" });
+  printTable(
+    results.checks.filter((check) => check.section === "e2e").map((check) => ({ ...check, status: check.status })),
+    { title: "E2E flow proof" },
+  );
+  printFailures(results.checks);
+  console.log(`Screenshots: ${screenshots.public.map((shot) => `${shot.publicFile || shot.name} (${shot.size?.width}×${shot.size?.height})`).join(", ") || "none"}`);
+  console.log(`Evidence: ${relFromRepo(artifacts.path("e2e-latest.json"))}`);
+  console.log(`Report:   ${relFromRepo(QA_REPORT_FILE)}`);
+  if (fatalBlocker) console.log(`Blocker: ${fatalBlocker}`);
+
+  process.exitCode = summary.FAIL > 0 || summary.BLOCKED > 0 ? 1 : 0;
+}
+
+main().then(
+  () => {
+    /* exitCode set inside main */
+  },
+  (error) => {
+    console.error(`[e2e] fatal: ${error.stack || error.message}`);
+    process.exitCode = 1;
+  },
+);

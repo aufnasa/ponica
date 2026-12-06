@@ -1,0 +1,137 @@
+/* Ponica — Imbas AI (.page-scan). Tokens only, no raw colour, no gradients. */
+
+.page-scan {
+  display: flex;
+  flex-direction: column;
+  gap: var(--section-gap);
+}
+
+/* The page-level flex gap replaces the shared section/page-head margins. */
+.page-scan > .page-head,
+.page-scan .section {
+  margin-bottom: 0;
+}
+
+.wb-scan-capture,
+.wb-scan-preview,
+.wb-scan-failure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.wb-scan-lead {
+  margin: 0;
+  color: var(--text-2);
+  font-size: var(--text-body);
+  overflow-wrap: anywhere;
+}
+
+.wb-scan-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.wb-scan-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+
+.wb-scan-file-hint {
+  margin: 0;
+  color: var(--text-3);
+  font-size: var(--text-2xs);
+  overflow-wrap: anywhere;
+}
+
+.wb-scan-preparing {
+  display: flex;
+  align-items: center;
+  color: var(--text-2);
+}
+
+/* Hidden native file inputs; the labelled, 44 px buttons drive them (keyboard + pointer). */
+.wb-scan-file {
+  display: none;
+}
+
+.wb-scan-preview-img {
+  display: block;
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: var(--r-lg);
+  background: var(--surface-2);
+}
+
+.wb-scan-preview-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.wb-scan-dimensions {
+  color: var(--text-2);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.wb-scan-analysing {
+  display: flex;
+  flex-direction: column;
+}
+
+.wb-scan-analysing-body {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-3);
+  text-align: center;
+}
+
+.wb-scan-analysing-title {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--text-h3);
+  font-weight: 650;
+}
+
+.wb-scan-analysing-thumb,
+.wb-scan-failure-thumb {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.wb-scan-result-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+@media (min-width: 30rem) {
+  .wb-scan-actions,
+  .wb-scan-result-actions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .wb-scan-result-actions {
+    justify-content: flex-end;
+  }
+
+  .wb-scan-capture > .wb-scan-actions {
+    justify-content: flex-start;
+  }
+}

@@ -1,0 +1,128 @@
+/* Tetapan page — scoped by .page-tetapan. Tokens only. */
+
+.page-tetapan {
+  display: grid;
+  gap: var(--space-5);
+  max-width: 46rem;
+}
+
+.page-tetapan__sections {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.page-tetapan__card {
+  min-width: 0;
+}
+
+.page-tetapan__stack {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.page-tetapan__title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.page-tetapan__subtitle {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-h3);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.page-tetapan__body {
+  margin: 0;
+  font-size: var(--text-body);
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.page-tetapan__meta {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.page-tetapan__mono {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.page-tetapan__status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.page-tetapan__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.page-tetapan__inline-action {
+  display: flex;
+}
+
+.page-tetapan__switch-list {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.page-tetapan__pairs {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.page-tetapan__pair {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--line);
+}
+
+.page-tetapan__pair:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.page-tetapan__pair dt {
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.page-tetapan__pair dd {
+  margin: 0;
+  font-size: var(--text-body);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.page-tetapan__confirm {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.page-tetapan__error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--alert);
+}
+
+.page-tetapan__footer {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}

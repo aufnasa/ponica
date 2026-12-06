@@ -1,0 +1,83 @@
+{
+  "error": {
+    "title": "Systems could not load"
+  },
+  "title": "Systems",
+  "sub": "{{slots}} in use",
+  "create": "New system",
+  "list": {
+    "nextDue": "Next {{relative}}",
+    "noDue": "Nothing scheduled",
+    "noBatches": "No active batches",
+    "activeBatches_one": "{{count}} active batch",
+    "activeBatches_other": "{{count}} active batches",
+    "slotGridLabel": "{{name}} slots",
+    "slotPreviewError": "Slot previews could not load. The list itself is up to date."
+  },
+  "empty": {
+    "title": "No systems yet",
+    "body": "A new system starts with one method. Pick the one that fits your space:",
+    "cta": "Create your first system"
+  },
+  "form": {
+    "createTitle": "New system",
+    "createDescription": "Name the system, choose a method and set the number of slots.",
+    "editTitle": "Edit system",
+    "editDescription": "Update this system's name, method or slot count.",
+    "name": "System name",
+    "namePlaceholder": "For example: Balcony",
+    "method": "Method",
+    "methodHint": "Guidance and the default AB interval follow this method.",
+    "totalSlots": "Total slots",
+    "slotsHint": "Number of net-pot holes in this system.",
+    "slotsUsedHint": "{{used}} slots are in use — the total cannot be lower.",
+    "abInterval": "AB top-up interval",
+    "abIntervalHint": "Default for {{method}}: {{days}}.",
+    "daysSuffix": "days",
+    "createSubmit": "Create system",
+    "editSubmit": "Save changes",
+    "cancel": "Cancel",
+    "errors": {
+      "nameRequired": "Enter a system name.",
+      "nameTooLong": "The system name cannot be longer than 60 characters.",
+      "slotsRange": "Total slots must be between 1 and 200.",
+      "abIntervalRange": "The AB interval must be between 1 and 60 days."
+    }
+  },
+  "detail": {
+    "sections": {
+      "slots": "Slots",
+      "batches": "Batches",
+      "guidance": "{{method}} guide",
+      "ab": "AB solution",
+      "delete": "Delete system"
+    },
+    "slotGridLabel": "{{name}} slots",
+    "nextAb": "Next top-up",
+    "nextAbHint": "{{crop}} · {{date}}",
+    "noAb": "No AB schedule",
+    "noAbHint": "Set an AB interval on a batch to receive reminders.",
+    "addBatch": "Add batch",
+    "edit": "Edit system",
+    "checksTitle": "Check these",
+    "batchesEmpty": {
+      "title": "No batches yet",
+      "body": "Fill this system's slots with its first batch.",
+      "cta": "Add batch"
+    },
+    "finished": "Completed & cancelled",
+    "status": {
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "delete": {
+      "action": "Delete system",
+      "confirmTitle": "Delete {{name}}?",
+      "body_one": "{{count}} active batch and all logs in this system will be deleted. This cannot be undone.",
+      "body_other": "{{count}} active batches and all logs in this system will be deleted. This cannot be undone.",
+      "bodyZero": "There are no active batches. All logs in this system will be deleted. This cannot be undone.",
+      "confirm": "Delete system",
+      "cancel": "Cancel"
+    }
+  }
+}

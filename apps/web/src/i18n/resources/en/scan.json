@@ -1,0 +1,63 @@
+{
+  "title": "AI scan",
+  "capture": {
+    "title": "Plant photo",
+    "description": "Take a photo in bright light. The photo is compressed to a maximum of 1024 px before upload.",
+    "camera": "Take photo",
+    "upload": "Choose from gallery",
+    "hint": "Camera not allowed? Choose a photo from the gallery — the scan still works.",
+    "inputLabel": "Upload a plant photo",
+    "fileHint": "JPEG, PNG or WebP. Large photos are compressed automatically.",
+    "tooLarge": "The photo is still too large after compression. Choose a smaller image.",
+    "unsupported": "That photo format is not supported. Use JPEG, PNG or WebP.",
+    "processFailed": "The photo could not be processed. Try another photo.",
+    "cancelled": "No photo selected. You can try again or choose from the gallery.",
+    "preparing": "Preparing the photo…"
+  },
+  "preview": {
+    "title": "Photo preview",
+    "photoAlt": "Selected plant photo",
+    "dimensions": "{{width}} × {{height}} px",
+    "ready": "The photo is ready to analyse.",
+    "analyse": "Analyse photo",
+    "change": "Change photo",
+    "note": "AI analysis needs an internet connection."
+  },
+  "analysing": {
+    "label": "Analysing the photo…",
+    "hint": "This takes a few seconds.",
+    "cancel": "Cancel scan"
+  },
+  "result": {
+    "title": "AI scan result",
+    "photoAlt": "Plant photo from the scan",
+    "saved": "The scan is saved in the batch log.",
+    "summaryTitle": "Summary",
+    "issuesTitle": "Issues detected",
+    "noIssues": "No clear issues detected.",
+    "actionTitle": "Recommended action",
+    "estimatedStage": "Estimated stage",
+    "stageDiff": "The AI estimate differs from the batch's current stage.",
+    "updateStage": "Update stage to {{stage}}",
+    "stageUpdated": "The batch stage is updated.",
+    "stageNotNext": "The AI estimate is not the next stage, so the stage cannot be updated from here. Change it manually on the batch page.",
+    "footnote": "AI suggestion, not a diagnosis.",
+    "scanAnother": "Scan another photo",
+    "done": "Done"
+  },
+  "error": {
+    "title": "The scan did not complete",
+    "offline": "You are offline. Reconnect to scan a photo.",
+    "offlineHint": "Your photo stays on this device. Try again once the connection is back.",
+    "dailyLimitTitle": "Daily scan limit reached",
+    "unavailableTitle": "AI unavailable",
+    "unavailable": "The AI service is unavailable right now and no log was recorded. Try again in a moment.",
+    "tooLargeTitle": "Photo too large",
+    "unsupportedTitle": "Unsupported format",
+    "rateLimitedTitle": "Too many attempts",
+    "retry": "Try again",
+    "retryIn": "Try again in {{seconds}} seconds.",
+    "generic": "The scan failed and no log was recorded. Try again.",
+    "backToBatch": "Back to batch"
+  }
+}

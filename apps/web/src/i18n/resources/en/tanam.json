@@ -1,0 +1,88 @@
+{
+  "title": "Plant",
+  "sub": "Your batches and crops in one place.",
+  "views": {
+    "label": "Plant view",
+    "batches": "Batches",
+    "crops": "Crops"
+  },
+  "batches": {
+    "title": "Batches",
+    "add": "Add batch",
+    "filterLabel": "Filter by status",
+    "filter": {
+      "active": "Active",
+      "ready": "Ready to harvest",
+      "completed": "Completed"
+    },
+    "error": "Batches could not be loaded.",
+    "empty": {
+      "active": {
+        "title": "No active batches",
+        "body": "Start a new batch to begin logging sowing, AB top-ups and harvests."
+      },
+      "ready": {
+        "title": "No batches ready to harvest",
+        "body": "Batches appear here when the plants approach their harvest day."
+      },
+      "completed": {
+        "title": "No completed batches yet",
+        "body": "Harvested batches are kept here as a record."
+      }
+    }
+  },
+  "crops": {
+    "title": "Crops",
+    "meta": "{{presets}} presets · {{custom}} custom",
+    "create": "Add crop",
+    "editHint": "Tap a custom crop to edit or delete it.",
+    "error": "Crops could not be loaded.",
+    "empty": {
+      "title": "No custom crops",
+      "body": "Presets are always available. Add a custom crop if you grow something else."
+    }
+  },
+  "form": {
+    "createTitle": "Add a custom crop",
+    "editTitle": "Edit custom crop",
+    "description": "These values drive your sowing schedule and AB reminders.",
+    "namesTitle": "Crop names",
+    "nameMs": "Name in Malay",
+    "nameMsPlaceholder": "e.g. Kangkung",
+    "nameEn": "Name in English",
+    "nameEnPlaceholder": "e.g. Water Spinach",
+    "daysTitle": "Growing days",
+    "germinationDays": "Germination days",
+    "germinationHint": "0 to 60 days",
+    "seedlingDays": "Seedling days",
+    "seedlingHint": "1 to 120 days",
+    "vegetativeDays": "Vegetative days",
+    "vegetativeHint": "1 to 365 days, from transplant to first harvest",
+    "total": "Total: {{days}}",
+    "abIntervalDays": "AB interval",
+    "abIntervalHint": "How many days between AB solution top-ups (1 to 60)",
+    "notesTitle": "Notes",
+    "notesMs": "Notes in Malay",
+    "notesEn": "Notes in English",
+    "notesPlaceholder": "e.g. Pick outer leaves for a longer harvest window.",
+    "notesHint": "Optional, up to 300 characters.",
+    "delete": "Delete crop",
+    "deleteTitle": "Delete {{name}}?",
+    "deleteBody": "This cannot be undone. A crop that is still used by a batch cannot be deleted.",
+    "deleteBlocked": "This crop is still used by a batch. Change or delete that batch first.",
+    "saveError": "The crop could not be saved. Try again.",
+    "errors": {
+      "nameMs": "Enter a name in Malay.",
+      "nameEn": "Enter a name in English.",
+      "germinationDays": "Enter germination days between 0 and 60.",
+      "seedlingDays": "Enter seedling days between 1 and 120.",
+      "vegetativeDays": "Enter vegetative days between 1 and 365.",
+      "abIntervalDays": "Enter an AB interval between 1 and 60 days.",
+      "notesMs": "Malay notes can be at most 300 characters.",
+      "notesEn": "English notes can be at most 300 characters.",
+      "total": "Total days (germination + seedling + vegetative) must be 365 or fewer.",
+      "invalid": "Check your entries again."
+    },
+    "deleteError": "The crop could not be deleted. Try again."
+  }
+}

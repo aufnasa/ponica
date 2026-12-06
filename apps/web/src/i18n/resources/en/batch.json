@@ -1,0 +1,145 @@
+{
+  "loading": "Loading batch details…",
+  "completedNote": "This batch is completed. Its log is still available.",
+  "cancelledNote": "This batch was cancelled. Its log is still available.",
+  "dates": {
+    "title": "Key dates",
+    "started": "Sown",
+    "transplant": "Transplant",
+    "transplantExpected": "Expected",
+    "harvest": "Expected harvest",
+    "nextGerminate": "Next germination",
+    "notPlanned": "Not planned yet",
+    "childStarted": "Nursery batch already started",
+    "viewChild": "View nursery batch"
+  },
+  "overlap": {
+    "title": "Succession schedule",
+    "description": "This batch and the next nursery on the same date axis."
+  },
+  "ab": {
+    "title": "AB solution",
+    "nextDueLine": "Next due {{date}} ({{relative}})",
+    "lastTopUpLine": "Last top-up {{date}}",
+    "never": "No top-up recorded yet",
+    "notScheduled": "Top-up not scheduled yet",
+    "topUp": "AB top-up",
+    "sheetTitle": "AB top-up",
+    "sheetDescription": "Log an AB solution top-up for this batch.",
+    "amountLabel": "Amount (ml)",
+    "amountHint": "Optional. Example: 1000 for 1 L.",
+    "noteLabel": "Note",
+    "notePlaceholder": "Example: 1 L AB solution, water 2 cm below the net pot.",
+    "confirm": "Log top-up",
+    "invalidAmount": "Enter an amount in ml (1 to 100000) or leave it empty."
+  },
+  "log": {
+    "title": "Batch log",
+    "count": "{{n}} entries",
+    "emptyTitle": "No log yet",
+    "emptyBody": "Top up AB or scan a photo to start logging. Every action appears here.",
+    "emptyAction": "Scan a photo",
+    "type": {
+      "stageChange": "Stage changed",
+      "abTopup": "AB top-up",
+      "aiScan": "AI scan",
+      "note": "Note",
+      "harvest": "Harvest"
+    },
+    "photoAlt": "Plant photo from the log",
+    "viewPhoto": "View full photo"
+  },
+  "footer": {
+    "topUp": "AB top-up",
+    "scan": "AI scan"
+  },
+  "menu": {
+    "trigger": "Batch actions",
+    "title": "Batch actions",
+    "description": "Choose an action for this batch.",
+    "changeStage": "Change stage",
+    "harvest": "Harvest",
+    "cancel": "Cancel batch"
+  },
+  "stageSheet": {
+    "title": "Change stage",
+    "description": "Stages only move forward. This batch will change from {{from}} to {{to}}.",
+    "noNextStage": "This batch is already at its final stage.",
+    "confirm": "Change to {{to}}"
+  },
+  "harvest": {
+    "title": "Harvest this batch?",
+    "description": "Completing the batch frees {{slots}}. The next germination is scheduled for {{date}}.",
+    "descriptionNoDate": "Completing the batch frees {{slots}}. No next germination is planned for this batch yet.",
+    "confirm": "Yes, harvest now"
+  },
+  "cancel": {
+    "title": "Cancel this batch?",
+    "description": "Its slots are freed and reminders stop. The log stays in the record.",
+    "confirm": "Yes, cancel batch",
+    "notActive": "This batch is no longer active and cannot be cancelled."
+  },
+  "error": {
+    "title": "Could not load this batch",
+    "slotsExceeded": "Not enough free slots in this system. Choose fewer slots.",
+    "invalid": "These batch details are not valid. Check your choices."
+  },
+  "add": {
+    "title": "Add batch",
+    "subtitle": "System, crop, then the sowing date.",
+    "stepOf": "Step {{current}} of {{total}}",
+    "steps": {
+      "system": "System & slots",
+      "crop": "Crop",
+      "date": "Date"
+    },
+    "next": "Next",
+    "back": "Back",
+    "submit": "Create batch",
+    "system": {
+      "title": "System & slots",
+      "description": "Choose a hydroponic system and how many slots it will use.",
+      "label": "System",
+      "placeholder": "Choose a system",
+      "slotsLabel": "Slots used",
+      "freeSlots": "{{free}} of {{total}} slots free",
+      "full": "This system is full. Harvest or cancel another batch to free slots.",
+      "noSystemsTitle": "No systems yet",
+      "noSystemsBody": "Create a hydroponic system first, then add your first batch.",
+      "noSystemsAction": "Go to Systems",
+      "systemRequired": "Choose a system for this batch.",
+      "slotsInvalid": "Choose at least one free slot."
+    },
+    "crop": {
+      "title": "Crop",
+      "description": "Choose the crop for this batch.",
+      "days": "{{n}} days",
+      "abInterval": "AB every {{n}} days",
+      "cropRequired": "Choose a crop for this batch.",
+      "emptyTitle": "No crops available",
+      "emptyBody": "Add a custom crop on the Tanam page, then come back here.",
+      "emptyAction": "Go to Tanam",
+      "nextCropLabel": "Next crop (optional)",
+      "nextCropHint": "Used to calculate the next sowing date so there is no gap between batches.",
+      "nextCropNone": "No next crop"
+    },
+    "date": {
+      "title": "Date",
+      "description": "Choose the sowing date. The batch starts at the Semai stage.",
+      "label": "Sowing date",
+      "rangeHint": "Between 365 days ago and today.",
+      "pastNote": "A past date is allowed — the batch starts at the Semai stage and the harvest date is calculated from this date.",
+      "invalid": "Choose a date between 365 days ago and today.",
+      "reviewTitle": "Review before saving",
+      "reviewDescription": "Every date is calculated by the Ponica scheduler from the crop settings. Nothing is hidden.",
+      "systemLine": "System",
+      "slotsLine": "Slots",
+      "cropLine": "Crop",
+      "startedLine": "Sown",
+      "transplantLine": "Transplant",
+      "harvestLine": "Expected harvest",
+      "nextGerminateLine": "Next germination",
+      "nextGerminateNone": "No next crop selected, so the next germination is not scheduled."
+    }
+  }
+}

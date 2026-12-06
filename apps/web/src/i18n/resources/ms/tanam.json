@@ -1,0 +1,88 @@
+{
+  "title": "Tanam",
+  "sub": "Batch dan tanaman anda di satu tempat.",
+  "views": {
+    "label": "Paparan Tanam",
+    "batches": "Batch",
+    "crops": "Tanaman"
+  },
+  "batches": {
+    "title": "Batch",
+    "add": "Tambah batch",
+    "filterLabel": "Tapis mengikut status",
+    "filter": {
+      "active": "Aktif",
+      "ready": "Sedia tuai",
+      "completed": "Selesai"
+    },
+    "error": "Batch tidak dapat dimuatkan.",
+    "empty": {
+      "active": {
+        "title": "Tiada batch aktif",
+        "body": "Mulakan batch baharu untuk mula merekod semai, top-up AB dan tuai."
+      },
+      "ready": {
+        "title": "Tiada batch sedia tuai",
+        "body": "Batch akan muncul di sini apabila tanaman menghampiri hari tuaian."
+      },
+      "completed": {
+        "title": "Belum ada batch selesai",
+        "body": "Batch yang dituai akan disimpan di sini sebagai rekod."
+      }
+    }
+  },
+  "crops": {
+    "title": "Tanaman",
+    "meta": "{{presets}} preset · {{custom}} tersuai",
+    "create": "Tambah tanaman",
+    "editHint": "Ketik tanaman tersuai untuk sunting atau padam.",
+    "error": "Senarai tanaman tidak dapat dimuatkan.",
+    "empty": {
+      "title": "Tiada tanaman tersuai",
+      "body": "Preset sentiasa tersedia. Tambah tanaman tersuai jika anda menanam sesuatu yang lain."
+    }
+  },
+  "form": {
+    "createTitle": "Tambah tanaman tersuai",
+    "editTitle": "Sunting tanaman tersuai",
+    "description": "Nilai ini digunakan untuk jadual semaian dan peringatan AB anda.",
+    "namesTitle": "Nama tanaman",
+    "nameMs": "Nama dalam Bahasa Melayu",
+    "nameMsPlaceholder": "Contoh: Kangkung",
+    "nameEn": "Nama dalam English",
+    "nameEnPlaceholder": "Contoh: Water Spinach",
+    "daysTitle": "Hari pertumbuhan",
+    "germinationDays": "Hari semai",
+    "germinationHint": "0 hingga 60 hari",
+    "seedlingDays": "Hari anak benih",
+    "seedlingHint": "1 hingga 120 hari",
+    "vegetativeDays": "Hari vegetatif",
+    "vegetativeHint": "1 hingga 365 hari, dari pindah tanam hingga tuaian pertama",
+    "total": "Jumlah: {{days}}",
+    "abIntervalDays": "Selang AB",
+    "abIntervalHint": "Setiap berapa hari larutan AB perlu ditambah (1 hingga 60)",
+    "notesTitle": "Nota",
+    "notesMs": "Nota dalam Bahasa Melayu",
+    "notesEn": "Nota dalam English",
+    "notesPlaceholder": "Contoh: Petik daun luar untuk tuaian berterusan.",
+    "notesHint": "Pilihan, maksimum 300 aksara.",
+    "delete": "Padam tanaman",
+    "deleteTitle": "Padam {{name}}?",
+    "deleteBody": "Tindakan ini tidak boleh dibatalkan. Tanaman yang masih digunakan oleh batch tidak boleh dipadam.",
+    "deleteBlocked": "Tanaman ini masih digunakan oleh batch. Tukar atau padam batch itu dahulu.",
+    "saveError": "Tanaman tidak dapat disimpan. Cuba lagi.",
+    "errors": {
+      "nameMs": "Masukkan nama dalam Bahasa Melayu.",
+      "nameEn": "Masukkan nama dalam English.",
+      "germinationDays": "Masukkan hari semai antara 0 dan 60.",
+      "seedlingDays": "Masukkan hari anak benih antara 1 dan 120.",
+      "vegetativeDays": "Masukkan hari vegetatif antara 1 dan 365.",
+      "abIntervalDays": "Masukkan selang AB antara 1 dan 60 hari.",
+      "notesMs": "Nota Bahasa Melayu maksimum 300 aksara.",
+      "notesEn": "Nota English maksimum 300 aksara.",
+      "total": "Jumlah hari (semai + anak benih + vegetatif) mesti 365 hari atau kurang.",
+      "invalid": "Sila semak semula isian anda."
+    },
+    "deleteError": "Tanaman tidak dapat dipadamkan. Cuba lagi."
+  }
+}

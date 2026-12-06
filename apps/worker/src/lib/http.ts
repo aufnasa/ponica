@@ -1,0 +1,79 @@
+import type { Context } from "hono";
+import { deleteCookie, setCookie } from "hono/cookie";
+import type { z } from "zod";
+import type { AppEnv, AuthUser } from "../env.js";
+import {
+  SESSION_COOKIE,
+  isHttpsRequest,
+  sessionCookieOptions,
+} from "../services/sessions.js";
+import { ApiError } from "./api-error.js";
+
+export type AppContext = Context<AppEnv>;
+
+/** Request timestamp captured once by middleware. */
+export function nowOf(c: AppContext): number {
+  return c.get("now");
+}
+
+export function requireUser(c: AppContext): AuthUser {
+  const user = c.get("user");
+  if (!user) throw new ApiError("AUTH_REQUIRED", "Sign in required.", 401);
+  return user;
+}
+
+export function isSecureRequest(c: AppContext): boolean {
+  return isHttpsRequest(c.req.url, c.req.header("x-forwarded-proto"));
+}
+
+export function setSessionCookie(c: AppContext, token: string): void {
+  setCookie(c, SESSION_COOKIE, token, sessionCookieOptions(isSecureRequest(c)));
+}
+
+export function clearSessionCookie(c: AppContext): void {
+  deleteCookie(c, SESSION_COOKIE, { path: "/" });
+}
+
+/** Best-effort client IP for KV rate limiting. */
+export function clientIp(c: AppContext): string {
+  return (
+    c.req.header("cf-connecting-ip") ??
+    c.req.header("x-real-ip") ??
+    c.req.header("x-forwarded-for")?.split(",")[0]?.trim() ??
+    "unknown"
+  );
+}
+
+/** Turn a zod failure into the documented 400 INVALID_INPUT envelope. */
+export function parseInput<S extends z.ZodType>(schema: S, value: unknown): z.infer<S> {
+  const result = schema.safeParse(value);
+  if (result.success) return result.data;
+  const issue = result.error.issues[0];
+  const path = issue && issue.path.length > 0 ? `${issue.path.join(".")}: ` : "";
+  const message = issue ? `${path}${issue.message}` : "Invalid request body.";
+  throw new ApiError("INVALID_INPUT", message, 400);
+}
+
+/**
+ * Read a JSON request body. JSON endpoints reject `text/plain` (the classic HTML-form
+ * CSRF vector) and malformed JSON with `400 INVALID_INPUT`.
+ */
+export async function readJson(c: AppContext): Promise<unknown> {
+  const contentType = (c.req.header("content-type") ?? "").toLowerCase();
+  if (contentType !== "" && !contentType.includes("application/json")) {
+    throw new ApiError("INVALID_INPUT", "Content-Type must be application/json.", 400);
+  }
+  try {
+    return (await c.req.json()) as unknown;
+  } catch {
+    throw new ApiError("INVALID_INPUT", "Request body must be valid JSON.", 400);
+  }
+}
+
+/** Read + validate a JSON body in one step. */
+export async function readBody<S extends z.ZodType>(
+  c: AppContext,
+  schema: S,
+): Promise<z.infer<S>> {
+  return parseInput(schema, await readJson(c));
+}

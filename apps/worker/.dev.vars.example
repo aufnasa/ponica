@@ -1,0 +1,22 @@
+# Ponica Worker — local development variables.
+# Copy to `.dev.vars` (gitignored) for `wrangler dev` / `pnpm preview`.
+#
+# NOTHING here is required: wrangler.jsonc already provides APP_VERSION, AI_VISION_MODEL
+# and UPSTREAM_REPO, and the Worker boots without this file. Local AI scans need
+# DEV_MOCK_AI=1 because the Workers AI binding is remote.
+
+APP_VERSION=1.0.0
+AI_VISION_MODEL=@cf/google/gemma-4-26b-a4b-it
+UPSTREAM_REPO=owner/ponica
+
+# Optional: PBKDF2 iteration count for password hashes (default 60000, clamped 1000..1000000).
+# Lower it locally to make sign-in/sign-up faster in e2e runs.
+# PASSWORD_ITERATIONS=1000
+
+# Optional: "1" returns a deterministic mock AI scan with engine "mock" and
+# ai_raw_json {"mock":true,...}. Never set this in production.
+# DEV_MOCK_AI=1
+
+# Optional: reserved server-side secret for deployments that want to rotate secrets.
+# SESSION_SECRET is accepted by the Worker but not required for session hashing.
+# SESSION_SECRET=replace-me

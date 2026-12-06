@@ -1,0 +1,98 @@
+{
+  "error": {
+    "title": "Today could not load"
+  },
+  "greeting": {
+    "morning": "Good morning",
+    "midday": "Good afternoon",
+    "evening": "Good evening",
+    "night": "Good evening"
+  },
+  "sections": {
+    "tasks": "Needs action today",
+    "batches": "Active batches",
+    "activity": "Recent activity"
+  },
+  "tasks": {
+    "germinate": "Sow {{crop}}",
+    "abTopup": "AB top-up — {{system}}",
+    "harvest": "Harvest {{crop}}",
+    "metaGerminate": "{{system}} · {{relative}}",
+    "metaAbTopup": "{{crop}} · {{relative}}",
+    "metaHarvest": "{{system}} · {{relative}}",
+    "dueOn": "Due {{date}}",
+    "viewSystems": "View all systems",
+    "action": {
+      "germinate": "Start nursery",
+      "abTopup": "AB top-up",
+      "harvest": "Harvest"
+    },
+    "quiet": {
+      "title": "Nothing needs action today",
+      "body": "Every system is on schedule. The next sowing is shown below."
+    },
+    "harvestSheet": {
+      "title": "Harvest {{crop}}?",
+      "body_one": "{{count}} slot in {{system}} will be freed and this batch will be marked complete.",
+      "body_other": "{{count}} slots in {{system}} will be freed and this batch will be marked complete.",
+      "nextSow": "The next sowing is scheduled for {{date}}.",
+      "confirm": "Confirm harvest",
+      "cancel": "Cancel"
+    }
+  },
+  "zeroGap": {
+    "eyebrow": "Succession schedule",
+    "numberUnit": "days to go",
+    "numberUnitLate": "days late",
+    "dueToday": "Today",
+    "nextSow": "Next sowing: {{crop}} on {{date}}",
+    "nextSowToday": "Next sowing: {{crop}} today",
+    "nextSowPast": "Sowing for {{crop}} was due on {{date}}",
+    "harvestMeta": "{{crop}} harvested on {{date}} · {{system}}",
+    "start": "Start nursery",
+    "others_one": "{{count}} more schedule waiting",
+    "others_other": "{{count}} more schedules waiting",
+    "empty": {
+      "title": "No succession schedule yet",
+      "body": "Choose the next crop when you add a batch so the slot is not empty after harvest.",
+      "cta": "Plan the next batch"
+    }
+  },
+  "batches": {
+    "viewAll": "All batches",
+    "empty": {
+      "title": "No active batches",
+      "body": "Add a batch to start recording sowings and harvests.",
+      "cta": "Add a batch"
+    }
+  },
+  "activity": {
+    "types": {
+      "stage_change": "Stage changed",
+      "ab_topup": "AB top-up",
+      "ai_scan": "AI scan",
+      "note": "Note",
+      "harvest": "Harvest"
+    },
+    "entry": "{{crop}} · {{system}}",
+    "health": {
+      "healthy": "Healthy",
+      "needs_attention": "Needs attention",
+      "critical": "Critical"
+    },
+    "empty": {
+      "title": "No activity yet",
+      "body": "AB top-ups, stage changes and AI scans will appear here."
+    }
+  },
+  "firstRun": {
+    "title": "No systems yet",
+    "body": "A system is your hydroponic setup. A slot is one net-pot hole in it — each plant fills one slot.",
+    "cta": "Create your first system"
+  },
+  "guide": {
+    "title": "Method guides",
+    "body": "Every method — Kratky, DWC, NFT and Wick — has a short guide in its system details.",
+    "link": "Open a system guide"
+  }
+}

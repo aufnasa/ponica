@@ -106,6 +106,7 @@ planned `next_crop_id` returns `409 INVALID_INPUT` with a message naming the bat
 | GET | `/api/batches/:id` | — | `BatchResponse` |
 | PATCH | `/api/batches/:id` | `UpdateBatchInput` | `BatchResponse` |
 | POST | `/api/batches/:id/start-nursery` | `StartNurseryInput` | `StartNurseryResponse` |
+| POST | `/api/batches/:id/cancel` | `CancelBatchInput` | `BatchResponse` |
 | PATCH | `/api/batches/:id/stage` | `AdvanceStageInput` | `BatchMutationResponse` |
 | POST | `/api/batches/:id/ab-topup` | `AbTopUpInput` | `BatchMutationResponse` |
 | POST | `/api/batches/:id/notes` | `NoteInput` | `LogResponse` |
@@ -127,7 +128,10 @@ Rules:
   `status = completed`, and frees the slots. `stageChangedAt` updates to the change timestamp.
 - **ab-topup.** Writes an `ab_topup` log (optional `note`, `amountMl`) and reschedules
   `next_ab_due_at = startOfMytDay(now) + crop.abIntervalDays`.
-- **logs.** Newest first, include `photoUrl` (see phi). `ai_scan` rows carry `aiHealthStatus` and
+- **cancel.** Sets `status = cancelled` on an active batch and frees its slots; due tasks and
+  reminders stop immediately. Completed/cancelled batches return `409 INVALID_INPUT`. An optional
+  `note` is stored as a `note` log (no new log type is invented).
+- **logs.** Newest first, include `photoUrl` (see photo section). `ai_scan` rows carry `aiHealthStatus` and
   `aiRawJson`.
 
 ## AI photo scan

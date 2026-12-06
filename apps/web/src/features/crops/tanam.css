@@ -1,0 +1,150 @@
+/* Tanam page — scoped by .page-tanam. Tokens only. */
+
+.page-tanam {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.page-tanam__views {
+  display: grid;
+  max-width: 24rem;
+}
+
+.page-tanam__panel {
+  min-width: 0;
+}
+
+.page-tanam__panel-stack {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.page-tanam__panel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.page-tanam__panel-title {
+  margin: 0;
+  font-size: var(--text-h2);
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--text);
+}
+
+.page-tanam__meta {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.page-tanam__hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--text-2);
+}
+
+.page-tanam__filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.page-tanam__panel-body {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.page-tanam__batch-list {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.page-tanam__crop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.page-tanam__crop-cell {
+  display: grid;
+  min-width: 0;
+}
+
+.page-tanam__crop-empty {
+  grid-column: 1 / -1;
+}
+
+.page-tanam__form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.page-tanam__fieldset {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.page-tanam__legend {
+  padding: 0;
+  font-size: var(--text-h3);
+  font-weight: 600;
+  color: var(--text);
+}
+
+.page-tanam__day-grid {
+  display: grid;
+  gap: var(--space-3);
+}
+
+@media (min-width: 30rem) {
+  .page-tanam__day-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.page-tanam__total {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.page-tanam__total-error {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--alert);
+}
+
+.page-tanam__sheet-actions {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.page-tanam__danger-zone {
+  display: grid;
+  gap: var(--space-2);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+
+.page-tanam__danger-text {
+  margin: 0 0 var(--space-2);
+}
+
+.page-tanam__delete-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

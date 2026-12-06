@@ -1,0 +1,145 @@
+{
+  "loading": "Memuatkan maklumat batch…",
+  "completedNote": "Batch ini telah selesai. Log masih boleh dilihat.",
+  "cancelledNote": "Batch ini telah dibatalkan. Log masih boleh dilihat.",
+  "dates": {
+    "title": "Tarikh penting",
+    "started": "Semai",
+    "transplant": "Pindah tanam",
+    "transplantExpected": "Dijangka",
+    "harvest": "Jangkaan tuai",
+    "nextGerminate": "Semaian seterusnya",
+    "notPlanned": "Belum dirancang",
+    "childStarted": "Semaian telah dimulakan",
+    "viewChild": "Lihat batch semaian"
+  },
+  "overlap": {
+    "title": "Jadual berturutan",
+    "description": "Batch ini dan semaian seterusnya pada paksi tarikh yang sama."
+  },
+  "ab": {
+    "title": "Larutan AB",
+    "nextDueLine": "Seterusnya {{date}} ({{relative}})",
+    "lastTopUpLine": "Top-up terakhir {{date}}",
+    "never": "Belum ada rekod top-up",
+    "notScheduled": "Top-up belum dijadualkan",
+    "topUp": "Top-up AB",
+    "sheetTitle": "Top-up AB",
+    "sheetDescription": "Rekod penambahan larutan AB untuk batch ini.",
+    "amountLabel": "Jumlah larutan (ml)",
+    "amountHint": "Pilihan. Contoh: 1000 untuk 1 L.",
+    "noteLabel": "Nota",
+    "notePlaceholder": "Contoh: 1 L larutan AB, paras air 2 cm di bawah bakul.",
+    "confirm": "Rekod top-up",
+    "invalidAmount": "Masukkan jumlah dalam ml (1 hingga 100000) atau biarkan kosong."
+  },
+  "log": {
+    "title": "Log batch",
+    "count": "{{n}} entri",
+    "emptyTitle": "Belum ada log",
+    "emptyBody": "Top-up AB atau imbas foto untuk mula merekod. Setiap tindakan akan muncul di sini.",
+    "emptyAction": "Imbas foto",
+    "type": {
+      "stageChange": "Peringkat ditukar",
+      "abTopup": "Top-up AB",
+      "aiScan": "Imbas AI",
+      "note": "Nota",
+      "harvest": "Tuai"
+    },
+    "photoAlt": "Foto tanaman daripada log",
+    "viewPhoto": "Lihat foto penuh"
+  },
+  "footer": {
+    "topUp": "Top-up AB",
+    "scan": "Imbas AI"
+  },
+  "menu": {
+    "trigger": "Tindakan batch",
+    "title": "Tindakan batch",
+    "description": "Pilih tindakan untuk batch ini.",
+    "changeStage": "Tukar peringkat",
+    "harvest": "Tuai",
+    "cancel": "Batal batch"
+  },
+  "stageSheet": {
+    "title": "Tukar peringkat",
+    "description": "Peringkat hanya bergerak ke hadapan. Batch akan bertukar daripada {{from}} ke {{to}}.",
+    "noNextStage": "Batch ini sudah berada di peringkat terakhir.",
+    "confirm": "Tukar ke {{to}}"
+  },
+  "harvest": {
+    "title": "Tuai batch ini?",
+    "description": "Menamatkan batch akan membebaskan {{slots}}. Semaian seterusnya dijadualkan pada {{date}}.",
+    "descriptionNoDate": "Menamatkan batch akan membebaskan {{slots}}. Semaian seterusnya belum dirancang untuk batch ini.",
+    "confirm": "Ya, tuai sekarang"
+  },
+  "cancel": {
+    "title": "Batal batch ini?",
+    "description": "Slot akan dikosongkan dan peringatan berhenti. Log kekal dalam rekod.",
+    "confirm": "Ya, batal batch",
+    "notActive": "Batch ini tidak lagi aktif dan tidak boleh dibatalkan."
+  },
+  "error": {
+    "title": "Batch tidak dapat dimuatkan",
+    "slotsExceeded": "Slot tidak mencukupi untuk sistem ini. Pilih slot yang lebih sedikit.",
+    "invalid": "Maklumat batch tidak sah. Semak semula pilihan anda."
+  },
+  "add": {
+    "title": "Tambah batch",
+    "subtitle": "Sistem, tanaman, kemudian tarikh semai.",
+    "stepOf": "Langkah {{current}} daripada {{total}}",
+    "steps": {
+      "system": "Sistem & slot",
+      "crop": "Tanaman",
+      "date": "Tarikh"
+    },
+    "next": "Seterusnya",
+    "back": "Kembali",
+    "submit": "Cipta batch",
+    "system": {
+      "title": "Sistem & slot",
+      "description": "Pilih sistem hidroponik dan berapa slot yang akan digunakan.",
+      "label": "Sistem",
+      "placeholder": "Pilih sistem",
+      "slotsLabel": "Slot digunakan",
+      "freeSlots": "{{free}} daripada {{total}} slot kosong",
+      "full": "Sistem ini penuh. Tuai atau batal batch lain untuk membebaskan slot.",
+      "noSystemsTitle": "Belum ada sistem",
+      "noSystemsBody": "Cipta sistem hidroponik dahulu, kemudian tambah batch pertama anda.",
+      "noSystemsAction": "Pergi ke Sistem",
+      "systemRequired": "Pilih sistem untuk batch ini.",
+      "slotsInvalid": "Pilih sekurang-kurangnya satu slot kosong."
+    },
+    "crop": {
+      "title": "Tanaman",
+      "description": "Pilih tanaman untuk batch ini.",
+      "days": "{{n}} hari",
+      "abInterval": "AB setiap {{n}} hari",
+      "cropRequired": "Pilih tanaman untuk batch ini.",
+      "emptyTitle": "Tiada tanaman tersedia",
+      "emptyBody": "Tambah tanaman tersuai di halaman Tanam, kemudian kembali ke sini.",
+      "emptyAction": "Pergi ke Tanam",
+      "nextCropLabel": "Tanaman seterusnya (pilihan)",
+      "nextCropHint": "Digunakan untuk mengira tarikh semai seterusnya supaya tiada jurang antara batch.",
+      "nextCropNone": "Tiada tanaman seterusnya"
+    },
+    "date": {
+      "title": "Tarikh",
+      "description": "Pilih tarikh semai. Batch bermula pada peringkat Semai.",
+      "label": "Tarikh semai",
+      "rangeHint": "Antara 365 hari lalu dan hari ini.",
+      "pastNote": "Tarikh lampau dibenarkan — batch akan bermula pada peringkat Semai dan tarikh tuai dikira daripada tarikh ini.",
+      "invalid": "Pilih tarikh antara 365 hari lalu dan hari ini.",
+      "reviewTitle": "Semakan sebelum simpan",
+      "reviewDescription": "Semua tarikh dikira oleh penjadual Ponica daripada tetapan tanaman. Tiada pengiraan tersembunyi.",
+      "systemLine": "Sistem",
+      "slotsLine": "Slot",
+      "cropLine": "Tanaman",
+      "startedLine": "Semai",
+      "transplantLine": "Pindah tanam",
+      "harvestLine": "Jangkaan tuai",
+      "nextGerminateLine": "Semaian seterusnya",
+      "nextGerminateNone": "Tiada tanaman seterusnya dipilih, jadi semaian seterusnya tidak dijadualkan."
+    }
+  }
+}
