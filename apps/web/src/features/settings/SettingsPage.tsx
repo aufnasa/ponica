@@ -90,10 +90,9 @@ export default function SettingsPage() {
     if (updateSettings.isError) setOptimistic({});
   }, [updateSettings.isError]);
 
-  useEffect(() => {
-    if (signOut.isSuccess) navigateTo("/masuk");
-  }, [signOut.isSuccess]);
-
+  // Sign-out is owned by the shell (`useSignOut` does a full `location.replace("/masuk")`
+  // so no mounted query can refetch with the dead cookie); only account deletion needs
+  // this screen to navigate away.
   useEffect(() => {
     if (deleteAccount.isSuccess) navigateTo("/masuk");
   }, [deleteAccount.isSuccess]);

@@ -99,11 +99,6 @@ export const queryClient = new QueryClient({
   },
 });
 
-// TEMP DEBUG (removed after sign-out 401 investigation)
-if (typeof window !== "undefined") {
-  (window as unknown as { __PONICA_QC?: QueryClient }).__PONICA_QC = queryClient;
-}
-
 export function sessionQueryOptions() {
   return {
     queryKey: queryKeys.session,
