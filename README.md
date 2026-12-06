@@ -116,10 +116,11 @@ Useful commands:
 
 ### Option A — "Deploy to Cloudflare" button (fastest)
 
-Replace `OWNER` below with the GitHub repository that hosts your copy (or with this upstream repo),
-then click:
+Click the button below to deploy this repository (`ahmadauf98/ponica`) into your own Cloudflare
+account. If you want the deployment to come from **your fork** instead, replace
+`ahmadauf98/ponica` in the URL with your repository:
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/OWNER/ponica)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ahmadauf98/ponica)
 
 The button is the fully automatic path: Cloudflare clones the repo to your account, **provisions
 D1 + R2 + KV for you**, deploys the Worker, and configures Workers Builds (plus preview URLs) on the
