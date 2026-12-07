@@ -246,19 +246,29 @@ If Cloudflare Workers Builds deploys from a **separate repository** or mirror �
 `ahmadauf98/ponica` — you do not need to sync it by hand. The workflow
 [`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) is committed
 in this public repo, mirrored into the deployment repo, and runs there every **15 minutes** (and on
-demand via **Actions → Sync deployment repo → Run workflow**). It:
+demand via **Actions → Sync deployment repo → Run workflow**).
 
-- clones `https://github.com/aufnasa/ponica` (public, no credentials),
-- fast-forwards/force-with-lease-pushes `main` into `ahmadauf98/ponica` using that repo's own
+**Opt-in, so a normal clone/fork is never overwritten by accident.** In the deployment repository
+set one repository variable:
+
+```bash
+gh variable set PONICA_SYNC_ENABLED --repo <owner>/<deployment-repo> --body true
+# optional, defaults to aufnasa/ponica:
+gh variable set PONICA_UPSTREAM_REPO --repo <owner>/<deployment-repo> --body aufnasa/ponica
+```
+
+The job then:
+
+- clones `https://github.com/${PONICA_UPSTREAM_REPO}` (public, no credentials),
+- fast-forwards/force-with-lease-pushes `main` into the deployment repo using that repo's own
   `GITHUB_TOKEN` (no PAT or secret to create),
 - is a no-op when both repos already point at the same commit, so it does not spam builds.
 
-The push is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo
-rebuilds and redeploys automatically. To target other repositories, adjust the `if:
-github.repository == ...` guard, the upstream clone URL and the `TARGET_REPO` fallback in that file.
-For an **instant** sync instead of the 15-minute schedule, add a fine-grained PAT with contents
-write on the deployment repo as `SYNC_TOKEN` and run the same push from a `push:` trigger in the
-public repo instead of the schedule.
+The public repo (and any fork that has not set `PONICA_SYNC_ENABLED`) simply skips the job. The push
+is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo rebuilds and
+redeploys automatically. For an **instant** sync instead of the 15-minute schedule, add a
+fine-grained PAT with contents write on the deployment repo and run the same push from a `push:`
+trigger in the upstream repo.
 
 ### Configuration
 

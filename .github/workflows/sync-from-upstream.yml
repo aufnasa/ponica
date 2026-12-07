@@ -2,10 +2,12 @@ name: Sync deployment repo
 
 # Canonical source of truth: the public aufnasa/ponica repository. This workflow is committed
 # there and mirrored into the private deployment repository (ahmadauf98/ponica), where it runs.
-# It pulls the public main branch and fast-forwards the deployment repository, so Cloudflare
-# Workers Builds (connected to the private repo) rebuilds automatically. No secrets are needed:
-# the public repo is cloned anonymously and the private repo is pushed with its own
-# GITHUB_TOKEN. Runs every 15 minutes; use "Run workflow" for an immediate sync.
+# It pulls the upstream main branch and fast-forwards the deployment repository, so Cloudflare
+# Workers Builds (connected to the deployment repo) rebuilds automatically. Opt-in: set the
+# repository variable PONICA_SYNC_ENABLED=true in the deployment repo (and optionally
+# PONICA_UPSTREAM_REPO=owner/repo, default aufnasa/ponica). No secrets are needed: the upstream
+# repo is cloned anonymously and the deployment repo is pushed with its own GITHUB_TOKEN.
+# Runs every 15 minutes; use "Run workflow" for an immediate sync.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -20,17 +22,19 @@ concurrency:
 
 jobs:
   sync:
-    # The same file exists in the public repo (where this guard makes the job a no-op).
-    if: github.repository == 'ahmadauf98/ponica'
+    # Opt-in: the public repo (and any fork that did not configure the variable) skips this job,
+    # so cloning the project never silently overwrites local customisations.
+    if: vars.PONICA_SYNC_ENABLED == 'true'
     runs-on: ubuntu-latest
     steps:
-      - name: Mirror aufnasa/ponica main into this repository
+      - name: Mirror upstream main into this repository
         env:
           GH_TOKEN: ${{ github.token }}
           TARGET_REPO: ${{ github.repository }}
+          UPSTREAM_REPO: ${{ vars.PONICA_UPSTREAM_REPO || 'aufnasa/ponica' }}
         run: |
           set -euo pipefail
-          git clone --quiet https://github.com/aufnasa/ponica.git upstream
+          git clone --quiet "https://github.com/${UPSTREAM_REPO}.git" upstream
           cd upstream
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
