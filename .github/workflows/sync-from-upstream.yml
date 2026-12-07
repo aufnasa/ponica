@@ -7,6 +7,9 @@ name: Sync deployment repo
 # repository variable PONICA_SYNC_ENABLED=true in the deployment repo (and optionally
 # PONICA_UPSTREAM_REPO=owner/repo, default aufnasa/ponica). No secrets are needed: the upstream
 # repo is cloned anonymously and the deployment repo is pushed with its own GITHUB_TOKEN.
+# GitHub does not let a GitHub App token (GITHUB_TOKEN) push changes to .github/workflows/*, so if
+# the upstream changes a workflow file, set the optional PONICA_SYNC_TOKEN secret (fine-grained PAT
+# with Contents + Workflows read/write on the deployment repo) and it is used for the push instead.
 # Runs every 30 minutes (fits the free private-repo Actions minutes; public repos can use a
 # tighter cron); use "Run workflow" for an immediate sync.
 on:
@@ -30,7 +33,9 @@ jobs:
     steps:
       - name: Mirror upstream main into this repository
         env:
-          GH_TOKEN: ${{ github.token }}
+          # GITHUB_TOKEN is enough for code/docs. Workflow-file changes need a PAT with the
+          # Workflows permission; set PONICA_SYNC_TOKEN in the deployment repo to enable those.
+          GH_TOKEN: ${{ secrets.PONICA_SYNC_TOKEN || github.token }}
           TARGET_REPO: ${{ github.repository }}
           UPSTREAM_REPO: ${{ vars.PONICA_UPSTREAM_REPO || 'aufnasa/ponica' }}
         run: |

@@ -261,8 +261,20 @@ The job then:
 
 - clones `https://github.com/${PONICA_UPSTREAM_REPO}` (public, no credentials),
 - fast-forwards/force-with-lease-pushes `main` into the deployment repo using that repo's own
-  `GITHUB_TOKEN` (no PAT or secret to create),
+  `GITHUB_TOKEN`,
 - is a no-op when both repos already point at the same commit, so it does not spam builds.
+
+**One GitHub limitation:** a GitHub App token (`GITHUB_TOKEN`) cannot create or update files under
+`.github/workflows/`. Code and docs sync automatically, but when the upstream changes a workflow
+file the push is rejected. For a complete mirror, create a **fine-grained PAT** scoped to the
+deployment repo with **Contents: Read and write** and **Workflows: Read and write**, and store it as
+the `PONICA_SYNC_TOKEN` secret in that repo (the workflow automatically prefers it):
+
+```bash
+gh secret set PONICA_SYNC_TOKEN --repo <owner>/<deployment-repo>
+```
+
+Without that secret, skip upstream commits that only change workflow files (or apply those by hand).
 
 The public repo (and any fork that has not set `PONICA_SYNC_ENABLED`) simply skips the job. The push
 is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo rebuilds and
