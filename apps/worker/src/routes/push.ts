@@ -176,6 +176,7 @@ pushRoutes.post("/test", async (c) => {
     const result = await sendWebPush(keys, subscription, payload, { now, urgency: "normal" });
     if (result === "ok") sent += 1;
     else if (result === "gone") gone.push(subscription.id);
+    else console.error("push test: delivery failed", subscription.id);
   }
   await deleteSubscriptionsByIds(db, gone);
   const body: TestPushResponse = { sent };

@@ -111,6 +111,17 @@ function subscriptionKeys(subscription: PushSubscription): { p256dh: string; aut
   return { p256dh, auth };
 }
 
+/** Persist this browser subscription against the signed-in account (idempotent upsert). */
+async function saveSubscription(subscription: PushSubscription): Promise<void> {
+  const keys = subscriptionKeys(subscription);
+  if (!keys) throw new Error("Push subscription keys are missing.");
+  await api.subscribePush({
+    endpoint: subscription.endpoint,
+    keys,
+    locale: getLocale(),
+  });
+}
+
 /** Ask for permission and subscribe this device. Resolves false when blocked. */
 export async function enablePush(): Promise<boolean> {
   if (!isPushSupported()) {
@@ -137,10 +148,9 @@ export async function enablePush(): Promise<boolean> {
 
     const existing = await registration.pushManager.getSubscription();
     if (existing) {
-      const keys = subscriptionKeys(existing);
-      if (keys) {
-        await api.subscribePush({ endpoint: existing.endpoint, keys, locale: getLocale() });
-      }
+      // Re-register even when the browser already has a subscription: the worker's D1 row
+      // may be missing (new deployment/database, or an earlier /push/subscribe failure).
+      await saveSubscription(existing);
       setState({ busy: false, subscribed: true, permission });
       return true;
     }
@@ -150,13 +160,14 @@ export async function enablePush(): Promise<boolean> {
       userVisibleOnly: true,
       applicationServerKey: base64UrlToUint8Array(publicKey),
     });
-    const keys = subscriptionKeys(subscription);
-    if (!keys) {
-      await subscription.unsubscribe();
-      setState({ busy: false, error: i18n.t("pwa.pushTestFailed") });
-      return false;
+    try {
+      await saveSubscription(subscription);
+    } catch (error) {
+      // Never leave an orphan browser subscription that the server does not know about:
+      // otherwise the UI looks "enabled" while every test returns zero devices.
+      await subscription.unsubscribe().catch(() => undefined);
+      throw error;
     }
-    await api.subscribePush({ endpoint: subscription.endpoint, keys, locale: getLocale() });
     setState({ busy: false, subscribed: true, permission });
     return true;
   } catch {
@@ -186,9 +197,25 @@ export async function disablePush(): Promise<void> {
 export async function sendTestPush(): Promise<number> {
   setState({ busy: true, error: null });
   try {
-    const result = await api.testPush();
-    setState({ busy: false });
-    return result.sent;
+    const first = await api.testPush();
+    if (first.sent > 0) {
+      setState({ busy: false });
+      return first.sent;
+    }
+
+    // The browser has a local subscription but the server knows no device for this account
+    // (fresh D1/deployment, or an earlier subscribe attempt failed after the browser
+    // subscription was created). Re-register it once, then retry the test.
+    const registration = await getRegistration();
+    const subscription = registration ? await registration.pushManager.getSubscription() : null;
+    if (subscription) {
+      await saveSubscription(subscription);
+      const retried = await api.testPush();
+      setState({ busy: false, subscribed: true });
+      return retried.sent;
+    }
+    setState({ busy: false, subscribed: false });
+    return 0;
   } catch {
     setState({ busy: false, error: i18n.t("pwa.pushTestFailed") });
     return 0;
