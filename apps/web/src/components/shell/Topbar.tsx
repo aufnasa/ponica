@@ -5,7 +5,7 @@ import { BrandMark, BrandWordmark } from "./BrandMark";
 
 export interface TopbarProps {
   titleKey: string;
-  /** True once the page content has scrolled beneath the bar (scroll edge effect). */
+  /** True once the page content has scrolled beneath the bar (hairline colour only). */
   elevated?: boolean;
   /** Pushed screens show the top-bar back control instead of the brand. */
   backLabel?: string;
@@ -48,9 +48,6 @@ export function Topbar({ titleKey, elevated = false, backLabel, onBack }: Topbar
           {t(titleKey)}
         </span>
       </div>
-      {/* Decorative scroll edge: an opaque canvas→transparent gradient below the bar,
-          never a translucent material (Safari 26 status tint stays on the canvas). */}
-      <span className="topbar-scroll-edge" aria-hidden="true" />
     </header>
   );
 }

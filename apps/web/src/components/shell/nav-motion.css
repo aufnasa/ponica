@@ -171,24 +171,6 @@
   }
 }
 
-/* ---- top-bar scroll edge -------------------------------------------------- */
-
-.topbar-scroll-edge {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  left: 0;
-  height: 10px;
-  background: linear-gradient(to bottom, var(--canvas), transparent);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--dur-fast) var(--ease-out);
-}
-
-.topbar.is-elevated .topbar-scroll-edge {
-  opacity: 1;
-}
-
 /* Top-bar back control: 44 px target and an instant press scale (no hover, no
    animation — the finger's contact IS the feedback). */
 .topbar .topbar-back {
