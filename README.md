@@ -240,53 +240,62 @@ Actions secrets and it runs `pnpm typecheck` + `pnpm test`, then `scripts/deploy
 first-run provisioning), keeping the Cloudflare credentials out of the install/build steps and
 pinning every action to a commit SHA.
 
-#### Keeping a separate deployment repo in sync
+#### Keeping a separate deployment repo in sync (optional)
 
-If Cloudflare Workers Builds deploys from a **separate repository** or mirror — for example
-`ahmadauf98/ponica` — you do not need to sync it by hand. The workflow
-[`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) is committed
-in this public repo, mirrored into the deployment repo, and runs there every **30 minutes** (and on
-demand via **Actions → Sync deployment repo → Run workflow**).
+**Most self-hosters do not need this.** If Cloudflare Workers Builds deploys directly from the
+repository you cloned or forked, keep deploying from that repository and skip this section.
 
-**Opt-in, so a normal clone/fork is never overwritten by accident.** In the deployment repository
-set one repository variable:
+This is for a **two-repo mirror** setup: this repository (`aufnasa/ponica`) is the canonical source,
+while Cloudflare deploys from a separate repo — for example `ahmadauf98/ponica`. The workflow
+[`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) ships with this
+repo and is mirrored into the deployment repo. It is **opt-in**: a fresh clone or fork contains the
+file, but the job skips until its owner enables it, so local customisations are never overwritten
+automatically.
+
+In the **deployment repository** (not this one), enable mirroring once:
 
 ```bash
 gh variable set PONICA_SYNC_ENABLED --repo <owner>/<deployment-repo> --body true
-# optional, defaults to aufnasa/ponica:
+# Optional, defaults to aufnasa/ponica:
 gh variable set PONICA_UPSTREAM_REPO --repo <owner>/<deployment-repo> --body aufnasa/ponica
 ```
 
-The job then:
+Then either wait for the scheduled run (every 30 minutes) or trigger one now:
 
-- clones `https://github.com/${PONICA_UPSTREAM_REPO}` (public, no credentials),
-- fast-forwards/force-with-lease-pushes `main` into the deployment repo using that repo's own
-  `GITHUB_TOKEN`,
-- is a no-op when both repos already point at the same commit, so it does not spam builds.
+```bash
+gh workflow run sync-from-upstream.yml --repo <owner>/<deployment-repo>
+# or: GitHub -> deployment repo -> Actions -> Sync deployment repo -> Run workflow
+```
 
-**One GitHub limitation:** a GitHub App token (`GITHUB_TOKEN`) cannot create or update files under
-`.github/workflows/`. Code and docs sync automatically, but when the upstream changes a workflow
-file the push is rejected. For a complete mirror, create a **fine-grained PAT** scoped to the
-deployment repo with **Contents: Read and write** and **Workflows: Read and write**, and store it as
-the `PONICA_SYNC_TOKEN` secret in that repo (the workflow automatically prefers it):
+Each run:
+
+- clones `https://github.com/<PONICA_UPSTREAM_REPO>` (public, anonymous),
+- fast-forwards/force-with-lease-pushes `main` into the deployment repo using its own credential,
+- is a no-op when both repos already point at the same commit (no useless builds),
+- never runs in this public repo or in a fork that has not set `PONICA_SYNC_ENABLED=true`.
+
+Because the update is a normal push, Cloudflare Workers Builds on the deployment repo should rebuild
+and redeploy automatically. If it does not (for example the GitHub App authorization expired), use
+the dashboard's **Retry deployment** or deploy the synced commit with `pnpm deploy`.
+
+**Workflow files need a PAT.** GitHub does not allow a repository's `GITHUB_TOKEN` (a GitHub App
+token) to create or update files under `.github/workflows/`. Code, docs and config sync with no
+secrets; when the upstream changes a workflow file, create a fine-grained PAT with
+**Contents: Read and write** and **Workflows: Read and write** on the deployment repo and store it as
+a secret there:
 
 ```bash
 gh secret set PONICA_SYNC_TOKEN --repo <owner>/<deployment-repo>
 ```
 
-Without that secret, skip upstream commits that only change workflow files (or apply those by hand).
+The workflow automatically prefers `PONICA_SYNC_TOKEN` over `GITHUB_TOKEN`; without it, workflow-file
+commits are rejected and must be applied manually.
 
-The public repo (and any fork that has not set `PONICA_SYNC_ENABLED`) simply skips the job. The push
-is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo rebuilds and
-redeploys automatically.
-
-> **Actions minutes:** scheduled runs in a **private** deployment repo consume GitHub Actions
-> minutes (each run bills at least one minute). Every 30 minutes is about 1,440 minutes/month, inside
-> the free 2,000-minute allowance; every 15 minutes would exceed it. For a public deployment repo,
-> or if you add a PAT-based `push:` trigger (which only runs when the upstream actually changes),
-> you can use a tighter schedule. For an **instant** sync instead of the 15-minute schedule, add a
-fine-grained PAT with contents write on the deployment repo and run the same push from a `push:`
-trigger in the upstream repo.
+**Actions minutes:** scheduled runs in a **private** deployment repo bill at least one Actions
+minute each. The 30-minute schedule is about 1,440 minutes/month, inside the free 2,000-minute
+allowance; a 15-minute schedule (about 2,880) would exceed it. A **public** deployment repo uses no
+Actions minutes, so it can use a tighter cron by editing the workflow's `schedule`. GitHub can delay
+scheduled runs — use the manual trigger for an immediate sync.
 
 ### Configuration
 
