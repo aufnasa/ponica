@@ -150,14 +150,14 @@ pnpm --filter @ponica/worker exec wrangler r2 bucket create ponica-photos
 pnpm --filter @ponica/worker exec wrangler kv namespace create KV
 ```
 
-Then open `https://ponica-cf.<your-subdomain>.workers.dev` (or attach a custom domain) and create the
+Then open `https://ponica.<your-subdomain>.workers.dev` (or attach a custom domain) and create the
 owner account (password at least 12 characters). There is no public sign-up: the owner adds
 household members from **Tetapan → Akaun**, which returns a one-time invite link/token to share with
 the member (valid 7 days; remove and re-add a member to renew it).
 
 ### Continuous deployment with Cloudflare Workers Builds (recommended)
 
-Connect the repo once in **Workers & Pages → ponica-cf → Settings → Build → Connect**, then set exactly
+Connect the repo once in **Workers & Pages → ponica → Settings → Build → Connect**, then set exactly
 these values (they match the screens in the Cloudflare dashboard):
 
 | Setting | Value |

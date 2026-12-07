@@ -33,7 +33,7 @@ Pilih **satu** daripada dua jalan.
 **Jalan A — Butang Deploy (paling cepat).** Kembali ke README projek, klik butang
 **Deploy to Cloudflare**. Cloudflare akan minta kebenaran untuk mencipta:
 
-- 1 Worker (`ponica-cf`) — API + PWA
+- 1 Worker (`ponica`) — API + PWA
 - 1 pangkalan data D1 (`ponica-db`) — sistem, batch, log
 - 1 baldi R2 (`ponica-photos`) — gambar AI
 - 1 KV namespace — kunci VAPID + cache versi
@@ -80,7 +80,7 @@ dalam monorepo pnpm ini, jadi arahan itu gagal dengan `wrangler: not found` wala
 
 ### Langkah 3 — Buka dan daftar
 
-1. Buka `https://ponica-cf.<subdomain>.workers.dev` (URL dicetak selepas deploy).
+1. Buka `https://ponica.<subdomain>.workers.dev` (URL dicetak selepas deploy).
 2. Skrin **Masuk** muncul dalam Bahasa Melayu.
 3. Pilih **Cipta akaun** — akaun pertama menjadi **pemilik** instance. Selepas itu tiada
    pendaftaran awam: pemilik menambah ahli keluarga di **Tetapan → Akaun**. Aplikasi memaparkan
@@ -228,7 +228,7 @@ Pick **one** path.
 **Path A — Deploy button (fastest).** Go back to the project README and click
 **Deploy to Cloudflare**. Cloudflare asks to create:
 
-- 1 Worker (`ponica-cf`) — API + PWA
+- 1 Worker (`ponica`) — API + PWA
 - 1 D1 database (`ponica-db`) — systems, batches, logs
 - 1 R2 bucket (`ponica-photos`) — AI photos
 - 1 KV namespace — VAPID keys + version cache
@@ -275,7 +275,7 @@ succeeds. `pnpm run deploy:ci` applies the remote D1 migrations first, then depl
 
 ### Step 3 — Open and register
 
-1. Open `https://ponica-cf.<subdomain>.workers.dev` (the URL printed after deploy).
+1. Open `https://ponica.<subdomain>.workers.dev` (the URL printed after deploy).
 2. The **Masuk / Sign in** screen appears (BM by default — switch to EN at the top).
 3. Choose **Create account** — the first account becomes the instance **owner**. After that there is
    no public sign-up: the owner adds household members in **Tetapan → Akaun**. The app shows the
