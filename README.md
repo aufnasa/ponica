@@ -116,11 +116,11 @@ Useful commands:
 
 ### Option A — "Deploy to Cloudflare" button (fastest)
 
-Click the button below to deploy this repository (`ahmadauf98/ponica`) into your own Cloudflare
+Click the button below to deploy this repository (`aufnasa/ponica`) into your own Cloudflare
 account. If you want the deployment to come from **your fork** instead, replace
-`ahmadauf98/ponica` in the URL with your repository:
+`aufnasa/ponica` in the URL with your repository:
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/ahmadauf98/ponica)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/aufnasa/ponica)
 
 The button is the fully automatic path: Cloudflare clones the repo to your account, **provisions
 D1 + R2 + KV for you**, deploys the Worker, and configures Workers Builds (plus preview URLs) on the
@@ -248,7 +248,7 @@ pinning every action to a commit SHA.
 |---|---|---|
 | `APP_VERSION` | `1.0.0` | shown in Tetapan → Perihal; compared against upstream releases |
 | `AI_VISION_MODEL` | `@cf/google/gemma-4-26b-a4b-it` | any Workers AI vision model you have free-tier access to |
-| `UPSTREAM_REPO` | `owner/ponica` | GitHub repo checked by `GET /api/version` for update notes |
+| `UPSTREAM_REPO` | `aufnasa/ponica` | GitHub repo checked by `GET /api/version` for update notes |
 
 Optional local/CI variables (`.dev.vars`): `DEV_MOCK_AI=1` fake AI results and `PASSWORD_ITERATIONS`
 (PBKDF2-SHA256 iterations). There is **no session secret**: sessions are self-contained HttpOnly
@@ -279,7 +279,7 @@ retired upstream, point `AI_VISION_MODEL` at another Workers AI vision model.
 1. The app checks the latest upstream GitHub release once a day and shows an in-flow **"Versi baharu
    tersedia"** banner when you are behind (update check can be disabled by leaving the network as
    is — nothing auto-reloads).
-2. In your GitHub repo, set the repository variable `PONICA_UPSTREAM_REPO` to `owner/ponica` of the
+2. In your GitHub repo, set the repository variable `PONICA_UPSTREAM_REPO` to `aufnasa/ponica` (or
    upstream project (only needed if you copied rather than forked).
 3. Actions → **Update from upstream** → *Run workflow*. The workflow merges the latest upstream
    release into your `main` **while preserving `apps/worker/wrangler.jsonc`**, so your D1/R2/KV ids

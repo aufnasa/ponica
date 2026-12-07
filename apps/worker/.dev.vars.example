@@ -9,7 +9,7 @@
 
 APP_VERSION=1.0.0
 AI_VISION_MODEL=@cf/google/gemma-4-26b-a4b-it
-UPSTREAM_REPO=owner/ponica
+UPSTREAM_REPO=aufnasa/ponica
 
 # Optional: PBKDF2-SHA256 iteration count for password hashes.
 # Default 600000; minimum 100000 (lower values are clamped up to the minimum, values above
