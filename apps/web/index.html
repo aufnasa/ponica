@@ -10,14 +10,17 @@
     <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0a0a0a" />
     <meta name="color-scheme" content="light dark" />
     <style>
-      html {
+      html,
+      body {
         background: #f4f6f8;
       }
-      html[data-theme="dark"] {
+      html[data-theme="dark"],
+      html[data-theme="dark"] body {
         background: #0a0a0a;
       }
       @media (prefers-color-scheme: dark) {
-        html:not([data-theme]) {
+        html:not([data-theme]),
+        html:not([data-theme]) body {
           background: #0a0a0a;
         }
       }

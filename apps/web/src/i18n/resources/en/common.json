@@ -5,6 +5,9 @@
     "privacy": "Your data lives in your own Cloudflare account.",
     "selfHosted": "This instance is self-hosted."
   },
+  "boot": {
+    "caption": "Getting your grow journal ready…"
+  },
   "nav": {
     "hariIni": "Today",
     "sistem": "Systems",

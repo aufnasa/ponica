@@ -39,7 +39,7 @@ const ANONYMOUS_SESSION: SessionResponse = {
  * may fall back to the last server-confirmed session, and even then only while it is
  * fresh (see `SESSION_CACHE_MAX_AGE_MS`).
  */
-async function resolveSession(): Promise<SessionResponse> {
+export async function resolveSession(): Promise<SessionResponse> {
   const hadCachedSession = hasCachedSession();
   try {
     const session = await queryClient.ensureQueryData(sessionQueryOptions());

@@ -1,0 +1,92 @@
+/* ==========================================================================
+   Session boot splash — shown before the router resolves the session.
+   Same card language as `.auth-card`: canvas behind, surface card, one
+   hairline border. No shadow (the design system is flat).
+   ========================================================================== */
+
+.session-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding:
+    calc(var(--space-6) + var(--safe-top))
+    calc(var(--space-4) + var(--safe-right))
+    calc(var(--space-6) + var(--safe-bottom))
+    calc(var(--space-4) + var(--safe-left));
+  background: var(--canvas);
+}
+
+.session-splash-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  width: min(22rem, 100%);
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--r-xl);
+  background: var(--surface);
+}
+
+.session-splash-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.session-splash-word {
+  font-size: var(--text-h3);
+  font-weight: var(--weight-bold);
+  letter-spacing: var(--tracking-title);
+  color: var(--text);
+}
+
+.session-splash-caption {
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  color: var(--text-3);
+}
+
+.session-splash-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.session-splash-line {
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  border-radius: var(--r-pill);
+  background: var(--surface-3);
+  animation: session-splash-pulse 1.4s var(--ease-in-out) infinite;
+}
+
+.session-splash-line--title {
+  width: 62%;
+  height: 1.75rem;
+}
+
+.session-splash-line--short {
+  width: 42%;
+}
+
+@keyframes session-splash-pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* Static skeleton when the visitor asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  .session-splash-line {
+    animation: none;
+    opacity: 0.8;
+  }
+}

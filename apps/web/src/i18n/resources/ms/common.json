@@ -5,6 +5,9 @@
     "privacy": "Data dalam akaun Cloudflare anda.",
     "selfHosted": "Instance ini dihoskan sendiri."
   },
+  "boot": {
+    "caption": "Menyediakan jurnal tanaman anda…"
+  },
   "nav": {
     "hariIni": "Hari Ini",
     "sistem": "Sistem",
