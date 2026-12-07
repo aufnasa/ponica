@@ -55,13 +55,60 @@ export function suggestedStageFor(batchStage: Stage, estimate: Stage): Stage | n
   return estimate !== batchStage ? estimate : null;
 }
 
-/** Model input for image+prompt Workers AI models. */
-export function buildAiInput(image: ArrayBuffer | Uint8Array, locale: Locale): {
-  prompt: string;
-  image: number[];
-} {
+/** Encode bytes as standard base64 for an image data URL (chunked to avoid call-stack limits). */
+export function bytesToBase64(bytes: Uint8Array): string {
+  let binary = "";
+  const CHUNK = 0x8000;
+  for (let offset = 0; offset < bytes.length; offset += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + CHUNK));
+  }
+  return btoa(binary);
+}
+
+export interface AiVisionInput {
+  messages: Array<{
+    role: "user";
+    content: Array<
+      { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } }
+    >;
+  }>;
+  chat_template_kwargs: { enable_thinking: boolean };
+  temperature: number;
+}
+
+/**
+ * Model input for the configured vision model (technical spec §6.4).
+ *
+ * The default model, `@cf/google/gemma-4-26b-a4b-it`, is an OpenAI-style chat model: its
+ * input schema accepts `messages` where a user content part is an `image_url` object. It
+ * rejects remote image URLs, but accepts a base64 data URL. The previous
+ * `{ prompt, image: number[] }` shape belongs to older image-to-text models and is ignored
+ * by Gemma 4, which produced unreadable answers (`AI_UNAVAILABLE`).
+ */
+export function buildAiInput(
+  image: ArrayBuffer | Uint8Array,
+  locale: Locale,
+  mime: string,
+): AiVisionInput {
   const bytes = image instanceof Uint8Array ? image : new Uint8Array(image);
-  return { prompt: buildAiPrompt(locale), image: [...bytes] };
+  return {
+    messages: [
+      {
+        role: "user",
+        content: [
+          { type: "text", text: buildAiPrompt(locale) },
+          {
+            type: "image_url",
+            image_url: { url: `data:${mime};base64,${bytesToBase64(bytes)}` },
+          },
+        ],
+      },
+    ],
+    // Gemma 4 reasoning is not useful for a short strict-JSON answer and would make the
+    // reply unparseable; disable it. Non-Gemma vision models ignore this generic field.
+    chat_template_kwargs: { enable_thinking: false },
+    temperature: 0.1,
+  };
 }
 
 export interface AiErrorShape {
@@ -145,6 +192,7 @@ export interface RunAiScanOptions {
   ai: AiBindingLike | undefined;
   model: string;
   image: ArrayBuffer | Uint8Array;
+  mime: string;
   locale: Locale;
   currentStage: Stage;
   now: number;
@@ -172,7 +220,7 @@ export async function runAiScan(options: RunAiScanOptions): Promise<AiScanOutcom
   let raw: unknown;
   try {
     raw = await options.ai.run(options.model, {
-      ...buildAiInput(options.image, options.locale),
+      ...buildAiInput(options.image, options.locale, options.mime),
     });
   } catch (error) {
     throw aiErrorFor(error, options.now);

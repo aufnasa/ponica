@@ -27,14 +27,43 @@ export function parseAiScanResult(raw: unknown): AiScanResult | null {
   return result.success ? result.data : null;
 }
 
+function textFromContent(content: unknown): string | null {
+  if (typeof content === "string") return content;
+  if (!Array.isArray(content)) return null;
+  // OpenAI-style multimodal replies can be an array of parts; keep the text parts.
+  const parts: string[] = [];
+  for (const part of content) {
+    if (part && typeof part === "object") {
+      const text = (part as { text?: unknown }).text;
+      if (typeof text === "string") parts.push(text);
+    }
+  }
+  return parts.length > 0 ? parts.join("\n") : null;
+}
+
 function extractText(raw: unknown): string | null {
   if (typeof raw === "string") return raw;
   if (raw === null || raw === undefined) return null;
   if (typeof raw === "object") {
     const record = raw as Record<string, unknown>;
+    // Prompt-style models return { response: "..." }; chat-completion (messages input)
+    // models return { choices: [{ message: { content: "..." } }] }.
     for (const key of ["response", "text", "result", "output"]) {
       const value = record[key];
       if (typeof value === "string") return value;
+    }
+    const choices = record.choices;
+    if (Array.isArray(choices) && choices.length > 0) {
+      const first = choices[0];
+      if (first && typeof first === "object") {
+        const choice = first as Record<string, unknown>;
+        const message = choice.message;
+        if (message && typeof message === "object") {
+          const content = textFromContent((message as Record<string, unknown>).content);
+          if (content) return content;
+        }
+        if (typeof choice.text === "string") return choice.text;
+      }
     }
   }
   return null;

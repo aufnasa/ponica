@@ -214,6 +214,12 @@ describe("AI result parsing", () => {
     const fenced = "Here is the result:\n```json\n" + JSON.stringify(valid) + "\n```";
     expect(parseAiScanResult(fenced)).toEqual(valid);
     expect(parseAiScanResult({ response: JSON.stringify(valid) })).toEqual(valid);
+    expect(parseAiScanResult({ choices: [{ message: { content: JSON.stringify(valid) } }] })).toEqual(valid);
+    expect(
+      parseAiScanResult({
+        choices: [{ message: { content: [{ type: "text", text: JSON.stringify(valid) }] } }],
+      }),
+    ).toEqual(valid);
   });
 
   it("rejects missing keys and invalid enums instead of guessing", () => {

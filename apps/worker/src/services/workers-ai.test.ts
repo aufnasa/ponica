@@ -30,6 +30,7 @@ describe("AI scan JSON handling", () => {
     const outcome = await runAiScan({
       ai: fakeAi(async () => ({ response: VALID_AI_JSON })),
       model: "test-model",
+      mime: "image/jpeg",
       image: new Uint8Array([1, 2, 3]),
       locale: "en",
       currentStage: "germination",
@@ -45,10 +46,39 @@ describe("AI scan JSON handling", () => {
     });
   });
 
+  it("parses an OpenAI-style chat-completion reply from the vision model", async () => {
+    const outcome = await runAiScan({
+      ai: fakeAi(async () => ({ choices: [{ message: { content: VALID_AI_JSON } }] })),
+      model: "test-model",
+      mime: "image/jpeg",
+      image: new Uint8Array([1]),
+      locale: "en",
+      currentStage: "seedling",
+      now: 0,
+      mock: false,
+    });
+    expect(outcome.result.health_status).toBe("needs_attention");
+    expect(outcome.suggestedStage).toBeNull();
+  });
+
+  it("sends the photo as a base64 data URL in a chat message (Gemma 4 vision schema)", () => {
+    const input = buildAiInput(new Uint8Array([0xff, 0xd8, 0xff, 0xdb]), "en", "image/jpeg");
+    expect(input.messages[0]?.role).toBe("user");
+    expect(input.messages[0]?.content[0]).toMatchObject({ type: "text" });
+    expect(input.messages[0]?.content[1]).toEqual({
+      type: "image_url",
+      image_url: { url: "data:image/jpeg;base64,/9j/2w==" },
+    });
+    expect(input.chat_template_kwargs).toEqual({ enable_thinking: false });
+    expect(input).not.toHaveProperty("prompt");
+    expect(input).not.toHaveProperty("image");
+  });
+
   it("recovers JSON wrapped in a code fence", async () => {
     const outcome = await runAiScan({
       ai: fakeAi(async () => `Here you go:\n\`\`\`json\n${VALID_AI_JSON}\n\`\`\``),
       model: "test-model",
+      mime: "image/jpeg",
       image: new Uint8Array([1]),
       locale: "ms",
       currentStage: "seedling",
@@ -63,6 +93,7 @@ describe("AI scan JSON handling", () => {
     const attempt = runAiScan({
       ai: fakeAi(async () => "I cannot analyse this picture."),
       model: "test-model",
+      mime: "image/jpeg",
       image: new Uint8Array([1]),
       locale: "en",
       currentStage: "seedling",
@@ -105,6 +136,7 @@ describe("AI scan JSON handling", () => {
   it("rethrows binding failures as AI_UNAVAILABLE and quota failures as 429", async () => {
     const base = {
       model: "m",
+      mime: "image/jpeg",
       image: new Uint8Array([1]),
       locale: "en" as const,
       currentStage: "germination" as const,
@@ -136,6 +168,7 @@ describe("AI scan JSON handling", () => {
     const outcome = await runAiScan({
       ai: undefined,
       model: "m",
+      mime: "image/jpeg",
       image: new Uint8Array([1]),
       locale: "en",
       currentStage: "vegetative",
@@ -157,6 +190,7 @@ describe("AI scan JSON handling", () => {
       runAiScan({
         ai: undefined,
         model: "m",
+        mime: "image/jpeg",
         image: new Uint8Array([1]),
         locale: "en",
         currentStage: "germination",
@@ -167,10 +201,15 @@ describe("AI scan JSON handling", () => {
   });
 
   it("builds the model input from the shared prompt", () => {
-    const input = buildAiInput(new Uint8Array([10, 20, 30]), "ms");
-    expect(input.image).toEqual([10, 20, 30]);
-    expect(input.prompt).toContain("Bahasa Melayu");
-    expect(input.prompt).toContain('"health_status"');
+    const input = buildAiInput(new Uint8Array([10, 20, 30]), "ms", "image/webp");
+    const textPart = input.messages[0]?.content[0];
+    expect(textPart).toMatchObject({ type: "text" });
+    expect((textPart as { text: string }).text).toContain("Bahasa Melayu");
+    expect((textPart as { text: string }).text).toContain('"health_status"');
+    expect(input.messages[0]?.content[1]).toEqual({
+      type: "image_url",
+      image_url: { url: "data:image/webp;base64,ChQe" },
+    });
   });
 
   it("computes suggestedStage only when the estimate differs", () => {

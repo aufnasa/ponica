@@ -101,6 +101,7 @@ aiRoutes.post("/:id/ai-scan", async (c) => {
     ai: c.env.AI,
     model: c.env.AI_VISION_MODEL || FALLBACK_MODEL,
     image: buffer,
+    mime: sniffed,
     locale,
     currentStage: batch.stage as Stage,
     now,
