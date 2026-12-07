@@ -253,7 +253,9 @@ pinning every action to a commit SHA.
 Optional local/CI variables (`.dev.vars`): `DEV_MOCK_AI=1` fake AI results and `PASSWORD_ITERATIONS`
 (PBKDF2-SHA256 iterations). There is **no session secret**: sessions are self-contained HttpOnly
 `__Host-ponica_session` cookies whose SHA-256 hash is stored in D1. `PASSWORD_ITERATIONS` defaults to
-**600 000** and is clamped to a minimum of **100 000**; lower it only for local/QA speed. See
+**100 000** — the Workers Web Crypto maximum for PBKDF2 — and is clamped to **10 000–100 000**.
+Values above the cap fail at runtime (HTTP 500 on sign-up/sign-in), so lower it only for local/QA
+speed and never raise it in production. See
 `apps/worker/.dev.vars.example`.
 
 ### Web Push notes
@@ -303,8 +305,9 @@ No Git CLI is required for either step.
   R2 bucket has no public URL. System/account deletion purges the household's photo objects in bounded
   batches, so photos do not outlive the data by design.
 - Sessions: `__Host-ponica_session` cookie over HTTPS (HttpOnly, SameSite=Lax, 30 days); only the
-  SHA-256 hash of the token is stored; passwords use PBKDF2-SHA256 with a per-user salt and **600 000**
-  iterations by default (minimum 100 000), and are at least 12 characters.
+  SHA-256 hash of the token is stored; passwords use PBKDF2-SHA256 with a per-user salt and **100 000**
+  iterations by default (the Workers Web Crypto maximum; minimum 10 000 for local/QA), and are at
+  least 12 characters.
 - **Invite-only accounts:** there is no public registration — only the first-run owner account can be
   created publicly. The owner provisions members in-app and hands over a single-use invite token
   (stored only as a hash, 7-day expiry); the member claims it and sets their own password. Members

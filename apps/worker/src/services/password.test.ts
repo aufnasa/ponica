@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PASSWORD_ITERATIONS,
   PASSWORD_ALGORITHM,
+  PASSWORD_MAX_ITERATIONS,
   constantTimeEqual,
   hashPassword,
   parsePasswordHash,
@@ -53,9 +54,16 @@ describe("password hashing (PBKDF2-SHA256)", () => {
     expect(resolvePasswordIterations(undefined)).toBe(DEFAULT_PASSWORD_ITERATIONS);
     expect(resolvePasswordIterations("")).toBe(DEFAULT_PASSWORD_ITERATIONS);
     expect(resolvePasswordIterations("nope")).toBe(DEFAULT_PASSWORD_ITERATIONS);
-    expect(resolvePasswordIterations("2500")).toBe(100_000);
-    expect(resolvePasswordIterations("1")).toBe(100_000);
-    expect(resolvePasswordIterations("99999999")).toBe(1_000_000);
+    expect(resolvePasswordIterations("2500")).toBe(10_000);
+    expect(resolvePasswordIterations("1")).toBe(10_000);
+    expect(resolvePasswordIterations("99999999")).toBe(100_000);
+  });
+
+  it("never configures PBKDF2 above the Workers WebCrypto cap (100 000 iterations)", () => {
+    // Exceeding this cap throws in the Workers runtime (HTTP 500 on sign-up/sign-in), even
+    // though workerd/local `wrangler dev` accepts larger counts. Keep this regression guard.
+    expect(PASSWORD_MAX_ITERATIONS).toBeLessThanOrEqual(100_000);
+    expect(DEFAULT_PASSWORD_ITERATIONS).toBeLessThanOrEqual(PASSWORD_MAX_ITERATIONS);
   });
 
   it("constant-time comparison only matches equal byte arrays", () => {

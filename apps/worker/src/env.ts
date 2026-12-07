@@ -23,7 +23,7 @@ export interface Env {
   /** GitHub `owner/repo` used by the update checker. */
   UPSTREAM_REPO: string;
 
-  /** Optional: PBKDF2 iteration count for password hashing (default 600 000, min 100 000). */
+  /** Optional: PBKDF2 iteration count for password hashing (default/max 100 000 — the Workers Web Crypto cap; min 10 000). */
   PASSWORD_ITERATIONS?: string;
   /** Optional: "1" to return a deterministic mock AI scan. Never set in production. */
   DEV_MOCK_AI?: string;

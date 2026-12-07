@@ -155,7 +155,8 @@ lama seperti berikut.
 4. **Semak persekitaran:** tiada rahsia baharu diperlukan. `SESSION_SECRET` sudah **tidak digunakan**
    — jika anda pernah menetapkannya, buang sahaja
    (`pnpm --filter @ponica/worker exec wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS`
-   kekal pilihan (lalai **600000**, minimum **100000**); jangan turunkan di produksi. `DEV_MOCK_AI`
+   kekal pilihan (lalai **100000**, iaitu had maksimum WebCrypto Workers; minimum **10000** untuk
+   QA/pembangunan); jangan turunkan di produksi. `DEV_MOCK_AI`
    hanya untuk pembangunan tempatan.
 
 5. **Pilihan: lapisan pertahanan tambahan Cloudflare.** Di hadapan Worker anda boleh menambah
@@ -349,8 +350,8 @@ existing data.
 4. **Check the environment:** no new secrets are required. `SESSION_SECRET` is **no longer used** —
    delete it if you had set one
    (`pnpm --filter @ponica/worker exec wrangler secret delete SESSION_SECRET`). `PASSWORD_ITERATIONS`
-   stays optional (default **600000**, minimum **100000**); do not lower it in production.
-   `DEV_MOCK_AI` is local-only.
+   stays optional (default **100000**, the Workers Web Crypto maximum; minimum **10000** for
+   local/QA); do not lower it in production. `DEV_MOCK_AI` is local-only.
 
 5. **Optional: extra Cloudflare defence layers.** You may put the Worker behind **Cloudflare Access**
    (Zero Trust) to restrict access to the household, or add a **WAF rate-limiting rule** for

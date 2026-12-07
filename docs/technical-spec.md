@@ -369,8 +369,8 @@ Uses the **D1 binding name (`DB`)** so migrations succeed even if the user renam
   both win); every later account is provisioned by the owner in Settings and claimed with a
   single-use invite token (SHA-256 hash + 7-day expiry stored, raw token shown once) plus a password
   of at least 12 characters. Household members share the owner's garden data.
-* **Passwords and sessions:** PBKDF2-SHA256 (default 600 000 iterations, minimum enforced at
-  100 000); 32-byte random session tokens with only their SHA-256 hash in D1; `__Host-ponica_session`
+* **Passwords and sessions:** PBKDF2-SHA256 (100 000 iterations, the Workers Web Crypto maximum;
+  minimum 10 000 for local/QA); 32-byte random session tokens with only their SHA-256 hash in D1; `__Host-ponica_session`
   cookie over HTTPS (HttpOnly, SameSite=Lax, 30 days); sign-out clears both cookie names.
 * **Abuse limits:** login-class endpoints (`identify`, `set-password`, `sign-in`) are D1 rate limited
   with both a per-IP+e-mail bucket and an aggregate per-IP bucket; push subscription writes (20/hour),

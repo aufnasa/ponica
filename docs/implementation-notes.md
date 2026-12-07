@@ -24,7 +24,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
 
 | # | Decision | Why |
 |---|---|---|
-| D1 | **Session auth implemented in the Worker, not Better Auth.** `users` + `sessions` tables, PBKDF2-SHA256 password hashes (iteration count from `PASSWORD_ITERATIONS`, default **600 000**, minimum 100 000; minimum password length 12), SHA-256 session-token hashes in D1, HttpOnly `__Host-ponica_session` cookie over HTTPS (plain `ponica_session` only for local HTTP), D1 atomic `rate_limits` buckets (per-IP+e-mail plus a per-IP aggregate for login-class endpoints), and an `audit_events` security trail. Invite-only first password claims require a single-use invite token. The `/api/auth/*` surface is documented in `api-contract.md`. | Better Auth adds a large dependency tree and a second schema owner for a self-hosted app; the required behaviour (invite-only owner + household members, session cookie, password setup) is small enough to own and is unit-tested. |
+| D1 | **Session auth implemented in the Worker, not Better Auth.** `users` + `sessions` tables, PBKDF2-SHA256 password hashes (iteration count from `PASSWORD_ITERATIONS`, default **100 000**, which is the Workers Web Crypto PBKDF2 maximum; minimum 10 000 for local/QA; minimum password length 12), SHA-256 session-token hashes in D1, HttpOnly `__Host-ponica_session` cookie over HTTPS (plain `ponica_session` only for local HTTP), D1 atomic `rate_limits` buckets (per-IP+e-mail plus a per-IP aggregate for login-class endpoints), and an `audit_events` security trail. Invite-only first password claims require a single-use invite token. The `/api/auth/*` surface is documented in `api-contract.md`. | Better Auth adds a large dependency tree and a second schema owner for a self-hosted app; the required behaviour (invite-only owner + household members, session cookie, password setup) is small enough to own and is unit-tested. |
 | D2 | **Timestamps are epoch ms; every "day" is a MYT calendar day (UTC+8, no DST).** | The spec formula `expectedHarvestAt - leadTimeDays * 86_400_000` is ms arithmetic; all due-date comparisons use MYT midnight so "today" never depends on the server's UTC clock. |
 | D3 | **TanStack Form is not used.** Forms are controlled React state validated by the shared zod schemas. | Keeps the initial bundle inside the 200 KB budget; two of the three form screens are small wizards. |
 | D4 | **Code-based TanStack Router tree** instead of file-based route generation. | Deterministic build for parallel work; behaviour and URLs are identical. Routes live in `src/router.tsx` and pages in `src/features/*`. |
@@ -80,8 +80,9 @@ must boot without optional vars: defaults are documented in the file.
 ## 5. Security notes
 
 - Password hashing: PBKDF2-SHA256, per-user 16-byte salt, 32-byte derived key, iteration count stored
-  with the hash; configurable through `PASSWORD_ITERATIONS` (default 600 000, clamped to
-  **100 000–1 000 000**); constant-time comparison of derived bytes; minimum password length **12**.
+  with the hash; configurable through `PASSWORD_ITERATIONS` (default **100 000**, also the Workers
+  Web Crypto PBKDF2 maximum; clamped to **10 000–100 000** — larger values throw at runtime);
+  constant-time comparison of derived bytes; minimum password length **12**.
 - Session tokens: 32 random bytes, base64url, only the SHA-256 is stored; 30-day expiry; rotated on
   sign-in; deleted on sign-out/account delete. Over HTTPS the cookie is `__Host-ponica_session`
   (`Secure`, HttpOnly, SameSite=Lax, Path=/, no Domain); plain-HTTP local dev uses the unprefixed name.
@@ -339,10 +340,10 @@ records the behaviour that the docs, CI and operator guide now assume.
   per-IP aggregate; `/api/push/test` and AI scans are bounded as well.
 - **Audit trail:** best-effort `audit_events` rows for auth/membership/account events (see
   `api-contract.md`); never contains secrets.
-- **Passwords/sessions:** default PBKDF2 iterations 600 000 (minimum 100 000 enforced), minimum
-  password length 12, `__Host-ponica_session` cookie over HTTPS, and the unused `SESSION_SECRET`
-  variable was removed from the Worker env and `.dev.vars.example`. QA/e2e sets
-  `PASSWORD_ITERATIONS=100000` locally so auth fixtures stay fast; production keeps the default.
+- **Passwords/sessions:** PBKDF2 iterations 100 000 by default and capped at 100 000 (the Workers
+  Web Crypto limit; minimum 10 000 for local/QA), minimum password length 12, `__Host-ponica_session`
+  cookie over HTTPS, and the unused `SESSION_SECRET` variable was removed from the Worker env and
+  `.dev.vars.example`. Production keeps the 100 000 default.
 - **Headers:** API responses carry nosniff / no-referrer / frame-deny / CSP frame-ancestors /
   `Cache-Control: no-store` (photo proxy overrides) / HSTS on HTTPS; the built PWA ships a static
   `_headers` policy.

@@ -12,9 +12,9 @@ AI_VISION_MODEL=@cf/google/gemma-4-26b-a4b-it
 UPSTREAM_REPO=aufnasa/ponica
 
 # Optional: PBKDF2-SHA256 iteration count for password hashes.
-# Default 600000; minimum 100000 (lower values are clamped up to the minimum, values above
-# 1000000 are clamped down). Raising it slows password hashing for everyone; 600000 is the
-# recommended production value. QA/e2e runs may set the minimum to keep auth fast.
+# Default 100000, which is also the maximum Cloudflare Workers' Web Crypto allows for PBKDF2
+# (values above it throw at runtime); lower values clamp up to 10000. Keep the default in
+# production; QA/e2e runs may lower it to keep auth fixtures fast.
 # PASSWORD_ITERATIONS=100000
 
 # Optional: "1" returns a deterministic mock AI scan with engine "mock" and

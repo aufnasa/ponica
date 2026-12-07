@@ -11,9 +11,14 @@ import { bytesToBase64Url, base64UrlToBytes } from "../lib/base64url.js";
  * Per-user 16-byte salt, 32-byte derived key, constant-time comparison.
  */
 export const PASSWORD_ALGORITHM = "pbkdf2-sha256";
-export const DEFAULT_PASSWORD_ITERATIONS = 600_000;
-export const PASSWORD_MIN_ITERATIONS = 100_000;
-export const PASSWORD_MAX_ITERATIONS = 1_000_000;
+// Cloudflare Workers' WebCrypto rejects PBKDF2 iteration counts above 100,000. A larger
+// default (for example the OWASP 600,000 recommendation) throws at runtime and every auth
+// request returns 500 in production, even though local `wrangler dev` accepts it. 100,000 is
+// therefore the effective maximum here; the minimum stays lower so local/QA runs can trade
+// strength for speed without ever exceeding the platform cap.
+export const DEFAULT_PASSWORD_ITERATIONS = 100_000;
+export const PASSWORD_MIN_ITERATIONS = 10_000;
+export const PASSWORD_MAX_ITERATIONS = 100_000;
 export const SALT_BYTES = 16;
 export const DERIVED_KEY_BYTES = 32;
 const DERIVED_KEY_BITS = DERIVED_KEY_BYTES * 8;
