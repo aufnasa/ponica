@@ -240,6 +240,26 @@ Actions secrets and it runs `pnpm typecheck` + `pnpm test`, then `scripts/deploy
 first-run provisioning), keeping the Cloudflare credentials out of the install/build steps and
 pinning every action to a commit SHA.
 
+#### Keeping a separate deployment repo in sync
+
+If Cloudflare Workers Builds deploys from a **separate repository** or mirror — for example
+`ahmadauf98/ponica` — you do not need to sync it by hand. The workflow
+[`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) is committed
+in this public repo, mirrored into the deployment repo, and runs there every **15 minutes** (and on
+demand via **Actions → Sync deployment repo → Run workflow**). It:
+
+- clones `https://github.com/aufnasa/ponica` (public, no credentials),
+- fast-forwards/force-with-lease-pushes `main` into `ahmadauf98/ponica` using that repo's own
+  `GITHUB_TOKEN` (no PAT or secret to create),
+- is a no-op when both repos already point at the same commit, so it does not spam builds.
+
+The push is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo
+rebuilds and redeploys automatically. To target other repositories, adjust the `if:
+github.repository == ...` guard, the upstream clone URL and the `TARGET_REPO` fallback in that file.
+For an **instant** sync instead of the 15-minute schedule, add a fine-grained PAT with contents
+write on the deployment repo as `SYNC_TOKEN` and run the same push from a `push:` trigger in the
+public repo instead of the schedule.
+
 ### Configuration
 
 `apps/worker/wrangler.jsonc` → `vars`:
