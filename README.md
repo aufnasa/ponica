@@ -245,7 +245,7 @@ pinning every action to a commit SHA.
 If Cloudflare Workers Builds deploys from a **separate repository** or mirror — for example
 `ahmadauf98/ponica` — you do not need to sync it by hand. The workflow
 [`.github/workflows/sync-from-upstream.yml`](.github/workflows/sync-from-upstream.yml) is committed
-in this public repo, mirrored into the deployment repo, and runs there every **15 minutes** (and on
+in this public repo, mirrored into the deployment repo, and runs there every **30 minutes** (and on
 demand via **Actions → Sync deployment repo → Run workflow**).
 
 **Opt-in, so a normal clone/fork is never overwritten by accident.** In the deployment repository
@@ -266,7 +266,13 @@ The job then:
 
 The public repo (and any fork that has not set `PONICA_SYNC_ENABLED`) simply skips the job. The push
 is a normal GitHub push, so Cloudflare Workers Builds connected to the deployment repo rebuilds and
-redeploys automatically. For an **instant** sync instead of the 15-minute schedule, add a
+redeploys automatically.
+
+> **Actions minutes:** scheduled runs in a **private** deployment repo consume GitHub Actions
+> minutes (each run bills at least one minute). Every 30 minutes is about 1,440 minutes/month, inside
+> the free 2,000-minute allowance; every 15 minutes would exceed it. For a public deployment repo,
+> or if you add a PAT-based `push:` trigger (which only runs when the upstream actually changes),
+> you can use a tighter schedule. For an **instant** sync instead of the 15-minute schedule, add a
 fine-grained PAT with contents write on the deployment repo and run the same push from a `push:`
 trigger in the upstream repo.
 
