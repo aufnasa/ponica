@@ -349,7 +349,8 @@ records the behaviour that the docs, CI and operator guide now assume.
   `_headers` policy.
 - **Push hardening:** endpoint allowlist for the official HTTPS push services, 10-subscription cap
   per account, cross-account rebind guard (409), subscription writes limited to 20/hour, test pushes to
-  5/min, re-validation before each send, `redirect: "error"` and a 5 s abort timeout. Cron fan-out has
+  5/min, re-validation before each send, `redirect: "manual"` (3xx = failure; the Workers runtime
+  rejects `redirect: "error"` without the `fetch_redirect_error` flag) and a 5 s abort timeout. Cron fan-out has
   a per-run budget of 40 sends in deterministic order; the run result is
   `{reminders, sent, pruned, skipped, truncated}` and the daily log line carries it.
 - **Cron housekeeping:** every run (even a failed fan-out) purges `rate_limits` rows whose window

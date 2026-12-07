@@ -163,22 +163,43 @@ pushRoutes.post("/test", async (c) => {
     loadSubscriptions(db, user.id),
   ]);
   if (subscriptions.length === 0) {
-    const body: TestPushResponse = { sent: 0 };
+    const body: TestPushResponse = { sent: 0, registered: 0, failed: 0, gone: 0, stale: 0 };
     return c.json(body);
   }
   const keys = await getOrCreateVapidKeys(c.env.KV, c.req.url, now);
+  // A subscription created before the current VAPID keypair cannot have been sealed with
+  // it, so it can never deliver. This is the signature of a regenerated KV keypair; prune
+  // it and report it separately so the client can re-subscribe instead of guessing.
+  const stale = subscriptions.filter((subscription) => subscription.createdAt < keys.createdAt);
+  const live = subscriptions.filter((subscription) => subscription.createdAt >= keys.createdAt);
+  if (stale.length > 0) {
+    await deleteSubscriptionsByIds(db, stale.map((subscription) => subscription.id));
+    console.error("push test: pruned subscriptions predating the VAPID keypair", stale.length);
+  }
   const payload = testNotification(settings.language);
   let sent = 0;
+  let failed = 0;
   const gone: string[] = [];
-  for (const subscription of subscriptions) {
+  for (const subscription of live) {
     // sendWebPush re-validates the endpoint allowlist before any network call, so a
     // legacy/tampered row simply fails and is never fetched.
     const result = await sendWebPush(keys, subscription, payload, { now, urgency: "normal" });
     if (result === "ok") sent += 1;
     else if (result === "gone") gone.push(subscription.id);
-    else console.error("push test: delivery failed", subscription.id);
+    else {
+      failed += 1;
+      // `auth` (401/403) is almost always a VAPID key mismatch; log the class so a
+      // `wrangler tail` shows it without exposing endpoints or keys.
+      console.error("push test: delivery failed", subscription.id, result);
+    }
   }
-  await deleteSubscriptionsByIds(db, gone);
-  const body: TestPushResponse = { sent };
+  if (gone.length > 0) await deleteSubscriptionsByIds(db, gone);
+  const body: TestPushResponse = {
+    sent,
+    registered: live.length,
+    failed,
+    gone: gone.length,
+    stale: stale.length,
+  };
   return c.json(body);
 });

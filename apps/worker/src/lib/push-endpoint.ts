@@ -23,6 +23,13 @@ export const ALLOWED_PUSH_HOST_SUFFIXES = [
   "notify.windows.com",
 ] as const;
 
+/**
+ * Chrome hands out some subscriptions on numbered `jmtN.google.com` shards (observed
+ * `jmt17.google.com`, including Chrome on Android and pre-release channels). They are
+ * Google-owned push hosts, so accept the exact shaped name — never all of `google.com`.
+ */
+const GOOGLE_PUSH_SHARD_HOST = /^jmt\d+\.google\.com$/;
+
 export type PushEndpointValidation =
   | { ok: true; url: URL }
   | { ok: false; message: string };
@@ -43,6 +50,7 @@ function isIpLiteralHostname(hostname: string): boolean {
 export function isAllowedPushHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/\.$/, "");
   if (host.length === 0) return false;
+  if (GOOGLE_PUSH_SHARD_HOST.test(host)) return true;
   return ALLOWED_PUSH_HOST_SUFFIXES.some(
     (suffix) => host === suffix || host.endsWith(`.${suffix}`),
   );

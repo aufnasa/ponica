@@ -13,12 +13,7 @@ import {
   type ReminderBatch,
   type ReminderPrefs,
 } from "./services/reminders.js";
-import {
-  getOrCreateVapidKeys,
-  readVapidKeys,
-  sendWebPush,
-  type PushTarget,
-} from "./services/web-push.js";
+import { readVapidKeys, sendWebPush, type PushTarget } from "./services/web-push.js";
 
 /**
  * Cron reminder job (`0 0 * * *` = 08:00 MYT). Due batches are household-scoped: each
@@ -245,7 +240,21 @@ async function runReminderFanout(env: Env, now: number): Promise<ReminderJobResu
     };
   }
 
-  const keys = (await readVapidKeys(env.KV)) ?? (await getOrCreateVapidKeys(env.KV, "", now));
+  // Never generate the keypair here: the cron has no request origin, so a key created
+  // in this context would carry a placeholder VAPID `sub` (mailto:admin@ponica.local) and
+  // outlive every later deploy. Keys are created by GET /api/push/vapid-public-key, which
+  // is also the only way a browser can subscribe — no keys means nothing to deliver to.
+  const keys = await readVapidKeys(env.KV);
+  if (!keys) {
+    console.error("reminders: no VAPID keys in KV; skipping (no subscription can exist yet)");
+    return {
+      reminders: reminders.length,
+      sent: 0,
+      pruned: 0,
+      skipped: plan.skipped,
+      truncated: plan.truncated,
+    };
+  }
 
   let sent = 0;
   const gone = new Set<string>();

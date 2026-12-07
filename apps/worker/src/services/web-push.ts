@@ -274,7 +274,12 @@ export async function encryptWebPushPayload(
   return { body: concatBytes(header, ciphertext), salt, ephemeralPublicKey: publicKeyRaw };
 }
 
-export type PushSendResult = "ok" | "gone" | "error";
+/**
+ * `auth` is a 401/403 from the push service: the stored subscription was not created
+ * with the VAPID keypair currently signing (or the key pair is otherwise rejected).
+ * `gone` is 404/410 and means the row is stale. Both are permanent; `error` is not.
+ */
+export type PushSendResult = "ok" | "gone" | "auth" | "error";
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -324,8 +329,10 @@ export async function sendWebPush(
     const response = await fetcher(target.endpoint, {
       method: "POST",
       // A push service never redirects; following one would move the request to an
-      // origin the allowlist never approved.
-      redirect: "error",
+      // origin the allowlist never approved. The Workers runtime rejects
+      // `redirect: "error"` (it throws unless the `fetch_redirect_error` compatibility
+      // flag is enabled), so ask for `manual` and let the 3xx fall through to `error`.
+      redirect: "manual",
       signal: controller.signal,
       headers: {
         authorization: vapidAuthorizationHeader(keys, jwt),
@@ -336,9 +343,22 @@ export async function sendWebPush(
       },
       body: bufferSource(encrypted.body),
     });
+    if (!response.ok) {
+      // The push service's body explains a rejected VAPID key or payload; it never
+      // contains the subscription keys, so log it (truncated) for `wrangler tail`.
+      const detail = await response.text().catch(() => "");
+      console.error("push send failed", response.status, detail.slice(0, 200));
+    }
     if (response.status === 404 || response.status === 410) return "gone";
+    if (response.status === 401 || response.status === 403) return "auth";
     return response.ok ? "ok" : "error";
-  } catch {
+  } catch (error) {
+    // A transport failure is not a stale subscription: log the cause so a local
+    // `wrangler dev`/`tail` shows DNS/TLS/timeout problems instead of a silent zero.
+    console.error(
+      "push send threw",
+      error instanceof Error ? `${error.name}: ${error.message}` : String(error),
+    );
     return "error";
   } finally {
     clearTimeout(timer);

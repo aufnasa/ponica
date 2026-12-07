@@ -271,19 +271,25 @@ does not go through the JSON response path). Missing object → `404`.
 - **Endpoint allowlist (SSRF guard).** `POST /api/push/subscribe` validates the endpoint before it is
   stored: `https:` only, standard port 443 (or default), no embedded credentials, no IP-address hosts,
   length ≤ 600, and the host must be (a subdomain of) an official browser push service —
-  `fcm.googleapis.com`, `android.googleapis.com`, `push.services.mozilla.com`, `push.apple.com` or
-  `notify.windows.com`. Anything else → `400 INVALID_INPUT`. The same validation runs again before
-  every outbound send, so a tampered stored row can never become an SSRF request.
+  `fcm.googleapis.com`, `android.googleapis.com`, numbered Chrome shards `jmtN.google.com`,
+  `push.services.mozilla.com`, `push.apple.com` or `notify.windows.com`. Anything else →
+  `400 INVALID_INPUT`. The same validation runs again before every outbound send, so a tampered
+  stored row can never become an SSRF request.
 - **Subscription cap + rebind guard.** At most **10** push subscriptions per account
   (`409 INVALID_INPUT` beyond the cap). One row per endpoint (unique endpoint); re-subscribing from the
   same account updates keys/locale, but an endpoint already owned by *another* account is never
   rebound — `409 INVALID_INPUT` with a message that does not reveal the owning account. Subscription
   writes are rate limited to 20/hour per account.
 - `/api/push/test` sends the localized test payload to the caller's subscriptions and prunes
-  `404`/`410` endpoints. Rate limited (`PUSH_TEST_RATE_LIMIT`, 5 requests / min) so repeated tests
-  cannot fan out unbounded outbound sends. Audit: `push.subscribed` / `push.unsubscribed`.
-- Outbound push POSTs never follow redirects (`redirect: "error"`) and abort after a 5 s timeout, so a
-  slow or misbehaving push service cannot hang a request or the cron invocation.
+  `404`/`410` endpoints plus rows created before the current VAPID keypair (they cannot be valid).
+  The response is `TestPushResponse` = `{ sent, registered, failed, gone, stale }`, so the client can
+  tell "no device" (`registered: 0`) from "delivery rejected" (`failed > 0`) instead of guessing.
+  Rate limited (`PUSH_TEST_RATE_LIMIT`, 5 requests / min) so repeated tests cannot fan out unbounded
+  outbound sends. Audit: `push.subscribed` / `push.unsubscribed`.
+- Outbound push POSTs never follow redirects (`redirect: "manual"`; any 3xx is a delivery failure)
+  and abort after a 5 s timeout, so a slow or misbehaving push service cannot hang a request or the
+  cron invocation. `redirect: "error"` is rejected by the Workers runtime unless the
+  `fetch_redirect_error` compatibility flag is enabled — it throws before the POST is sent.
 - Cron (`0 0 * * *`, 08:00 MYT) builds one localized notification per due item
   (`germinate` / `ab_topup` / `harvest`) and fans it out to every **active member of that household**
   (owner + claimed members), respecting each member's push prefs and locale and their own devices;

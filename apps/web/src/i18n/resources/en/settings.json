@@ -25,25 +25,29 @@
       "loading": "Checking reminder status…",
       "granted": "Reminders are on for this device.",
       "denied": "Reminders are blocked by the browser. Allow them in your browser settings.",
-      "unsubscribed": "Reminders are not on for this device yet."
+      "unsubscribed": "Reminders are not on for this device yet.",
+      "install": "On iPhone, add Ponica to the Home Screen and open it from there. Reminders do not work in a Safari tab."
     },
     "badge": {
       "on": "On",
       "off": "Not enabled",
       "blocked": "Blocked",
       "checking": "Checking",
-      "unsupported": "Unsupported"
+      "unsupported": "Unsupported",
+      "install": "Install first"
     },
     "enable": "Turn on reminders",
     "disable": "Turn off reminders",
     "test": "Send test",
     "testSent": "Test reminder sent. Devices: {{total}}.",
-    "testNone": "No registered device. Turn on reminders first.",
+    "testNone": "No device is registered for this account. Turn on reminders on the device first.",
     "typesTitle": "Reminder types",
     "typesHint": "Choose which reminders you receive. The choice is saved to your account.",
     "germinate": "When to sow the next crop",
     "ab": "AB solution top-up",
-    "harvest": "When a crop is ready to harvest"
+    "harvest": "When a crop is ready to harvest",
+    "testFailed": "The device is registered, but the push service rejected the test. On iPhone, open Ponica from the Home Screen (not a Safari tab), allow notifications, then try again.",
+    "testStale": "This device's subscription used an old key and was removed. Turn reminders on again, then send the test."
   },
   "systems": {
     "title": "Systems",

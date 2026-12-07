@@ -272,7 +272,10 @@ describe("sendWebPush", () => {
     expect(fetched).toBe(0);
   });
 
-  it("posts without following redirects and with an abort signal", async () => {
+  it("posts with redirect manual (workerd rejects redirect error) and an abort signal", async () => {
+    // Regression: `redirect: "error"` throws in the Workers runtime unless the
+    // `fetch_redirect_error` compatibility flag is on. Every production push then failed
+    // before the request left the Worker; the unit test would still pass in Node.
     const keys = await generateVapidKeys(SUBJECT, NOW);
     const { p256dh, auth, endpoint } = receiverTarget();
     let captured: RequestInit | undefined;
@@ -284,7 +287,7 @@ describe("sendWebPush", () => {
       },
     });
     expect(result).toBe("ok");
-    expect(captured?.redirect).toBe("error");
+    expect(captured?.redirect).toBe("manual");
     expect(captured?.signal).toBeInstanceOf(AbortSignal);
   });
 
@@ -304,7 +307,7 @@ describe("sendWebPush", () => {
     expect(result).toBe("error");
   });
 
-  it("maps 404/410 to `gone` and other failures to `error`", async () => {
+  it("maps 404/410 to `gone`, 401/403 to `auth`, and other failures to `error`", async () => {
     const keys = await generateVapidKeys(SUBJECT, NOW);
     const { p256dh, auth, endpoint } = receiverTarget();
     const target = { endpoint, p256dh, auth };
@@ -314,6 +317,24 @@ describe("sendWebPush", () => {
         fetcher: async () => new Response(null, { status: 410 }),
       }),
     ).resolves.toBe("gone");
+    await expect(
+      sendWebPush(keys, target, TEST_PAYLOAD, {
+        now: NOW,
+        fetcher: async () => new Response(null, { status: 403 }),
+      }),
+    ).resolves.toBe("auth");
+    await expect(
+      sendWebPush(keys, target, TEST_PAYLOAD, {
+        now: NOW,
+        fetcher: async () => new Response(null, { status: 401 }),
+      }),
+    ).resolves.toBe("auth");
+    await expect(
+      sendWebPush(keys, target, TEST_PAYLOAD, {
+        now: NOW,
+        fetcher: async () => new Response(null, { status: 307 }),
+      }),
+    ).resolves.toBe("error");
     await expect(
       sendWebPush(keys, target, TEST_PAYLOAD, {
         now: NOW,

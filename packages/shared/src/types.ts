@@ -300,7 +300,16 @@ export interface SettingsResponse {
 }
 
 export interface TestPushResponse {
+  /** Deliveries the push service accepted. */
   sent: number;
+  /** Subscriptions stored for the account when the test started (after pruning stale rows). */
+  registered: number;
+  /** Deliveries the push service rejected (bad VAPID key, bad payload, 5xx). */
+  failed: number;
+  /** Rows pruned because the push service answered 404/410 (subscription gone). */
+  gone: number;
+  /** Rows pruned because they predate the current VAPID keypair and cannot be valid. */
+  stale: number;
 }
 
 export interface MeResponse extends AuthResponse {

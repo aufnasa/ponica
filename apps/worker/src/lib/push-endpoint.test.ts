@@ -13,6 +13,7 @@ describe("push endpoint allowlist", () => {
   it("accepts the official browser push services (including their subdomains)", () => {
     for (const endpoint of [
       "https://fcm.googleapis.com/fcm/send/abc123",
+      "https://jmt17.google.com/fcm/send/abc123",
       "https://android.googleapis.com/gcm/send/legacy-token",
       "https://updates.push.services.mozilla.com/wpush/v2/token",
       "https://web.push.apple.com/QGVsbG8",
@@ -34,6 +35,10 @@ describe("push endpoint allowlist", () => {
       "https://evil.example/fcm/send/abc",
       "https://fcm.googleapis.com.evil.example/fcm/send/abc",
       "https://evilfcm.googleapis.com/fcm/send/abc",
+      "https://jmt17.google.com.evil.example/fcm/send/abc",
+      "https://evil-jmt17.google.com/fcm/send/abc",
+      "https://www.google.com/fcm/send/abc",
+      "https://jmt.google.com/fcm/send/abc",
       "https://fcm.googleapis.com",
       "https://fcm.googleapis.com/",
     ]) {
@@ -69,6 +74,10 @@ describe("push endpoint allowlist", () => {
   it("matches hosts exactly or as subdomains only", () => {
     expect(isAllowedPushHost("fcm.googleapis.com")).toBe(true);
     expect(isAllowedPushHost("fcm.googleapis.com.")).toBe(true);
+    expect(isAllowedPushHost("jmt17.google.com")).toBe(true);
+    expect(isAllowedPushHost("jmt17.google.com.")).toBe(true);
+    expect(isAllowedPushHost("jmt17.google.com.evil.example")).toBe(false);
+    expect(isAllowedPushHost("www.google.com")).toBe(false);
     expect(isAllowedPushHost("notify.windows.com")).toBe(true);
     expect(isAllowedPushHost("push.services.mozilla.com")).toBe(true);
     expect(isAllowedPushHost("notify.windows.com.evil.example")).toBe(false);

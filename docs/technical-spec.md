@@ -263,7 +263,7 @@ const nextGerminateAt = expectedHarvestAt - (leadTimeDays * 86_400_000);
 
 ### 6.5 Web Push Notifications
 * **Zero-Config VAPID Setup:** On first request to `GET /api/push/vapid-public-key`, if `vapid_keys` is missing in **KV**, the Worker generates a P-256 VAPID keypair using the Web Crypto API and persists it in KV. Users never have to run CLI tools to generate VAPID keys.
-* **SSRF-safe subscriptions:** endpoints are validated against the official HTTPS browser push services (`fcm.googleapis.com`, `android.googleapis.com`, `push.services.mozilla.com`, `push.apple.com`, `notify.windows.com`), capped at 10 per account, never rebound across accounts, and re-validated before every outbound send. Subscription writes are limited to 20/hour per account; test pushes to 5/min; sends never follow redirects and abort after 5 s.
+* **SSRF-safe subscriptions:** endpoints are validated against the official HTTPS browser push services (`fcm.googleapis.com`, `android.googleapis.com`, numbered Chrome shards `jmtN.google.com`, `push.services.mozilla.com`, `push.apple.com`, `notify.windows.com`), capped at 10 per account, never rebound across accounts, and re-validated before every outbound send. Subscription writes are limited to 20/hour per account; test pushes to 5/min; sends never follow redirects and abort after 5 s.
 * **Daily Reminder Cron:** Configured in `wrangler.jsonc` (`"crons": ["0 0 * * *"]` → **8:00 AM MYT** daily).
   * Queries D1 for active batches where:
     * `next_germinate_at <= now` (and no child batch exists) → *"Time to germinate next batch!"*

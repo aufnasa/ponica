@@ -65,7 +65,7 @@ import {
   useVersion,
 } from "@/lib/hooks";
 import { setLocale, useLocale } from "@/lib/i18n";
-import { usePushState } from "@/lib/push";
+import { usePushState, type PushTestResult } from "@/lib/push";
 import { useTheme } from "@/lib/theme";
 import { toast } from "@/lib/toast";
 import { navigateTo } from "@/router";
@@ -147,7 +147,7 @@ export default function SettingsPage() {
   const deleteAccount = useDeleteAccount();
 
   const [optimistic, setOptimistic] = useState<Partial<UserSettings>>({});
-  const [testFeedback, setTestFeedback] = useState<number | null>(null);
+  const [testFeedback, setTestFeedback] = useState<PushTestResult | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteConfirmError, setDeleteConfirmError] = useState<string | null>(null);
@@ -204,15 +204,20 @@ export default function SettingsPage() {
   }, [usersQuery.data]);
 
   const pushStatus = useMemo<{ tone: PushTone; label: string; detail: string }>(() => {
+    // Loading first: `supported` starts false, so checking it earlier flashes
+    // "Unsupported" for a frame on every Settings mount.
+    if (push.loading) {
+      return { tone: "neutral", label: t("push.badge.checking"), detail: t("push.status.loading") };
+    }
+    if (push.iosNeedsInstall) {
+      return { tone: "warn", label: t("push.badge.install"), detail: t("push.status.install") };
+    }
     if (!push.supported) {
       return {
         tone: "neutral",
         label: t("push.badge.unsupported"),
         detail: t("push.status.unsupported"),
       };
-    }
-    if (push.loading) {
-      return { tone: "neutral", label: t("push.badge.checking"), detail: t("push.status.loading") };
     }
     if (push.permission === "denied") {
       return { tone: "danger", label: t("push.badge.blocked"), detail: t("push.status.denied") };
@@ -221,7 +226,7 @@ export default function SettingsPage() {
       return { tone: "ok", label: t("push.badge.on"), detail: t("push.status.granted") };
     }
     return { tone: "warn", label: t("push.badge.off"), detail: t("push.status.unsubscribed") };
-  }, [push.supported, push.loading, push.permission, push.subscribed, t]);
+  }, [push.iosNeedsInstall, push.supported, push.loading, push.permission, push.subscribed, t]);
 
   function settingValue<K extends keyof UserSettings>(key: K, fallback: UserSettings[K]): UserSettings[K] {
     const override = optimistic[key];
@@ -890,19 +895,26 @@ export default function SettingsPage() {
                 {push.error}
               </Note>
             ) : null}
-            {typeof testFeedback === "number" && testFeedback > 0 ? (
+            {push.iosNeedsInstall && !push.error ? (
+              <Note tone="inset">{t("push.status.install")}</Note>
+            ) : null}
+            {testFeedback && testFeedback.sent > 0 ? (
               <Note tone="leaf">
-                {t("push.testSent", { total: testFeedback })}
+                {t("push.testSent", { total: testFeedback.sent })}
               </Note>
             ) : null}
-            {testFeedback === 0 && !push.error ? (
+            {testFeedback && testFeedback.sent === 0 && !push.error ? (
               <Note tone="inset">
-                {t("push.testNone")}
+                {testFeedback.stale > 0
+                  ? t("push.testStale")
+                  : testFeedback.registered === 0
+                    ? t("push.testNone")
+                    : t("push.testFailed")}
               </Note>
             ) : null}
 
             <div className="page-tetapan__actions">
-              {push.supported && !push.subscribed && push.permission !== "denied" ? (
+              {push.supported && !push.subscribed && push.permission !== "denied" && !push.iosNeedsInstall ? (
                 <Button
                   variant="primary"
                   loading={push.busy}

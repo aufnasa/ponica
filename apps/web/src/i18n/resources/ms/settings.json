@@ -25,25 +25,29 @@
       "loading": "Menyemak status peringatan…",
       "granted": "Peringatan aktif pada peranti ini.",
       "denied": "Peringatan disekat oleh pelayar. Benarkannya dalam tetapan pelayar.",
-      "unsubscribed": "Peringatan belum dihidupkan pada peranti ini."
+      "unsubscribed": "Peringatan belum dihidupkan pada peranti ini.",
+      "install": "Pada iPhone, tambah Ponica ke Skrin Utama dan buka dari situ. Peringatan tidak berfungsi dalam tab Safari."
     },
     "badge": {
       "on": "Aktif",
       "off": "Belum dihidupkan",
       "blocked": "Disekat",
       "checking": "Menyemak",
-      "unsupported": "Tidak disokong"
+      "unsupported": "Tidak disokong",
+      "install": "Perlu dipasang"
     },
     "enable": "Hidupkan peringatan",
     "disable": "Matikan peringatan",
     "test": "Hantar ujian",
     "testSent": "Peringatan ujian dihantar. Peranti: {{total}}.",
-    "testNone": "Tiada peranti berdaftar. Hidupkan peringatan dahulu.",
+    "testNone": "Tiada peranti berdaftar untuk akaun ini. Hidupkan peringatan pada peranti dahulu.",
     "typesTitle": "Jenis peringatan",
     "typesHint": "Pilih peringatan yang anda mahu terima. Pilihan disimpan pada akaun anda.",
     "germinate": "Waktu menyemai tanaman seterusnya",
     "ab": "Top-up larutan AB",
-    "harvest": "Bila tanaman sedia dituai"
+    "harvest": "Bila tanaman sedia dituai",
+    "testFailed": "Peranti berdaftar, tetapi perkhidmatan push menolak ujian. Pada iPhone, buka Ponica dari Skrin Utama (bukan tab Safari), benarkan peringatan, kemudian cuba lagi.",
+    "testStale": "Langganan peranti ini menggunakan kunci lama dan telah dibuang. Hidupkan semula peringatan, kemudian hantar ujian."
   },
   "systems": {
     "title": "Sistem",

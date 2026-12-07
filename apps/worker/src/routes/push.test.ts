@@ -297,9 +297,81 @@ describe("POST /api/push/test", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ sent: 1 });
+    expect(await response.json()).toEqual({ sent: 1, registered: 2, failed: 0, gone: 1, stale: 0 });
     expect(deleteSubscriptionsByIds).toHaveBeenCalledWith(expect.anything(), ["sub-b"]);
     // The server-side allowlist runs again before any outbound send.
     expect(sendWebPush).toHaveBeenCalledTimes(2);
+  });
+
+  it("reports a registered device the push service rejected instead of pretending there is none", async () => {
+    vi.mocked(loadSubscriptions).mockResolvedValue([
+      { id: "sub-a", userId: USER.id, endpoint: ENDPOINT, p256dh: "k", auth: "a", locale: "ms", createdAt: 1, updatedAt: 1 },
+      { id: "sub-b", userId: USER.id, endpoint: ENDPOINT, p256dh: "k", auth: "a", locale: "ms", createdAt: 1, updatedAt: 1 },
+    ]);
+    vi.mocked(sendWebPush).mockResolvedValue("auth");
+
+    const response = await mountedApp().request(
+      "https://ponica.test/api/push/test",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      ENV,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      sent: 0,
+      registered: 2,
+      failed: 2,
+      gone: 0,
+      stale: 0,
+    });
+    expect(deleteSubscriptionsByIds).not.toHaveBeenCalled();
+  });
+
+  it("prunes rows that predate the current VAPID keypair and reports them as stale", async () => {
+    vi.mocked(getOrCreateVapidKeys).mockResolvedValue({
+      publicKey: "public-key",
+      privateKeyJwk: {} as JsonWebKey,
+      subject: "mailto:admin@ponica.test",
+      createdAt: 1_000,
+    });
+    vi.mocked(loadSubscriptions).mockResolvedValue([
+      { id: "old", userId: USER.id, endpoint: ENDPOINT, p256dh: "k", auth: "a", locale: "ms", createdAt: 500, updatedAt: 500 },
+      { id: "new", userId: USER.id, endpoint: ENDPOINT, p256dh: "k", auth: "a", locale: "ms", createdAt: 1_500, updatedAt: 1_500 },
+    ]);
+
+    const response = await mountedApp().request(
+      "https://ponica.test/api/push/test",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      ENV,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      sent: 1,
+      registered: 1,
+      failed: 0,
+      gone: 0,
+      stale: 1,
+    });
+    expect(deleteSubscriptionsByIds).toHaveBeenCalledWith(expect.anything(), ["old"]);
+    expect(sendWebPush).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns the full zero shape when the account has no device", async () => {
+    const response = await mountedApp().request(
+      "https://ponica.test/api/push/test",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
+      ENV,
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      sent: 0,
+      registered: 0,
+      failed: 0,
+      gone: 0,
+      stale: 0,
+    });
+    expect(getOrCreateVapidKeys).not.toHaveBeenCalled();
   });
 });

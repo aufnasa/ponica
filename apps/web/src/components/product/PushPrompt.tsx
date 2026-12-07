@@ -49,6 +49,9 @@ export function PushPrompt({ variant = "card", className, ...rest }: PushPromptP
   const [dismissed, setDismissed] = useState<boolean>(() => readDismissed());
 
   if (dismissed || push.loading) return null;
+  // iOS Safari tab: the Home Screen app is required; Settings carries that instruction
+  // instead of a prompt whose button cannot succeed here.
+  if (push.iosNeedsInstall) return null;
   if (!push.supported || push.permission === "denied" || push.subscribed) return null;
 
   const handleEnable = async () => {
