@@ -1,7 +1,7 @@
 /**
  * Ponica — single Cloudflare Worker.
  *
- * Hono 4 API under `/api/*` (D1 + Drizzle, R2 photos, KV, Workers AI, Web Push) plus
+ * Hono 5 API under `/api/*` (D1 + Drizzle, R2 photos, KV, Workers AI, Web Push) plus
  * Cloudflare Workers Static Assets for the built Vite PWA. `run_worker_first` is enabled
  * in wrangler.jsonc, so every request reaches this Worker; non-API paths are delegated to
  * `env.ASSETS.fetch()`, whose `single-page-application` not-found handling serves the SPA

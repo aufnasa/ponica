@@ -398,7 +398,7 @@ by the final design-QA run.
 ## Tech stack
 
 Vite 8 · React 19 · TypeScript · TanStack Router + Query · i18next · Workbox · Plus Jakarta Sans
-(self-hosted, SIL OFL) · Lucide icons — Hono 4 · Cloudflare Workers, D1, R2, KV, Workers AI, Cron
+(self-hosted, SIL OFL) · Lucide icons — Hono 5 · Cloudflare Workers, D1, R2, KV, Workers AI, Cron
 Triggers, Static Assets · Drizzle ORM · vitest · puppeteer-core.
 
 ## License

@@ -12,7 +12,7 @@ proposed docs and the code disagree, **this file wins until the proposed docs ar
   TanStack Query, i18next/react-i18next, own CSS (shared tokens + base + `system.css` +
   the shell-scroll adaptation block + `ui`/`sheet`/product/feature CSS), Workbox `injectManifest` service
   worker via `vite-plugin-pwa`, self-hosted Plus Jakarta Sans variable font, Lucide icon adapter.
-- **Worker:** Hono 4 on a single Cloudflare Worker. D1 (Drizzle ORM for queries, hand-written SQL
+- **Worker:** Hono 5 on a single Cloudflare Worker. D1 (Drizzle ORM for queries, hand-written SQL
   migrations) for domain data, sessions, invite tokens, D1 `rate_limits` and the `audit_events`
   security trail; R2 for photos; KV for VAPID keys + version cache; Workers AI for the photo scan;
   Cron Trigger for reminders; Workers Static Assets for the PWA.
