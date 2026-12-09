@@ -107,6 +107,27 @@ Package-level notes from the installed `5.0.0` manifest: `"type": "module"`, 70 
 
 ---
 
+### Runtime smoke and regression tests (after the bump)
+
+`pnpm --filter @ponica/worker dev` (workerd, local D1/KV/R2 state, `DEV_MOCK_AI=1`), exercised with curl:
+
+| Request | Result |
+| --- | --- |
+| `GET /api/health` | 200 `{ok:true,version:"1.0.0"}`, JSON, `no-store`, CSP/referrer/nosniff/frame headers present |
+| `GET /api`, `GET /api/does-not-exist` | 404 JSON `NOT_FOUND` envelope, API headers, assets binding not consulted |
+| `GET /api/settings`, `DELETE /api/account` (no cookie) | 401 `AUTH_REQUIRED` envelope |
+| `POST /api/auth/sign-in` (wrong password) | 401 `INVALID_CREDENTIALS`; the 10th attempt in the window returns 429 with `Retry-After: 235` and `retryAfterSeconds: 235` in the body |
+| `POST /api/push/test` with `Origin: https://evil.example` | 403 `FORBIDDEN` |
+| `GET /batches/abc/scan` | 200 `text/html` SPA shell (`not_found_handling` fallback, `Sec-Fetch-Mode: navigate`) |
+| `GET /cdn-cgi/local/scheduled` | 200, log line `cron reminder job complete {"reminders":0,...}` — `scheduled()` runs under v5 |
+
+`apps/worker/src/app.test.ts` locks these behaviours into the suite (7 cases against the real exported
+Worker, not a hand-mounted sub-app): security headers on JSON and on mapped errors, JSON 404 for `/api`
+and unknown `/api/*`, SPA delegation outside `/api`, the authenticated `DELETE /api/account` 204 with an
+empty body, `retry-after` mirrored in header + body, and a thrown **string** becoming the 500 `INTERNAL`
+envelope (the one v5 runtime change that v4 would have let escape). Worker suite after adding it: 17 files
+/ 160 tests.
+
 ## 6. Behaviour probes: v4.13.23 vs v5.0.0
 
 Both versions loaded side by side in one throwaway app (`app.use('/api/*', mw)`, `onError` registered, `notFound` returning JSON), same requests:
