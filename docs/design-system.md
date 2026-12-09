@@ -212,24 +212,31 @@ through `.mono`; figures use `.num` for tabular alignment.
 
 | Token | Size / leading | Use |
 |---|---|---|
-| `--text-display` | `clamp(2.25rem, 1.35rem + 4.2vw, 3.25rem)` — 36 → 52 / 1.02, 700, -0.03em | one hero figure only: the ink hero's primary number |
-| `--text-title` | `clamp(1.5rem, 1.2rem + 1.5vw, 2rem)` — 24 → 32 / 1.15, 700 | page `h1` |
-| `--text-h2` / `--text-h3` | 22 / 1.25, 600 · 17 / 1.35, 600 | section headings · card titles, detail values |
-| `--text-body` / `--text-sm` | 15 / 1.5, 400 · 13 / 1.45 | body, row titles · meta, labels |
-| `--text-btn` | **14 / 1.25**, 600 | every button label, system-wide |
-| `--text-field` | **14 / 1.45** desktop, **16** on touch | every field + placeholder; the touch floor prevents iOS zoom |
-| `--text-xs` / `--text-2xs` | 12 / 1.4 · 11 / 1.35, 500–600 | secondary meta, badges · eyebrows, chips, tab labels |
+| `--text-display` | `clamp(2.125rem, 1.3rem + 3.6vw, 3rem)` — 34 → 48 / 1.06, 700, -0.03em | large title: one hero figure only (iOS large title 34) |
+| `--text-title` | `clamp(1.5rem, 1.28rem + 1.1vw, 1.75rem)` — 24 → 28 / 1.16, 700 | page `h1` (iOS title 1 = 28) |
+| `--text-h2` / `--text-h3` | 22 / 1.25, 600 · 17 / 1.35, 600 | sheet & dialog titles, stat figures (title 2) · card titles, list-row titles (headline) |
+| `--text-body` / `--text-sm` | 16 / 1.5, 400 · 14 / 1.45 | body, row labels, values · subhead: secondary and explanatory copy |
+| `--text-btn` | **15 / 1.3**, 600 | every button label, system-wide |
+| `--text-field` | **16 / 1.45** on every device | every field + placeholder; 16 px is the iOS no-zoom floor, so no device override exists |
+| `--text-xs` / `--text-2xs` | 13 / 1.45 · 12 / 1.4, 500–600 | footnote: meta, timestamps, hints · caption: badges, chips, tab labels, eyebrows |
 
 Rules:
 
 - `font-variant-numeric: tabular-nums` on the document; dates, counts and slot numbers align.
 - Max four sizes visible per screen region. Fluid `clamp()` roles mean computed sizes are fractional at
-  intermediate widths — the contract is the nine-role scale, not a pixel set.
-- **One button label size (14 px)**: `.btn--sm`, default and `.btn--lg` differ only in height, padding and
+  intermediate widths — the contract is the role scale, not a pixel set.
+- The ladder is the platform's, not a web scale: 34 / 28 / 22 / 17 / 16 / 15 / 14 / 13 / 12 against the iOS
+  HIG text styles and Material 3 type scale. Pick the step by what the text *is* — a sentence is never a
+  caption because the box is cramped.
+- **12 px is the floor.** No text in the UI renders at 10 or 11 px: tab labels, badges and eyebrows are the
+  smallest things on screen and they take `--text-2xs`. `.mono` inherits its context at 0.92em but is
+  clamped by `max(--text-2xs, 0.92em)`.
+- Sizes are rem-based, so they follow the user's browser/OS text size (the web's Dynamic Type).
+- **One button label size (15 px)**: `.btn--sm`, default and `.btn--lg` differ only in height, padding and
   radius.
-- **One field size (14 px desktop / 16 px touch)**: `@media (pointer: coarse)` raises `--text-field` and the
-  field classes to 16 px; iOS Safari is additionally covered by the token override in `tokens.css`. Do not
-  disable zoom; there is no `maximum-scale`.
+- **One field size (16 px, everywhere)**: bare `input`/`select`/`textarea` and the `.input`/`.select`/
+  `.textarea` classes all read `--text-field`, which is 16 px on desktop as well — the iOS focus-zoom floor
+  is the default instead of a `(pointer: coarse)` override. Do not disable zoom; there is no `maximum-scale`.
 - Measure contrast at the rendered weight/size, not only at 400.
 
 ---
@@ -712,9 +719,9 @@ itself; the appendix below is its content at the time of writing, included so th
 accessibility overrides can be reviewed without leaving this repository. Any token change is made in
 the file and this appendix is re-synced from it (never hand-edited).
 
-The only token-adjacent additions on the Ponica side live in `base.css`: the self-hosted Plus Jakarta
-Sans `@font-face`, and the `@media (pointer: coarse)` block that raises `--text-field` to `1rem` and
-sets 16 px on `input, textarea, select, .input, .select, .textarea`.
+The only token-adjacent addition on the Ponica side lives in `base.css`: the self-hosted Plus Jakarta
+Sans `@font-face`. `--text-field` is 16 px in the token file itself, so field typography needs no
+media-query override anywhere.
 
 ```css
 /* ==========================================================================
@@ -836,26 +843,26 @@ sets 16 px on `input, textarea, select, .input, .select, .textarea`.
   --weight-semibold: 600;
   --weight-bold: 700;
 
-  --text-display: clamp(2.25rem, 1.35rem + 4.2vw, 3.25rem); /* 36 → 52 */
-  --leading-display: 1.02;
-  --text-title: clamp(1.5rem, 1.2rem + 1.5vw, 2rem); /* 24 → 32 */
-  --leading-title: 1.15;
+  --text-display: clamp(2.125rem, 1.3rem + 3.6vw, 3rem); /* 34 → 48 */
+  --leading-display: 1.06;
+  --text-title: clamp(1.5rem, 1.28rem + 1.1vw, 1.75rem); /* 24 → 28 */
+  --leading-title: 1.16;
   --text-h2: 1.375rem; /* 22 */
   --leading-h2: 1.25;
   --text-h3: 1.0625rem; /* 17 */
   --leading-h3: 1.35;
-  --text-body: 0.9375rem; /* 15 */
+  --text-body: 1rem; /* 16 */
   --leading-body: 1.5;
-  --text-sm: 0.8125rem; /* 13 */
-  --leading-sm: 1.45;
-  --text-btn: 0.875rem; /* 14 — standard button label size, system-wide */
-  --leading-btn: 1.25;
-  --text-xs: 0.75rem; /* 12 */
-  --leading-xs: 1.4;
-  --text-2xs: 0.6875rem; /* 11 */
-  --leading-2xs: 1.35;
-  --text-field: 0.875rem; /* 14 px — standard field + placeholder text, system-wide */
+  --text-btn: 0.9375rem; /* 15 — one size for every button, system-wide */
+  --leading-btn: 1.3;
+  --text-field: 1rem; /* 16 — the iOS no-zoom floor, so no device override is needed */
   --leading-field: 1.45;
+  --text-sm: 0.875rem; /* 14 */
+  --leading-sm: 1.45;
+  --text-xs: 0.8125rem; /* 13 */
+  --leading-xs: 1.45;
+  --text-2xs: 0.75rem; /* 12 — floor */
+  --leading-2xs: 1.4;
   --tracking-display: -0.03em;
   --tracking-title: -0.02em;
   --tracking-tight: -0.01em;
@@ -1051,16 +1058,6 @@ sets 16 px on `input, textarea, select, .input, .select, .textarea`.
   }
 }
 
-/* iOS Safari automatically zooms the page when a focused form control has a
-   computed font-size below 16px. Field typography stays the compact 14 px
-   standard everywhere else; on iOS (touch Safari) the shared field token is
-   raised to 16 px so focusing a field never zooms the viewport. This changes
-   only form controls, not buttons or body text. */
-@supports (-webkit-touch-callout: none) {
-  :root {
-    --text-field: 1rem;
-  }
-}
 ```
 
 ---

@@ -207,11 +207,13 @@ textarea {
   letter-spacing: var(--tracking-tight);
 }
 
-/* Machine strings: TP1 codes, invoice numbers, file names. */
+/* Machine strings: TP1 codes, invoice numbers, file names. Mono reads larger
+   than the UI face at the same size, so it tracks its context at 92% — but never
+   drops under the 12 px caption floor. */
 .mono {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  font-size: 0.92em;
+  font-size: max(var(--text-2xs), 0.92em);
   letter-spacing: 0.01em;
 }
 
@@ -326,22 +328,6 @@ textarea {
   user-select: text;
 }
 
-/* Standard native behaviour: touch form fields render at 16 px so iOS Safari
-   never auto-zooms the viewport on focus. Desktop keeps the 14 px field token;
-   iOS is additionally covered by the --text-field override in tokens.css.
-   The token is raised too, because class-based fields (.input/.select/.textarea)
-   read --text-field rather than the element selector. */
-@media (pointer: coarse) {
-  :root {
-    --text-field: 1rem;
-  }
-
-  input,
-  textarea,
-  select,
-  .input,
-  .select,
-  .textarea {
-    font-size: 16px;
-  }
-}
+/* Fields never zoom the viewport on focus: `--text-field` is 16 px on every
+   device (tokens.css), and bare controls plus the class-based fields
+   (.input/.select/.textarea) all read it. No pointer/media override needed. */

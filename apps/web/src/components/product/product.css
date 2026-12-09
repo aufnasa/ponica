@@ -609,7 +609,7 @@
 }
 
 .stage-stepper--compact .stage-label {
-  font-size: 0.625rem;
+  font-size: var(--text-2xs);
 }
 
 /* ==========================================================================

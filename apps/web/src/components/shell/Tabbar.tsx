@@ -17,6 +17,26 @@ const TABS = [
 ] as const;
 
 /**
+ * Pushed screens keep the tab they came from highlighted — the platform tab-bar
+ * behaviour. Without this, a detail screen (a batch, the AI scan) leaves every
+ * tab grey, which reads as a web page rather than an app with a navigation stack.
+ */
+const TAB_PARENT = [
+  { prefix: "/batch", to: "/" },
+  { prefix: "/sistem", to: "/sistem" },
+  { prefix: "/tanam", to: "/tanam" },
+  { prefix: "/tetapan", to: "/tetapan" },
+] as const;
+
+function activeTabFor(pathname: string): string {
+  if (pathname === "/") return "/";
+  const parent = TAB_PARENT.find(
+    (entry) => pathname === entry.prefix || pathname.startsWith(`${entry.prefix}/`),
+  );
+  return parent?.to ?? pathname;
+}
+
+/**
  * Re-tapping the already-active tab is the platform gesture for "take me back to the top"
  * (iOS tab bars, Android bottom nav). It must not push a duplicate history entry.
  */
@@ -35,8 +55,8 @@ function scrollActiveTabToTop(event: MouseEvent<HTMLAnchorElement>): void {
  */
 export function Tabbar({ pathname, onQuickAdd }: TabbarProps) {
   const { t } = useTranslation();
-  const isActive = (to: string) =>
-    to === "/" ? pathname === "/" : pathname === to || pathname.startsWith(`${to}/`);
+  const activeTab = activeTabFor(pathname);
+  const isActive = (to: string) => to === activeTab;
 
   const first = TABS.slice(0, 2);
   const rest = TABS.slice(2);

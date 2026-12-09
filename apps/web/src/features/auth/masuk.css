@@ -156,20 +156,13 @@
 
 .auth-switch {
   flex-shrink: 0;
-  font-size: var(--text-2xs);
+  /* A tappable label, so it takes the control size, not the caption size. */
+  font-size: var(--text-btn);
 }
 
 /* Touch press feedback for the "ganti akaun" control (no hover on touch). */
 .auth-switch:active {
   opacity: 0.72;
-}
-
-/* Native fields never zoom on focus: the base floor targets bare `input`, so the
-   shared `.input` class needs the same 16 px floor inside the auth card. */
-@media (pointer: coarse) {
-  .auth-screen .input {
-    font-size: 16px;
-  }
 }
 
 /* ---------- Password field ---------- */
@@ -207,8 +200,9 @@
   align-items: flex-start;
   justify-content: center;
   gap: 6px;
-  font-size: var(--text-2xs);
-  line-height: var(--leading-2xs);
+  /* A sentence, not a caption: footnote size stays legible at arm's length. */
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
   color: var(--text-3);
   text-align: center;
   text-wrap: pretty;
@@ -411,7 +405,8 @@
 }
 
 .auth-alt-note {
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
   color: var(--text-3);
   text-align: center;
 }

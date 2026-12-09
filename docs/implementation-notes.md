@@ -131,8 +131,8 @@ must boot without optional vars: defaults are documented in the file.
   see frontend contract §3): viewport `viewport-fit=cover` + `interactive-widget=resizes-content`, light/dark
   `theme-color` synced from the explicit `THEME_COLORS` map in `lib/theme.tsx` (`#f4f6f8` / `#0a0a0a`, also
   pinned by the pre-paint background in `index.html`), transparent tap highlight, `overscroll-behavior:
-  none`, 16 px touch inputs (`@media (pointer: coarse)` raises `--text-field` and the field classes, so
-  class-based fields never stay at the 14 px desktop size), `touch-action: manipulation`, `user-select` only
+  none`, 16 px fields on every device (`--text-field` is the iOS no-zoom floor itself, read by bare controls
+  and the `.input`/`.select`/`.textarea` classes — no pointer/media override), `touch-action: manipulation`, `user-select` only
   on controls, `100dvh`, safe-area padding on the top bar, tab bar, sheet and sticky footers, hover rules
   behind `(hover: hover) and (pointer: fine)`, reduced-motion collapse.
 - The shell keeps the shared visual composition but scrolls the internal `.page-wrap` region instead of the

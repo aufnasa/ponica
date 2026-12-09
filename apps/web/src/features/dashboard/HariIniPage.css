@@ -213,7 +213,7 @@
 }
 
 .page-hari-ini .dash-hero .gauge-value {
-  font-size: 1.25rem;
+  font-size: var(--text-h2);
   font-weight: var(--weight-bold);
   letter-spacing: -0.02em;
   color: var(--text-on-ink);

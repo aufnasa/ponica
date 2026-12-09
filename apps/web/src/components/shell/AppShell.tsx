@@ -93,11 +93,19 @@ function AuthenticatedShell() {
   const revealRef = useRef<HTMLDivElement | null>(null);
   const previousDepthRef = useRef<number | null>(null);
   const skipEnterRef = useRef(false);
+  // Scroll is remembered per screen, like a native navigation stack: tabs keep the
+  // offset they were left at, a pushed screen always opens at the top.
+  const scrollMemoryRef = useRef(new Map<string, number>());
+  const scrollPathRef = useRef(pathname);
+  const scrollTopRef = useRef(0);
   const [elevated, setElevated] = useState(false);
   // Warm the dashboard in the shell so the Hari Ini screen paints from cache.
   useDashboard();
 
   const back = backTargetFor(pathname);
+  // A focused task flow (the AI scan) owns the whole screen: like a native capture
+  // flow, it hides the tab bar so the primary action is the only bottom chrome.
+  const focusFlow = /^\/batch\/[^/]+\/scan$/.test(pathname);
   const depth = routeDepth(pathname);
   const previousDepth = previousDepthRef.current;
   const direction: "push" | "pop" | "tab" =
@@ -127,15 +135,51 @@ function AuthenticatedShell() {
     },
   });
 
-  // Native stack behaviour: a newly pushed screen opens at the top, not at the previous
-  // screen's scroll offset (only the presentation changes; the scroll container is reused).
+  // Native stack behaviour: only the presentation changes (the scroll container is reused),
+  // so the offset has to be swapped by hand. Going back or switching tabs restores the
+  // offset that screen was left at; a newly pushed screen opens at the top.
   useLayoutEffect(() => {
     const main = mainRef.current;
+    // Read the committed stack depth from the ref, not the render value: `previousDepth`
+    // changes on later re-renders and would re-run this restore mid-scroll.
+    const previousDepth = previousDepthRef.current;
+    const isPush = previousDepth !== null && depth > previousDepth;
     previousDepthRef.current = depth;
     skipEnterRef.current = false;
     if (!main) return;
-    main.scrollTop = 0;
-    setElevated(false);
+
+    // Park the screen we are leaving. The scroll listener below keeps `scrollTopRef` current,
+    // which is the only reliable reading here: this commit has already swapped the content.
+    if (scrollPathRef.current !== pathname) {
+      scrollMemoryRef.current.set(scrollPathRef.current, scrollTopRef.current);
+    }
+    scrollPathRef.current = pathname;
+
+    if (isPush) scrollMemoryRef.current.delete(pathname);
+    const target = isPush ? 0 : (scrollMemoryRef.current.get(pathname) ?? 0);
+    scrollTopRef.current = target;
+    main.scrollTop = target;
+    setElevated(target > 4);
+
+    // A code-split screen or a query can paint a frame or two late, which clamps the
+    // restore against the short placeholder. Re-apply while the offset is still short and
+    // the user has not taken over the scroll.
+    if (target === 0) return;
+    let attempts = 0;
+    let frame = 0;
+    const reapply = () => {
+      frame = 0;
+      if (scrollPathRef.current !== pathname) return;
+      if (Math.abs(main.scrollTop - target) < 2) return;
+      main.scrollTop = target;
+      scrollTopRef.current = main.scrollTop;
+      attempts += 1;
+      if (attempts < 4 && Math.abs(main.scrollTop - target) >= 2) frame = window.requestAnimationFrame(reapply);
+    };
+    frame = window.requestAnimationFrame(reapply);
+    return () => {
+      if (frame !== 0) window.cancelAnimationFrame(frame);
+    };
   }, [pathname, depth]);
 
   // Scroll edge effect: the top bar only gains elevation once content sits beneath it.
@@ -147,6 +191,7 @@ function AuthenticatedShell() {
       if (frame !== 0) return;
       frame = window.requestAnimationFrame(() => {
         frame = 0;
+        scrollTopRef.current = main.scrollTop;
         setElevated(main.scrollTop > 4);
       });
     };
@@ -196,7 +241,7 @@ function AuthenticatedShell() {
 
   return (
     <ToastProvider>
-      <div className="app" data-testid="app-shell">
+      <div className={focusFlow ? "app is-focus-flow" : "app"} data-testid="app-shell">
         <a className="skip-link" href="#main" data-testid="skip-link">
           {t("nav.skipToContent")}
         </a>
@@ -233,7 +278,9 @@ function AuthenticatedShell() {
               <Outlet />
             </div>
           </main>
-          <Tabbar pathname={pathname} onQuickAdd={() => setQuickAddOpen(true)} />
+          {focusFlow ? null : (
+            <Tabbar pathname={pathname} onQuickAdd={() => setQuickAddOpen(true)} />
+          )}
         </div>
         <QuickAddSheet open={quickAddOpen} onClose={() => setQuickAddOpen(false)} />
       </div>

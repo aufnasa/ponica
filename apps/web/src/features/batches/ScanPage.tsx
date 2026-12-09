@@ -26,7 +26,7 @@ import {
 } from "./ui";
 import { ScanResultCard } from "./ScanResultCard";
 import { useLocale } from "./labels";
-import { hapticImpact, hapticSelection } from "@/lib/haptics";
+import { hapticError, hapticImpact, hapticSelection, hapticSuccess } from "@/lib/haptics";
 import { CameraIcon, ImageIcon, RefreshIcon } from "./icons";
 import "./scan.css";
 
@@ -188,10 +188,15 @@ export default function ScanPage() {
       { batchId, file: photo.blob },
       {
         onSuccess: () => {
-          if (requestRef.current === token) setPhase("result");
+          if (requestRef.current !== token) return;
+          setPhase("result");
+          // The result arriving is a commit: confirm it on the same frame.
+          hapticSuccess();
         },
         onError: () => {
-          if (requestRef.current === token) setPhase("error");
+          if (requestRef.current !== token) return;
+          setPhase("error");
+          hapticError();
         },
       },
     );

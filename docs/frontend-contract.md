@@ -107,11 +107,7 @@ body { min-height: 100dvh; overflow-x: clip; overscroll-behavior: none; }
 [hidden] { display: none; }
 img { object-fit: cover; }
 .app { height: 100dvh; }                       /* app shell, never 100vh (system.css) */
-input, textarea, select { font-size: var(--text-field); }
-@media (pointer: coarse) {
-  :root { --text-field: 1rem; }                /* class-based fields read the token */
-  input, textarea, select, .input, .select, .textarea { font-size: 16px; } /* iOS never zooms */
-}
+input, textarea, select { font-size: var(--text-field); } /* 16 px on every device: iOS never zooms */
 button, a, summary, [role="button"], [role="tab"], [role="radio"] {
   touch-action: manipulation;
   user-select: none;

@@ -268,7 +268,7 @@
 .wb-scan-file-hint {
   margin: 0;
   color: var(--text-3);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   overflow-wrap: anywhere;
 }
 
