@@ -33,7 +33,7 @@ import {
   PageHead,
   Section,
   Sheet,
-  Skeleton,
+  SkeletonRows,
   StageStepper,
   Stat,
   Textarea,
@@ -187,8 +187,14 @@ export default function BatchDetailPage() {
     return (
       <div className="page page-batch" data-testid="page-batch">
         <PageHead title={t("loading")} backTo="/tanam" />
-        <Skeleton lines={5} />
-        <Skeleton lines={4} />
+        <div className="card">
+          <div className="card-body">
+            <SkeletonRows rows={2} tile={false} />
+          </div>
+        </div>
+        <div className="card">
+          <SkeletonRows rows={3} />
+        </div>
       </div>
     );
   }
@@ -373,7 +379,9 @@ export default function BatchDetailPage() {
       ) : null}
 
       {logsQuery.isLoading ? (
-        <Skeleton lines={5} />
+        <div className="card">
+          <SkeletonRows rows={3} tile={false} figure={false} />
+        </div>
       ) : logsQuery.isError ? (
         <ErrorState
           error={logsQuery.error}

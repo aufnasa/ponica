@@ -16,7 +16,7 @@ import {
   PageHead,
   Segmented,
   Sheet,
-  Skeleton,
+  SkeletonRows,
   Stepper,
 } from "@/components/ui";
 import { MethodChip, MethodIcon, SlotGrid } from "@/components/product";
@@ -256,14 +256,7 @@ export default function SystemsPage() {
         {head}
         <div className="system-loading" aria-busy="true">
           <div className="card">
-            <div className="card-body">
-              <Skeleton lines={2} />
-            </div>
-          </div>
-          <div className="card">
-            <div className="card-body">
-              <Skeleton lines={2} />
-            </div>
+            <SkeletonRows rows={3} />
           </div>
         </div>
         {sheet}

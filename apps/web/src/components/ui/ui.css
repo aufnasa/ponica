@@ -63,7 +63,9 @@
 
 /* ==========================================================================
    Skeleton — quiet surface block while data resolves (kept as `.skeleton` /
-   `.skeleton-line`: the QA harness waits for those selectors to disappear)
+   `.skeleton-line`: the QA harness waits for those selectors to disappear).
+   Bars read as text line boxes, not pills: 8 px radius by default, with
+   `--block` for media/stat placeholders and `--pill` for chips.
    ========================================================================== */
 
 .skeleton {
@@ -76,10 +78,82 @@
 
 .skeleton-line {
   display: block;
+  flex: none;
   max-width: 100%;
-  border-radius: var(--r-pill);
+  height: 0.875rem;
+  border-radius: var(--r-xs);
   background: var(--surface-3);
   animation: skeleton-pulse 1600ms var(--ease-in-out) infinite;
+  animation-delay: var(--skeleton-delay, 0ms);
+}
+
+.skeleton-line--block {
+  border-radius: var(--r-md);
+}
+
+.skeleton-line--pill {
+  border-radius: var(--r-pill);
+}
+
+/* Row list — mirrors the `.row` anatomy (tile, title + sub, trailing figure). */
+
+.skeleton-rows {
+  gap: 0;
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 4rem;
+  padding: var(--space-3) var(--space-4);
+}
+
+.skeleton-row + .skeleton-row {
+  border-top: 1px solid var(--line);
+}
+
+.skeleton-row:not(:has(.skeleton-row-tile)) {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.skeleton-row-tile {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--r-md);
+}
+
+.skeleton-row-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.skeleton-row-sub {
+  height: 0.75rem;
+}
+
+.skeleton-row-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+}
+
+.skeleton-row-figure:empty {
+  display: none;
+}
+
+.skeleton-row-value {
+  width: 3.25rem;
+  height: 0.875rem;
+}
+
+.skeleton-row-note {
+  width: 2.5rem;
+  height: 0.75rem;
 }
 
 @keyframes skeleton-pulse {

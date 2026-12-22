@@ -19,7 +19,7 @@ export { Progress } from "@/components/ui/Progress";
 export { Section } from "@/components/ui/Section";
 export { Select } from "@/components/ui/Select";
 export { Sheet } from "@/components/ui/Sheet";
-export { Skeleton } from "@/components/ui/Skeleton";
+export { Skeleton, SkeletonRows } from "@/components/ui/Skeleton";
 export { Spinner } from "@/components/ui/Spinner";
 export { Stat } from "@/components/ui/Stat";
 export { Textarea } from "@/components/ui/Textarea";

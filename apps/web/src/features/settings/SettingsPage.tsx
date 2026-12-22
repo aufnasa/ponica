@@ -468,7 +468,7 @@ export default function SettingsPage() {
         <PageHead title={t("title")} sub={t("sub")} />
         <div className="card">
           <div className="card-body">
-            <Skeleton lines={8} />
+            <Skeleton lines={4} />
           </div>
         </div>
       </div>
@@ -515,7 +515,7 @@ export default function SettingsPage() {
         <PageHead title={t("title")} sub={t("sub")} />
         <div className="card">
           <div className="card-body">
-            <Skeleton lines={8} />
+            <Skeleton lines={4} />
           </div>
         </div>
       </div>

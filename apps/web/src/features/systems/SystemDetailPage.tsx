@@ -19,6 +19,7 @@ import {
   Segmented,
   Sheet,
   Skeleton,
+  SkeletonRows,
   Stat,
   Stepper,
 } from "@/components/ui";
@@ -280,13 +281,11 @@ export default function SystemDetailPage() {
         <div className="system-detail-skeleton" aria-busy="true">
           <div className="card">
             <div className="card-body">
-              <Skeleton lines={2} height="6rem" />
+              <Skeleton lines={2} height="1.25rem" />
             </div>
           </div>
           <div className="card">
-            <div className="card-body">
-              <Skeleton lines={3} />
-            </div>
+            <SkeletonRows rows={3} />
           </div>
         </div>
       </div>

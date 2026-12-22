@@ -18,7 +18,12 @@ export { Section, type SectionProps } from "./Section";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Select, type SelectProps } from "./Select";
 export { Sheet, type SheetProps } from "./Sheet";
-export { Skeleton, type SkeletonProps } from "./Skeleton";
+export {
+  Skeleton,
+  SkeletonRows,
+  type SkeletonProps,
+  type SkeletonRowsProps,
+} from "./Skeleton";
 export { Spinner, type SpinnerProps } from "./Spinner";
 export { Stat, type StatProps } from "./Stat";
 export { StatusBadge, type StatusBadgeProps, type StatusState } from "./StatusBadge";

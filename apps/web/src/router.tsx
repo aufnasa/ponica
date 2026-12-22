@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import type { SessionResponse } from "@ponica/shared";
 import { NotFoundPage } from "@/components/shell/NotFoundPage";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { AppShell } from "@/components/shell/AppShell";
 import { isNetworkError } from "@/lib/api";
 import {
@@ -71,13 +72,11 @@ export async function resolveSession(): Promise<SessionResponse> {
 function RoutePending() {
   return (
     <div className="page">
-      <div className="skeleton" role="status" aria-label="Loading">
-        <span className="skeleton-line" style={{ height: "2rem", width: "55%" }} />
-        <span className="skeleton-line" style={{ height: "1rem", width: "35%" }} />
-      </div>
-      <div className="skeleton" style={{ marginTop: "1.5rem" }}>
-        <span className="skeleton-line" style={{ height: "7rem", width: "100%" }} />
-        <span className="skeleton-line" style={{ height: "7rem", width: "100%" }} />
+      <Skeleton lines={2} height="1.5rem" width="55%" />
+      <div className="card">
+        <div className="card-body">
+          <Skeleton lines={3} />
+        </div>
       </div>
     </div>
   );

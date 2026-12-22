@@ -230,7 +230,16 @@ export default function ScanPage() {
     return (
       <div className="page page-scan" data-testid="page-scan">
         <PageHead title={t("title")} backTo={`/batch/${batchId}`} />
-        <Skeleton lines={5} />
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={3} />
+          </div>
+        </div>
+        <div className="card">
+          <div className="card-body">
+            <Skeleton lines={2} />
+          </div>
+        </div>
       </div>
     );
   }

@@ -17,7 +17,7 @@ import {
   PageHead,
   Segmented,
   Sheet,
-  Skeleton,
+  SkeletonRows,
   Textarea,
 } from "@/components/ui";
 import { formatDays } from "@/lib/format";
@@ -302,9 +302,7 @@ export default function TanamPage() {
 
         {batchesQuery.isPending ? (
           <div className="card">
-            <div className="card-body">
-              <Skeleton lines={3} />
-            </div>
+            <SkeletonRows rows={3} />
           </div>
         ) : batchesQuery.isError ? (
           <ErrorState
@@ -363,9 +361,7 @@ export default function TanamPage() {
           />
         ) : !crops ? (
           <div className="card">
-            <div className="card-body">
-              <Skeleton lines={3} />
-            </div>
+            <SkeletonRows rows={3} tile={false} figure={false} />
           </div>
         ) : crops.length === 0 ? (
           <div className="card">

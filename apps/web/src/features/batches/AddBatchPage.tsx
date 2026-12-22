@@ -38,7 +38,7 @@ import {
   Progress,
   Section,
   Select,
-  Skeleton,
+  SkeletonRows,
 } from "./ui";
 import { dateKeyToMytTimestamp, useLocale } from "./labels";
 import { CheckIcon } from "./icons";
@@ -261,7 +261,9 @@ export default function AddBatchPage() {
           <Section title={t("add.system.title")}>
             <p className="wb-section-intro">{t("add.system.description")}</p>
             {systemsQuery.isLoading ? (
-              <Skeleton lines={4} />
+              <Card>
+                <SkeletonRows rows={3} />
+              </Card>
             ) : systemsQuery.isError ? (
               <ErrorState
                 error={systemsQuery.error}
@@ -352,7 +354,9 @@ export default function AddBatchPage() {
           <Section title={t("add.crop.title")}>
             <p className="wb-section-intro">{t("add.crop.description")}</p>
             {cropsQuery.isLoading ? (
-              <Skeleton lines={5} />
+              <Card>
+                <SkeletonRows rows={3} tile={false} />
+              </Card>
             ) : cropsQuery.isError ? (
               <ErrorState
                 error={cropsQuery.error}
