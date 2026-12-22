@@ -347,7 +347,7 @@ restyle a shared primitive from a view.
 
 | Group | Contract |
 |---|---|
-| Cards/sections | `.section > .section-head (.section-title/.section-meta/.section-action)` + `.card` with `.card-head`, `.card-body`(`--flush`), `.card-foot`; `.card--ink` = navy instrument surface (`.hero-label`, `.hero-value`, `.hero-stats`, one clipped `--hero-glow`); `.list--divided` for lists |
+| Cards/sections | `.section > .section-head (.section-title/.section-meta/.section-action)` + `.card` with `.card-head`, `.card-body`(`--flush`), `.card-foot`; `.card--ink` = navy instrument surface (batch summary / scan surfaces); `.list--divided` for lists |
 | Rows | `.row` = `.icon-tile.tone-*` + `.row-text` (`.row-title`/`.row-sub`) + `.row-figure` (`.row-value`/`.row-note`) + `.row-chevron`; `--bare` = 3 columns; `.row-metric` adds `.progress` + `.progress-caption` under `.row-metric-top`; `.pair` = static label/value; `.num` for figures |
 | Status | `.badge` + `.is-ok/.is-warn/.is-danger/.is-info/.is-neutral/.is-jade`, optional `.badge--dot`; **text is mandatory**. Canonical labels: `Aman`, `Hari ini`, `Lewat`, `Selesai`, `Perlu tindakan`, `Kritikal`, `Aktif`, `Draf` |
 | Identity | `CropIcon`/`MethodIcon` in `.icon-tile.tone-{family}` (7 identity families, §3.3); identity is never state |
@@ -355,7 +355,7 @@ restyle a shared primitive from a view.
 | Forms | `.field > .field-label/.field-hint/.field-error`, `.input`, `.textarea`, `.select-wrap > .select`, `.input-group`/`.input-affix`, `.segmented > .segment(.is-active)`, `.search`, `.filters > .filter(.is-active)`, `.switch` > `.switch-text` + `.switch-control > .switch-input + .switch-track`, `.stepper`, `.check-row` |
 | Sheets | `.sheet` (backdrop + grabber) → `.sheet-head`, `.sheet-body` (the only permitted nested scroller), `.sheet-foot` (sticky primary). Mobile bottom sheet, `≥56rem` centred dialog ≤40 rem. Translucent material (`--surface` at 90% + `backdrop-filter: blur(24px) saturate(180%)`, brighter 1 px top edge) with opaque reduced-transparency/contrast fallbacks; flat, no shadow. Focus trap, Escape, focus restore, scroll lock, reduced motion → no slide. Ponica keeps its spring-driven pointer dismissal (1:1, momentum-projected, re-grabbable mid-exit), scrim linked to the panel and keyboard-inset handling in `components/ui/sheet.css` |
 | Feedback | `.note` + `--warn/--danger/--info/--jade/--inset` > `.note-icon + .note-body` (`.note-title`/`.note-text`/`.note-action`); `.toast-region > .toast`; `.empty > .empty-icon/.empty-title/.empty-text/.empty-action`; `.disclosure`; `.stat`/`.stat-grid`; `.chip`(+`--mono/--jade/--plain`), `.avatar`; `.table-wrap > .table` (desktop only) |
-| Instruments (screen-scoped) | Hari Ini cockpit: `.dash-hero` (ink `.card--ink`, `.hero-glow`, `.hero-label`, `.hero-tag`, `.hero-value`, `.hero-caption`, `.hero-foot`), `.gauge` (`.gauge-track`/`.gauge-fill`/`.gauge-text`), `.hero-stats` (`.stat.on-ink`); product: `OverlapTimeline` (`.tl-chart`), `SlotGrid` (`.slot--occupied`/`.slot--empty`), `StageStepper` (`.stage-step`/`.is-current`/`.is-complete`) — real data only |
+| Instruments (screen-scoped) | Hari Ini cockpit: `.card.dash-today` — `.today-head` (`.today-date`, `.today-chips`, `.today-count`), `.today-facts` (`.today-slot` with `.progress--sm`, `.today-stats` `.today-stat` cells); product: `OverlapTimeline` (`.tl-chart`), `SlotGrid` (`.slot--occupied`/`.slot--empty`), `StageStepper` (`.stage-step`/`.is-current`/`.is-complete`) — real data only |
 | Progress | `.progress`(`--lg/--sm`) > `.progress-fill.is-ok/.is-near/.is-full/.is-over` with `--value`; `.progress-caption` carries the percent text; the printed percentage may exceed 100 |
 | PWA | `.shell-notices` holds two compact `.note` notices: the update notice (`.note--info`, text-link "Muat semula" + `.icon-btn` dismiss, never auto-reloads) and the offline notice (`.note--warn`, `Luar talian — log disimpan pada peranti`); `.push-prompt` explains the reminders before the browser permission |
 | Auth (Masuk) | Auth composition: `.auth-screen` > `.auth-card.card` > `.card-body.auth-body`; `.auth-head` with `.auth-brand` (`BrandMark` + `.brand-wordmark.auth-brand-word`) + `.auth-lang` (BM/EN segmented); `h1.page-title.auth-title` + `.page-sub`; `.auth-identity` (uppercase label + mono e-mail + `.text-link.auth-switch` back); `.auth-fields` > `.field`/`.field-label`/`.input`; `.auth-password` + `.icon-btn.auth-reveal` (44 px, `aria-pressed`); `.auth-actions` > `.btn.btn--primary.btn--lg.btn--block` + `.auth-privacy` shield footnote; `.note.note--danger.auth-notice`; `.auth-spin`; first-run `.auth-steps`; skeleton `.auth-splash-line`s |
@@ -370,7 +370,7 @@ the shared contract.
 
 | Component | Rules |
 |---|---|
-| `TaskCard` (Hari Ini) | `.task-card` row inside the `.card.task-list`, with the task icon tile, title, relative + absolute due date (`.num`), and one `.task-action` primary action; overdue adds `.is-overdue` and a printed `Lewat`, never red text alone. The quiet empty state is `.empty-inline` |
+| `TaskCard` (Hari Ini) | `.task-card` row inside `.today-tasks` in the `.card.dash-today`, with the task icon tile, title, relative + absolute due date (`.num`), and one `.task-action` primary action; overdue adds `.is-overdue` and a printed `Lewat`, never red text alone. The quiet empty state is `.empty-inline` |
 | `BatchRow` | `.row.batch-row` = crop identity tile + `.row-title` crop name + `.row-sub` with `slot n/m` (`.num`), stage and system + `.row-figure` days-to-harvest/due + `.row-chevron`; links to Batch detail |
 | `MethodChip` | `.chip.method-chip` in the method's identity tone family, tiny line icon + `Kratky`/`DWC`/`NFT`/`Wick`; never state |
 | `StageStepper` | Five stages: `Semai → Anak benih → Vegetatif → Sedia tuai → Tuai`. `aria-current="step"`, `.stage-step` + `.is-current`/`.is-complete`, `.stage-dot`/`.stage-label`/`.stage-date`; current node filled accent, completed tinted with a check, future neutral. Each node prints its short label; the current stage also prints its date. No colour-only stage |
@@ -409,12 +409,11 @@ screen renders one `.page` column (`.page--narrow` on Tetapan), one `.page-head`
 
 the **Ringkasan cockpit** (`.page.page-hari-ini`): `PageHead` with the greeting + real weekday date,
 then `.dash-grid` with `.dash-col--main` and `.dash-col--side` (one column on phones; the
-`minmax(0,1.62fr) / minmax(0,1fr)` split at ≥75 rem). Main column: the ink `.card.card--ink.dash-hero` —
-one clipped `.hero-glow`, `.hero-label`, `.hero-tag`, `.hero-value` (action count), `.hero-caption`,
-`.hero-foot` with the slot-usage `.gauge` ring (`.gauge-track`/`.gauge-fill`/`.gauge-text`, `aria-hidden`
-circle plus an `.sr-only` summary) and three `.stat.on-ink` tiles (active batches, ready to harvest,
-nursery next); the `.dash-alert` notice (`.note--warn` when due today, `.note--danger` when overdue) with a
-`.note-action` link; `.dash-tasks`, whose `.card.task-list` holds the overdue-first `.task-card` rows (each
+`minmax(0,1.62fr) / minmax(0,1fr)` split at ≥75 rem). Main column: `.dash-tasks`, one native grouped
+`.card.dash-today` (`data-testid="task-list"`): `.today-head` with `.today-date`, overdue/due/ok `.badge`s
+and `.today-count` (action count), `.today-facts` with the slot-usage `.progress.progress--sm` bar
+(`role="progressbar"` + printed percent) and a `.today-stats` strip of three `.today-stat` cells (active
+batches, ready to harvest, nursery next), then the overdue-first `.task-card` rows in `.today-tasks` (each
 with one `.task-action`; quiet `.empty-inline` state when nothing is due). Side column: `.dash-batches`
 (`.card.batch-list` of `BatchRow`s), `.dash-zero-gap` — the zero-gap instrument card with
 `.zero-gap-figure`, printed date, `.badge.is-warn.badge--dot` for due, the `zero-gap-start` primary when

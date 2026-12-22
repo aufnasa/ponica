@@ -12,11 +12,11 @@ import {
   PageHead,
   Sheet,
   Skeleton,
+  SkeletonRows,
   StatusBadge,
   TextLink,
 } from "@/components/ui";
 import {
-  IconAlertTriangle,
   IconCalendar,
   IconCheckCircle,
   IconChevronRight,
@@ -33,10 +33,6 @@ import "./HariIniPage.css";
 const MAX_TASKS = 3;
 const MAX_BATCHES = 4;
 const MAX_ACTIVITY = 3;
-
-/** Ring gauge geometry (same construction as the cap gauge). */
-const GAUGE_RADIUS = 42;
-const GAUGE_CIRCUMFERENCE = 2 * Math.PI * GAUGE_RADIUS;
 
 function greetingBucket(now: number): "morning" | "midday" | "evening" | "night" {
   const hour = new Date(now + MYT_OFFSET_MS).getUTCHours();
@@ -169,12 +165,24 @@ export default function HariIniPage() {
         {head}
         <div className="dash-grid hari-ini-skeleton" aria-busy="true">
           <div className="dash-col dash-col--main">
-            <Skeleton height="11rem" />
-            <Skeleton lines={3} />
+            <div className="card">
+              <div className="card-body">
+                <Skeleton lines={2} height="1.5rem" />
+              </div>
+            </div>
+            <div className="card">
+              <SkeletonRows rows={3} tile={false} />
+            </div>
           </div>
           <div className="dash-col dash-col--side">
-            <Skeleton lines={3} />
-            <Skeleton height="9rem" />
+            <div className="card">
+              <SkeletonRows rows={2} />
+            </div>
+            <div className="card">
+              <div className="card-body">
+                <Skeleton lines={3} />
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -229,9 +237,6 @@ export default function HariIniPage() {
   const overdueCount = data.tasks.filter((task) => task.state === "overdue").length;
   const dueCount = data.tasks.filter((task) => task.state === "due").length;
   const actionCount = overdueCount + dueCount;
-  const hasOverdue = overdueCount > 0;
-  const hasAttention = actionCount > 0;
-
   const slotRatio =
     data.stats.totalSlots > 0
       ? Math.min(1, Math.max(0, data.stats.usedSlots / data.stats.totalSlots))
@@ -254,86 +259,7 @@ export default function HariIniPage() {
 
       <div className="dash-grid">
         <div className="dash-col dash-col--main">
-          {/* 1. Ink hero — today's real action count, slot gauge and garden stats. */}
-          <section className="card card--ink dash-hero" aria-label={t("sections.tasks")}>
-            <span className="hero-glow" aria-hidden="true" />
-            <div className="hero-top">
-              <p className="hero-label">{t("sections.tasks")}</p>
-              <span className="hero-tag">
-                <IconCalendar aria-hidden="true" />
-                {formatDate(now, locale)}
-              </span>
-            </div>
-            <p className="hero-value num">{actionCount}</p>
-            <p className="hero-caption">
-              {tc("status.overdue")}: {overdueCount} · {tc("status.due")}: {dueCount}
-            </p>
-
-            <div className="hero-foot">
-              <div className="gauge">
-                <svg viewBox="0 0 100 100" aria-hidden="true" focusable="false">
-                  <circle className="gauge-track" cx="50" cy="50" r={GAUGE_RADIUS} />
-                  <circle
-                    className="gauge-fill"
-                    cx="50"
-                    cy="50"
-                    r={GAUGE_RADIUS}
-                    style={
-                      {
-                        "--dash": `${GAUGE_CIRCUMFERENCE}`,
-                        "--offset": `${GAUGE_CIRCUMFERENCE * (1 - slotRatio)}`,
-                      } as CSSProperties
-                    }
-                  />
-                </svg>
-                <span className="gauge-text" aria-hidden="true">
-                  <span className="gauge-value num">{slotPercent}</span>
-                  <span className="gauge-label">{tc("slot.used")}</span>
-                </span>
-                <span className="sr-only">
-                  {tc("units.slots", { used: data.stats.usedSlots, total: data.stats.totalSlots })}
-                </span>
-              </div>
-
-              <div className="hero-stats">
-                <div className="stat on-ink">
-                  <span className="stat-label">{t("sections.batches")}</span>
-                  <span className="stat-value num">{data.stats.activeBatches}</span>
-                </div>
-                <div className="stat on-ink">
-                  <span className="stat-label">{tc("stages.readyToHarvest")}</span>
-                  <span className="stat-value num">{data.stats.readyToHarvest}</span>
-                </div>
-                <div className="stat on-ink">
-                  <span className="stat-label">{tc("timeline.lanes.nursery")}</span>
-                  <span className="stat-value num">{data.zeroGap.length}</span>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 2. Status note — overdue/due today, always text + a real link action. */}
-          {hasAttention ? (
-            <section className="section dash-alert">
-              <h2 className="sr-only">{tc("status.needsAction")}</h2>
-              <div className={`note ${hasOverdue ? "note--danger" : "note--warn"}`} role="status">
-                <IconAlertTriangle className="note-icon" aria-hidden="true" />
-                <div className="note-body">
-                  <p className="note-title">{tc("status.needsAction")}</p>
-                  <p className="note-text">
-                    {hasOverdue ? `${tc("status.overdue")}: ${overdueCount} · ` : null}
-                    {`${tc("status.due")}: ${dueCount}`}
-                  </p>
-                  <TextLink to="/sistem" className="note-action">
-                    {t("tasks.viewSystems")}
-                    <IconChevronRight aria-hidden="true" size={16} />
-                  </TextLink>
-                </div>
-              </div>
-            </section>
-          ) : null}
-
-          {/* 3. Today's actions. */}
+          {/* 1. Today — native grouped summary + action rows in one card. */}
           <section className="section dash-tasks" aria-labelledby="dash-tasks-title">
             <div className="section-head">
               <h2 className="section-title" id="dash-tasks-title">
@@ -346,7 +272,78 @@ export default function HariIniPage() {
               </TextLink>
             </div>
 
-            <div className="card task-list" data-testid="task-list">
+            <div className="card dash-today" data-testid="task-list">
+              <div className="today-head">
+                <div className="today-head-row">
+                  <span className="today-date">
+                    <IconCalendar aria-hidden="true" />
+                    {formatDate(now, locale)}
+                  </span>
+                  <span className="today-chips">
+                    {overdueCount > 0 ? (
+                      <Badge tone="danger" dot>
+                        {tc("status.overdue")} {overdueCount}
+                      </Badge>
+                    ) : null}
+                    {dueCount > 0 ? (
+                      <Badge tone="warn" dot>
+                        {tc("status.due")} {dueCount}
+                      </Badge>
+                    ) : null}
+                    {actionCount === 0 ? (
+                      <Badge tone="ok" dot>
+                        {tc("status.ok")}
+                      </Badge>
+                    ) : null}
+                  </span>
+                </div>
+                <p className="today-count">
+                  <span className="today-count-value num">{actionCount}</span>
+                  <span className="today-count-label">{tc("status.needsAction")}</span>
+                </p>
+              </div>
+
+              <div className="today-facts">
+                <div className="today-slot">
+                  <div className="today-slot-head">
+                    <span className="today-slot-label">{tc("slot.used")}</span>
+                    <span className="today-slot-value num">{slotPercent}</span>
+                  </div>
+                  <span
+                    className="progress progress--sm"
+                    role="progressbar"
+                    aria-label={tc("slot.used")}
+                    aria-valuemin={0}
+                    aria-valuemax={Math.max(data.stats.totalSlots, 1)}
+                    aria-valuenow={Math.min(data.stats.usedSlots, Math.max(data.stats.totalSlots, 1))}
+                    aria-valuetext={tc("units.slots", {
+                      used: data.stats.usedSlots,
+                      total: data.stats.totalSlots,
+                    })}
+                  >
+                    <span
+                      className="progress-fill"
+                      style={{ "--value": slotPercent } as CSSProperties}
+                    />
+                  </span>
+                </div>
+
+                <dl className="today-stats">
+                  <div className="today-stat">
+                    <dt>{t("sections.batches")}</dt>
+                    <dd className="num">{data.stats.activeBatches}</dd>
+                  </div>
+                  <div className="today-stat">
+                    <dt>{tc("stages.readyToHarvest")}</dt>
+                    <dd className="num">{data.stats.readyToHarvest}</dd>
+                  </div>
+                  <div className="today-stat">
+                    <dt>{tc("timeline.lanes.nursery")}</dt>
+                    <dd className="num">{data.zeroGap.length}</dd>
+                  </div>
+                </dl>
+              </div>
+
               {tasks.length === 0 ? (
                 <div className="empty-inline">
                   <IconCheckCircle aria-hidden="true" />
@@ -356,7 +353,7 @@ export default function HariIniPage() {
                   </div>
                 </div>
               ) : (
-                <div className="list list--divided">
+                <div className="list list--divided today-tasks">
                   {tasks.map((task) => (
                     <article
                       className={`task-card${task.state === "overdue" ? " is-overdue" : ""}`}

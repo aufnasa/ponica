@@ -335,7 +335,8 @@ PageHead: { title: ReactNode; sub?: ReactNode; backTo?: string; action?: ReactNo
 Note: { tone?: "leaf"|"jade"|"warn"|"danger"|"info"|"inset"; title?: ReactNode; children: ReactNode }
 EmptyState: { icon?: ReactNode; title: ReactNode; description?: ReactNode; action?: ReactNode }
 ErrorState: { error: unknown; onRetry?(): void; title?: ReactNode }
-Skeleton: { lines?: number; height?: string }
+Skeleton: { lines?: number; height?: string; width?: string; shape?: "text"|"block"|"pill" }
+SkeletonRows: { rows?: number; tile?: boolean; figure?: boolean }
 Stat: { label: ReactNode; value: ReactNode; hint?: ReactNode }
 Chip: { selected?: boolean; tone?: "leaf"|"water"|"sun"|"clay"|"sky"|"plum"|"slate"|"jade"; children: ReactNode } & ButtonHTMLAttributes
 Disclosure: { summary: ReactNode; children: ReactNode; defaultOpen?: boolean }
@@ -460,13 +461,13 @@ effective, visible focus ring, labels wired with `htmlFor`/`aria-describedby`, o
 hardcode user-facing English/BM strings; no fabricated numbers (dates come from the API/shared
 scheduler).
 
-- **Hari Ini** (**Ringkasan cockpit**): `.page-hari-ini` with `PageHead` greeting + real date; the
-  ink `.card--ink.dash-hero` (`.hero-glow`, `.hero-label`, `.hero-value`, `.hero-caption`, slot-usage
-  `.gauge`, `.stat.on-ink` tiles) and a due/overdue `.note`; task cards (`.card.task-list`, overdue first,
-  up to 3, one `.task-action` each) with a quiet "Tiada tindakan hari ini" `.empty-inline` state; active
-  batch rows (2–4) and the zero-gap instrument card with `Mulakan semaian` when due; 3 newest activity
-  entries; first-run empty state (no systems) with CTA. Mobile one column; ≥75rem two columns.
-  `PushPrompt` appears here only after the first batch exists.
+- **Hari Ini** (**Ringkasan cockpit**): `.page-hari-ini` with `PageHead` greeting + real date; one native
+  grouped `.card.dash-today` (`data-testid="task-list"`): `.today-head` (date, overdue/due/ok `.badge`s,
+  action count), `.today-facts` (slot `.progress` bar + `.today-stats` three-cell fact strip), then the
+  overdue-first `.task-card` rows (up to 3, one `.task-action` each) or a quiet "Tiada tindakan hari ini"
+  `.empty-inline` state; active batch rows (2–4) and the zero-gap instrument card with `Mulakan semaian`
+  when due; 3 newest activity entries; first-run empty state (no systems) with CTA. Mobile one column;
+  ≥75rem two columns. `PushPrompt` appears here only after the first batch exists.
 - **Sistem list** (**Folder list**): page head + primary create; `.card.system-card` rows
   (`.row-metric.system-row`) with method identity tile, slots used/total figures and a progress track, plus
   a compact SlotGrid preview; empty state explaining the four methods in one line each.
