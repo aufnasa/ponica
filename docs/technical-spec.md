@@ -217,7 +217,7 @@ const nextGerminateAt = expectedHarvestAt - (leadTimeDays * 86_400_000);
 
 * **UX Behavior:**
   * Displays a visual **Overlap Timeline** showing Current Batch (Main System) alongside Next Batch (Nursery Tray).
-  * When `today >= nextGerminateAt` and no child batch exists yet, the dashboard highlights a **"Start Next Germination Today"** card with a 1-tap **"Start Nursery Batch"** button (which creates the linked child batch automatically).
+  * When `today >= nextGerminateAt` and no child batch exists yet, the dashboard highlights a **"Start Next Germination Today"** card with a 1-tap **"Start Nursery Batch"** button (which creates the linked child batch automatically, inheriting the parent's slot count; the nursery batch does not consume additional system capacity while the parent is still active).
 
 ### 6.2 Hydroponic Method Defaults
 | Method | Default AB Top-Up Interval | Beginner Guidance Focus |

@@ -430,14 +430,16 @@ describe("insertBatchGuarded (atomic capacity + parent guards)", () => {
     const { sql, params } = client.calls[0]!;
     expect(sql).toContain("INSERT INTO batches");
     expect(sql).toContain("SELECT");
-    expect(sql).toContain("COALESCE(SUM(slots_used), 0)");
+    expect(sql).toContain("COALESCE(SUM(b.slots_used), 0)");
     expect(sql).toContain("total_slots");
+    expect(sql).toContain("p.status = 'active'");
     // 17 value placeholders + 3 capacity guard bindings.
     expect(params).toHaveLength(17 + 3);
     expect(params[17]).toBe("system-1");
     expect(params[18]).toBe(2);
     expect(params[19]).toBe("system-1");
     expect(sql).not.toContain("NOT EXISTS (SELECT 1 FROM batches WHERE parent_batch_id");
+    expect(sql).not.toContain("b.id <> ?");
   });
 
   it("adds the active-parent and one-child-per-parent predicates for successions", async () => {
@@ -452,7 +454,13 @@ describe("insertBatchGuarded (atomic capacity + parent guards)", () => {
     const { sql, params } = client.calls[0]!;
     expect(sql).toContain("EXISTS (SELECT 1 FROM batches WHERE id = ? AND status = 'active')");
     expect(sql).toContain("NOT EXISTS (SELECT 1 FROM batches WHERE parent_batch_id = ?)");
-    expect(params).toHaveLength(17 + 3 + 2);
+    // The parent's own slots are excluded from occupancy because the child takes them over.
+    expect(sql).toContain("AND b.id <> ?");
+    expect(params).toHaveLength(17 + 4 + 2);
+    expect(params[17]).toBe("system-1");
+    expect(params[18]).toBe("parent-1");
+    expect(params[19]).toBe(2);
+    expect(params[20]).toBe("system-1");
     expect(params.slice(-2)).toEqual(["parent-1", "parent-1"]);
   });
 

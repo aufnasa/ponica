@@ -130,7 +130,7 @@ async function throwNurseryConflict(
   if (child.length > 0) {
     throw new ApiError("INVALID_INPUT", "This batch already has a nursery batch.", 409);
   }
-  throw slotsExceededError(system, await usedSlots(db, system.id));
+  throw slotsExceededError(system, await usedSlots(db, system.id, parentId));
 }
 
 async function batchOrThrow(db: Db, userId: string, batchId: string) {
@@ -349,8 +349,10 @@ batchRoutes.post("/:id/start-nursery", async (c) => {
 
   const system = await systemFor(db, dataUserId, parent.systemId);
   const crop = await cropFor(db, dataUserId, input.cropId ?? parent.nextCropId ?? parent.cropId);
-  const slotsUsed = input.slotsUsed ?? 1;
-  await ensureCapacity(db, system, slotsUsed);
+  // The succession batch takes over the parent's growing slots, so it inherits the
+  // parent's slot count and may reuse those slots while the parent is still in place.
+  const slotsUsed = input.slotsUsed ?? parent.slotsUsed;
+  await ensureCapacity(db, system, slotsUsed, parent.id);
   const startedAt = normaliseStartedAt(now, input.startedAt);
   const dates = computeBatchDates({
     startedAt,

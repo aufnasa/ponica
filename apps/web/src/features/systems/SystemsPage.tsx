@@ -20,7 +20,7 @@ import {
   Stepper,
 } from "@/components/ui";
 import { MethodChip, MethodIcon, SlotGrid } from "@/components/product";
-import { METHOD_IDS, METHOD_PRESETS } from "@ponica/shared";
+import { METHOD_IDS, METHOD_PRESETS, slotOccupyingBatches } from "@ponica/shared";
 import type { HydroMethod, Locale } from "@ponica/shared";
 import { validateCreateSystem } from "./systemForm";
 import type { SystemFormErrorKey, SystemFormErrors } from "./systemForm";
@@ -111,7 +111,7 @@ export default function SystemsPage() {
   }
 
   function previewBatches(systemId: string) {
-    return activeBatches
+    return slotOccupyingBatches(activeBatches)
       .filter((batch) => batch.systemId === systemId)
       .map((batch) => ({ id: batch.id, crop: batch.crop, slotsUsed: batch.slotsUsed }));
   }

@@ -24,7 +24,7 @@ import {
   Stepper,
 } from "@/components/ui";
 import { BatchRow, MethodChip, MethodIcon, SlotGrid } from "@/components/product";
-import { METHOD_IDS, METHOD_PRESETS, cropName } from "@ponica/shared";
+import { METHOD_IDS, METHOD_PRESETS, cropName, slotOccupyingBatches } from "@ponica/shared";
 import type { HydroMethod, Locale } from "@ponica/shared";
 import { validateUpdateSystem } from "./systemForm";
 import type { SystemFormErrorKey, SystemFormErrors } from "./systemForm";
@@ -363,7 +363,7 @@ export default function SystemDetailPage() {
           <div className="card-body">
             <SlotGrid
               totalSlots={system.totalSlots}
-              batches={activeBatches.map((batch) => ({
+              batches={slotOccupyingBatches(activeBatches).map((batch) => ({
                 id: batch.id,
                 crop: batch.crop,
                 slotsUsed: batch.slotsUsed,

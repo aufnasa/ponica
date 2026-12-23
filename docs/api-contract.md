@@ -195,11 +195,16 @@ Rules:
   `next_ab_due_at`) and stored. `stage` starts at `germination`; `parentBatchId` is only set by
   `start-nursery`.
 - **start-nursery.** Zero-Gap 1-tap action: creates the linked child batch for the parent's planned
-  `nextCropId` (default crop if none planned), same system, `slotsUsed` default 1, `parentBatchId` =
-  parent, `startedAt` default today. The parent's `next_germinate_at` is retained for the record but
-  `childBatchId` becomes non-null, so the task disappears. Returns both batches. The insert is one
-  conditional statement guarded by "parent still active" and "no child yet"; the partial unique
-  index on `parent_batch_id` is the backstop, and a lost race returns the documented
+  `nextCropId` (default crop if none planned), same system, `slotsUsed` defaults to the parent's
+  `slotsUsed` (the succession takes over the same growing slots), `parentBatchId` = parent,
+  `startedAt` default today. Capacity is checked excluding the parent's own slots, so a full system
+  can still start its nursery successor; an explicit `slotsUsed` must fit alongside the other active
+  batches once the parent's slots are replaced. While the parent is active, the nursery child does not
+  count toward the system's occupied slots (it is still in the nursery tray); after the parent is
+  harvested or cancelled, the child takes over its slots. The parent's `next_germinate_at` is retained
+  for the record but `childBatchId` becomes non-null, so the task disappears. Returns both batches. The
+  insert is one conditional statement guarded by "parent still active" and "no child yet"; the
+  partial unique index on `parent_batch_id` is the backstop, and a lost race returns the documented
   `409 INVALID_INPUT` ("already has a nursery batch").
 - **Delete log.** Removes one log row from the household's batch together with its R2 photo object
   (best-effort; D1 is authoritative). The read + delete are scoped by household owner, batch id and log

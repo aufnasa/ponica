@@ -118,13 +118,35 @@ export function deriveZeroGap(batches: BatchView[], now: number): ZeroGapItem[] 
   return items.sort((a, b) => a.nextGerminateAt - b.nextGerminateAt);
 }
 
+/**
+ * Active batches that occupy their system's growing slots. A succession child starts
+ * in a nursery tray and takes over its parent's slots only once the parent is no longer
+ * active, so the overlap phase does not count the same slots twice.
+ */
+export function slotOccupyingBatches<
+  T extends Pick<BatchView, "id" | "status" | "parentBatchId">,
+>(batches: readonly T[]): T[] {
+  const activeIds = new Set<string>();
+  for (const batch of batches) {
+    if (batch.status === "active") activeIds.add(batch.id);
+  }
+  return batches.filter(
+    (batch) =>
+      batch.status === "active" &&
+      (batch.parentBatchId === null || !activeIds.has(batch.parentBatchId)),
+  );
+}
+
 export function deriveSystemViews(
   systems: { id: string; userId: string; name: string; method: SystemSummary["method"]; totalSlots: number; defaultAbIntervalDays: number; createdAt: number }[],
   batches: BatchView[],
 ): SystemView[] {
+  const occupying = slotOccupyingBatches(batches);
   return systems.map((system) => {
     const active = batches.filter((b) => b.systemId === system.id && b.status === "active");
-    const slotsUsed = active.reduce((sum, b) => sum + b.slotsUsed, 0);
+    const slotsUsed = occupying
+      .filter((b) => b.systemId === system.id)
+      .reduce((sum, b) => sum + b.slotsUsed, 0);
     let nextDueAt: number | null = null;
     for (const batch of active) {
       for (const due of [batch.nextAbDueAt, batch.expectedHarvestAt]) {

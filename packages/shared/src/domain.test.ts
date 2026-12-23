@@ -199,6 +199,29 @@ describe("system views and stats", () => {
     expect(stats.usedSlots).toBe(3);
     expect(stats.activeBatches).toBe(2);
   });
+
+  it("does not double-count a nursery child while its parent is active", () => {
+    const systems = [system({ id: "sys-1", totalSlots: 3 })];
+    const parent = batch({ id: "parent", slotsUsed: 3, childBatchId: "child" });
+    const child = batch({
+      id: "child",
+      slotsUsed: 3,
+      parentBatchId: "parent",
+      stage: "germination",
+      startedAt: day(0),
+      expectedHarvestAt: day(7),
+    });
+
+    // Overlap: the parent still holds the slots; the nursery child waits in the tray.
+    const [overlap] = deriveSystemViews(systems, [parent, child]);
+    expect(overlap?.slotsUsed).toBe(3);
+    expect(overlap?.activeBatchCount).toBe(2);
+
+    // Once the parent is harvested the child takes the same slots over.
+    const [handover] = deriveSystemViews(systems, [{ ...parent, status: "completed" }, child]);
+    expect(handover?.slotsUsed).toBe(3);
+    expect(handover?.activeBatchCount).toBe(1);
+  });
 });
 
 describe("AI result parsing", () => {

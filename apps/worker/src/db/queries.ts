@@ -384,18 +384,27 @@ export async function loadSystemViews(db: Db, userId: string): Promise<SystemVie
   })), activeBatches);
 }
 
-/** Slots currently occupied by active batches of a system (optionally excluding one batch). */
+/**
+ * Slots currently occupied by active batches of a system (optionally excluding one batch).
+ * A nursery child whose parent is still active does not occupy main-system slots yet, so
+ * it is not counted until the parent is harvested or cancelled.
+ */
 export async function usedSlots(
   db: Db,
   systemId: string,
   excludeBatchId?: string,
 ): Promise<number> {
   const rows = await db
-    .select({ slotsUsed: batches.slotsUsed, id: batches.id })
+    .select({ slotsUsed: batches.slotsUsed, id: batches.id, parentBatchId: batches.parentBatchId })
     .from(batches)
     .where(and(eq(batches.systemId, systemId), eq(batches.status, "active")));
+  const activeIds = new Set(rows.map((row) => row.id));
   return rows
-    .filter((row) => row.id !== excludeBatchId)
+    .filter(
+      (row) =>
+        row.id !== excludeBatchId &&
+        (row.parentBatchId === null || !activeIds.has(row.parentBatchId)),
+    )
     .reduce((sum, row) => sum + row.slotsUsed, 0);
 }
 
@@ -774,12 +783,21 @@ export async function insertBatchGuarded(
     throw new Error("A parent batch id is required for parent-guarded batch inserts");
   }
 
+  // Occupied slots exclude nursery children whose parent is still active (the child is
+  // still in the nursery tray), and for a succession insert also exclude the parent whose
+  // slots the child is taking over.
+  const excludeParent = options.requireActiveParent === true;
   const guards: string[] = [
-    `(SELECT COALESCE(SUM(slots_used), 0) FROM batches
-       WHERE system_id = ? AND status = 'active') + ? <=
+    `(SELECT COALESCE(SUM(b.slots_used), 0) FROM batches b
+       WHERE b.system_id = ? AND b.status = 'active'${excludeParent ? " AND b.id <> ?" : ""}
+         AND NOT (b.parent_batch_id IS NOT NULL AND EXISTS (
+           SELECT 1 FROM batches p WHERE p.id = b.parent_batch_id AND p.status = 'active'
+         ))) + ? <=
      (SELECT total_slots FROM hydro_systems WHERE id = ?)`,
   ];
-  const guardBindings: unknown[] = [values.systemId, values.slotsUsed, values.systemId];
+  const guardBindings: unknown[] = excludeParent
+    ? [values.systemId, values.parentBatchId, values.slotsUsed, values.systemId]
+    : [values.systemId, values.slotsUsed, values.systemId];
   if (options.requireActiveParent) {
     guards.push("EXISTS (SELECT 1 FROM batches WHERE id = ? AND status = 'active')");
     guardBindings.push(values.parentBatchId);
